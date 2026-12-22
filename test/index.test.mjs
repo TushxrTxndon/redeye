@@ -279,8 +279,8 @@ test('the doctor command reports through its exit code', async (t) => {
 
 test('the config for Arrow is valid, and publishing is off', () => {
   const { target, sonar, runsDir, publish } = loadConfig({ env: {}, file: 'targets/arrow/redeye.config.json' });
-  assert.deepEqual([target.repo, target.base, target.sandbox, target.image], ['TushxrTxndon/arrow-mirror', 'master', 'docker', 'redeye-arrow']);
-  assert.ok(target.test.includes(`--junitxml=${target.junit}`));
+  assert.deepEqual([target.repo, target.base, target.sandbox, target.image], ['TushxrTxndon/arrow-mirror', 'master', 'docker', 'redeye-arrow-checks']);
+  assert.deepEqual(target.test.slice(-2), ['--junit', target.junit]);
   assert.deepEqual([sonar.project, runsDir, publish], ['TushxrTxndon_arrow-mirror', '../../runs', false]);
 });
 
