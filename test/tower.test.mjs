@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -182,6 +182,58 @@ test('a shift found after its hours is closed before the next one starts', async
   assert.notEqual(state().shift.runId, runId);
   const old = JSON.parse(readFileSync(join(root, 'runs', `${runId}-summary.json`), 'utf8'));
   assert.notEqual(old.shift.finishedAt, null);
+});
+
+/** Counts the Mechanics that are alive, of which Omega allows one. */
+function countCrews(world) {
+  const crews = { made: 0, alive: 0, most: 0 };
+  const connect = () => {
+    crews.made += 1;
+    crews.alive += 1;
+    crews.most = Math.max(crews.most, crews.alive);
+    const dispose = async () => {
+      await new Promise(setImmediate);
+      crews.alive -= 1;
+    };
+    return { ...world.parts, mechanic: { ...world.parts.mechanic, dispose } };
+  };
+  return { crews, connect };
+}
+
+test('a resumed shift has one crew, and an old one is gone before the next shift has its own', async (t) => {
+  const { world, clock, start } = setup(t, { answers: [new ProviderUnavailable('usage limit')] });
+  const { crews, connect } = countCrews(world);
+  await start('once', { run: { connect } });
+  await start('once', { run: { connect } });
+  assert.deepEqual(crews, { made: 2, alive: 0, most: 1 });
+  clock.advance(9 * HOUR);
+  await start('once', { run: { connect } });
+  assert.deepEqual(crews, { made: 4, alive: 0, most: 1 });
+});
+
+test('the crew is disposed of when a shift cannot be closed or cannot begin', async (t) => {
+  const { root, world, clock, start, state } = setup(t, { answers: [new ProviderUnavailable('usage limit')] });
+  const { crews, connect } = countCrews(world);
+  await start('once', { run: { connect } });
+  // A folder where the report has to go.
+  const report = join(root, 'runs', `${state().shift.runId}-report.html`);
+  rmSync(report);
+  mkdirSync(report);
+  clock.advance(9 * HOUR);
+  await assert.rejects(start('once', { run: { connect } }));
+  assert.deepEqual(crews, { made: 2, alive: 0, most: 1 });
+
+  const broken = () => ({ ...connect(), get github() { throw new Error('no crew'); } });
+  await assert.rejects(start('once', { run: { connect: broken } }), /no crew/);
+  assert.deepEqual(crews, { made: 3, alive: 0, most: 1 });
+});
+
+test('no checkout is touched before the Mechanic is ready', async (t) => {
+  const { world, start } = setup(t);
+  let calls;
+  const ready = new Promise((resolve) => { setTimeout(resolve, 50); }).then(() => { calls = world.calls().length; });
+  await start('once', { run: { connect: () => ({ ...world.parts, mechanic: { ...world.parts.mechanic, ready } }) } });
+  assert.equal(calls, 0);
 });
 
 test('once does not take over an open watch, but watch takes over an open once', async (t) => {
