@@ -1,9 +1,13 @@
+import { oneLine } from './orders.mjs';
+
 const REPO = /^[A-Za-z0-9][A-Za-z0-9-]*\/[\w.-]+$/;
 const SHA = /^[0-9a-f]{40}$/i;
 const MARKER = /^[\w.:-]+$/;
 const RED_CONCLUSIONS = new Set(['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED']);
 const RED_STATES = new Set(['FAILURE', 'ERROR']);
 const PENDING_STATES = new Set(['PENDING', 'EXPECTED']);
+const MAX_NOTES = 5;
+const MAX_NOTE = 500;
 const PR_FIELDS = 'number,title,url,author,headRefName,headRefOid,isDraft,isCrossRepository,statusCheckRollup';
 
 function ensure(ok, message) {
@@ -56,6 +60,13 @@ function checkState(checks) {
   if (checks.length === 0) return 'none';
   if (checks.some(isPending)) return 'pending';
   return checks.some(isRed) ? 'failed' : 'passed';
+}
+
+/** What a job said went wrong. Anyone who can change a workflow can write this text, so it is cut to one short line. */
+function noteIn({ annotation_level: level, message }) {
+  if (level !== 'failure') return '';
+  const [first] = String(message ?? '').trim().split(/[\r\n]/);
+  return oneLine(first, MAX_NOTE);
 }
 
 const normalise = (text) => text.replaceAll('\r\n', '\n').trimEnd();
@@ -111,12 +122,29 @@ export function createGithub({ repo, base, run }) {
     return (await send('PATCH', `issues/comments/${mine.id}`, text)).html_url;
   }
 
-  async function checksFor(sha) {
+  async function runsOf(sha) {
     ensure(SHA.test(sha), `sha must be 40 hex characters, got ${JSON.stringify(sha)}`);
-    const runs = (await pages(`commits/${sha}/check-runs`)).flatMap((page) => page.check_runs);
+    return (await pages(`commits/${sha}/check-runs`)).flatMap((page) => page.check_runs);
+  }
+
+  async function checksFor(sha) {
+    const runs = await runsOf(sha);
     const statuses = (await pages(`commits/${sha}/status`)).flatMap((page) => page.statuses);
     const checks = [...runs, ...statuses];
     return { state: checkState(checks), failed: redNames(checks) };
+  }
+
+  /** Why the red jobs with these names failed on `sha`, in GitHub's words. A commit status has no such notes. */
+  async function failureNotes({ sha, names }) {
+    const red = (await runsOf(sha)).filter(isRed);
+    const notes = new Set();
+    // In the order of the names, because GitHub lists the jobs in another order each time.
+    for (const { id } of names.flatMap((name) => red.filter((job) => job.name === name))) {
+      if (notes.size >= MAX_NOTES) break;
+      const annotations = (await pages(`check-runs/${id}/annotations`)).flat();
+      annotations.map(noteIn).filter(Boolean).forEach((note) => notes.add(note));
+    }
+    return [...notes].slice(0, MAX_NOTES);
   }
 
   /** The commit at the tip of the base branch. */
@@ -133,5 +161,5 @@ export function createGithub({ repo, base, run }) {
     return pr.state === 'OPEN' && pr.headRefOid === sha;
   }
 
-  return { listFlights, openFix, commentOnce, checksFor, baseTip, isCurrent };
+  return { listFlights, openFix, commentOnce, checksFor, failureNotes, baseTip, isCurrent };
 }

@@ -169,6 +169,39 @@ test('checksFor rejects anything but a 40 hex sha', async () => {
   assert.equal(calls.length, 0);
 });
 
+const job = (id, name, conclusion = 'failure') => ({ id, ...rest(name, conclusion) });
+const annotation = (message, annotation_level = 'failure') => ({ annotation_level, message, title: 'Error', path: '.github' });
+
+test('failureNotes reads why the named red jobs failed, one line each and no line twice', async () => {
+  const { github, calls } = fake(
+    runs(job(1, 'b'), job(2, 'a'), job(3, 'a', 'success'), job(4, 'other')),
+    [[annotation('Node 16 is old', 'warning'), annotation('\n  3.8 was not\tfound \r\nat setup.js:1')], [annotation('3.8 was not found')]],
+    [[annotation('3.9 was not found'), annotation('3.8 was not found'), annotation(''), annotation(null)]],
+  );
+  assert.deepEqual(await github.failureNotes({ sha: SHA, names: ['a', 'b', 'a status'] }), ['3.8 was not found', '3.9 was not found']);
+  assert.deepEqual(calls.map(({ args }) => args.at(-1)), [
+    `repos/acme/app/commits/${SHA}/check-runs?per_page=100`,
+    'repos/acme/app/check-runs/2/annotations?per_page=100',
+    'repos/acme/app/check-runs/1/annotations?per_page=100',
+  ]);
+});
+
+test('failureNotes stops at five notes and cuts a long one', async () => {
+  const many = ['x'.repeat(9000), '2', '3', '4', '5', '6'].map((message) => annotation(message));
+  const { github, calls } = fake(runs(job(1, 'a'), job(2, 'b')), [many]);
+  const notes = await github.failureNotes({ sha: SHA, names: ['a', 'b'] });
+  assert.deepEqual(notes.map(({ length }) => length), [500, 1, 1, 1, 1]);
+  assert.equal(calls.length, 2, 'the second job is not asked any more');
+});
+
+test('failureNotes rejects a bad sha before calling gh, and passes a failure of gh on', async () => {
+  const { github, calls } = fake();
+  await assert.rejects(github.failureNotes({ sha: '../x', names: ['a'] }), /sha/);
+  assert.equal(calls.length, 0);
+  const offline = createGithub({ repo: 'acme/app', base: 'main', run: async () => { throw new Error('offline'); } });
+  await assert.rejects(offline.failureNotes({ sha: SHA, names: ['a'] }), /offline/);
+});
+
 test('baseTip returns the commit of the base branch, also for a branch name with a slash', async () => {
   const { github, calls } = fake({ sha: SHA });
   assert.equal(await github.baseTip(), SHA);
