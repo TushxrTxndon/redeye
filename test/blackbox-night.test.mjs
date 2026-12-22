@@ -37,7 +37,7 @@ async function killAt(dir, stopAt) {
 }
 
 function readNightIn(runs) {
-  const runId = readdirSync(runs).find((name) => name.endsWith('.jsonl')).slice(0, -'.jsonl'.length);
+  const runId = readdirSync(runs).find((name) => name.endsWith('.jsonl') && !name.endsWith('-trace.jsonl')).slice(0, -'.jsonl'.length);
   const events = readFileSync(join(runs, `${runId}.jsonl`), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
   return { runId, events, summary: JSON.parse(readFileSync(join(runs, `${runId}-summary.json`), 'utf8')) };
 }

@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { writeAtomic } from '../src/files.mjs';
 import { readNights } from './nights.mjs';
@@ -18,14 +18,16 @@ const frontOf = (nights) => nights.find(({ isWatch }) => isWatch) ?? nights[0];
 
 /** Builds the site from what is in `runs`, and nothing else, so the same nights give the same bytes. */
 export function buildSite({ runs, out, warn }) {
-  const nights = readNights(runs, warn).map(describeNight);
+  const nights = readNights(runs, warn).map(describeNight)
+    .map((night) => ({ ...night, hasTrace: existsSync(join(runs, `${night.runId}-trace.jsonl`)) }));
   for (const name of ASSETS) copy(join(import.meta.dirname, name), join(out, name));
   for (const night of nights) {
-    const { runId, hasLog, recording } = night;
+    const { runId, hasLog, hasTrace, recording } = night;
     const others = nights.filter((other) => other !== night);
     writeAtomic(join(out, 'nights', `${runId}.html`), nightPage(night, others, '../'));
     copy(join(runs, `${runId}-summary.json`), join(out, 'raw', `${runId}-summary.json`));
     if (hasLog) copy(join(runs, `${runId}.jsonl`), join(out, 'raw', `${runId}.jsonl`));
+    if (hasTrace) copy(join(runs, `${runId}-trace.jsonl`), join(out, 'raw', `${runId}-trace.jsonl`));
     if (recording) copy(join(runs, `${runId}-handover${recording}`), join(out, recordingPath(night)));
   }
   const front = frontOf(nights);

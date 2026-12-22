@@ -215,9 +215,10 @@ function checkLine(check) {
   return html`<p title="${utc} UTC">Checked against ${asked.join(' and ')} at ${time} IST: ${confirmed} confirmed, ${contradicted} contradicted, ${notChecked} not checked.</p>`;
 }
 
-function recordSection({ runId, hasLog, flights, check }, others, root) {
+function recordSection({ runId, hasLog, hasTrace, flights, check }, others, root) {
   const files = [
     hasLog && html`<a href="${root}raw/${runId}.jsonl">The log</a>, one event a line`,
+    hasTrace && html`<a href="${root}raw/${runId}-trace.jsonl">The trace of Omega</a>, which ran the agents: names, times and token counts, no texts`,
     html`<a href="${root}raw/${runId}-summary.json">The summary</a> that this page is made from`,
   ].filter(Boolean);
   const nights = others.map((night) => html`<a href="${root}nights/${night.runId}.html">${night.time.day}, ${night.runId}</a>: ${night.headline}`);

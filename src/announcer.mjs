@@ -55,7 +55,7 @@ export function readAnnouncement(answer, facts) {
 }
 
 /** Resolves to the words for the end of a shift; each is null when the Announcer had none that can be trusted. */
-export function createAnnouncer({ shiftDir, thinker, log }) {
+export function createAnnouncer({ shiftDir, thinker, log, trace }) {
   const announcer = textAgent('announcer', 'Announcer', ANNOUNCER, thinker);
 
   const steps = {
@@ -92,7 +92,7 @@ export function createAnnouncer({ shiftDir, thinker, log }) {
     const runId = `announcement-${createHash('sha256').update(JSON.stringify(facts)).digest('hex').slice(0, 12)}`;
     try {
       const done = await runDurably({
-        dir: join(shiftDir, runId), runId, thinker, agents: [announcer], steps, describe, input: { facts },
+        dir: join(shiftDir, runId), runId, thinker, agents: [announcer], steps, describe, input: { facts }, trace,
       });
       return outputIn(done, (content) => content?.handover !== undefined) ?? SILENCE;
     } catch (error) {

@@ -308,6 +308,15 @@ test('a missing or damaged log costs the replay and is admitted', (t) => {
   assert.ok(!damaged.page.includes('corrupt line'), 'the local path stays off the page');
 });
 
+test('the trace of Omega is linked beside the log, and only when it is there', (t) => {
+  const summary = { shift: {}, results: [] };
+  const trace = '{"kind":"run.started"}\n';
+  const traced = siteOf(t, { summary, log: '', files: { 'n1-trace.jsonl': trace } });
+  assert.match(sectionOf(traced.page, 'record'), /raw\/n1\.jsonl">The log<.*href="\.\/raw\/n1-trace\.jsonl"/s);
+  assert.equal(read(traced.out, 'raw', 'n1-trace.jsonl'), trace);
+  assert.doesNotMatch(siteOf(t, { summary, log: '' }).page, /-trace\.jsonl/);
+});
+
 test('a flight that never got a result is shown as open, not as a success', (t) => {
   const log = `${JSON.stringify({ at: '2026-12-21T18:00:00Z', agent: 'tower', event: 'flight-booked', flight: 'pr9-abc' })}\n`;
   const { page } = siteOf(t, { summary: { shift: {}, results: [] }, log });

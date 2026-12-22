@@ -14,6 +14,7 @@ import { morningMessage, postMorning } from './notify.mjs';
 import { SandboxUnavailable } from './sandbox.mjs';
 import { createState, lockState } from './state.mjs';
 import { ProviderUnavailable } from './tirion.mjs';
+import { createTrace } from './trace.mjs';
 
 const MINUTE_MS = 60_000;
 // A push that is refused looks like a network fault at first, so patience has an end.
@@ -217,8 +218,9 @@ export async function runShift({
         const lessons = createLessons({ stateDir, repo: config.target.repo, scrub, log });
         const readLog = () => readEvents(join(config.runsDir, `${state.shift.runId}.jsonl`));
         const effects = createEffects({ stateDir, runId: state.shift.runId, log, now });
-        const crew = createCrew({ config, scrub, stateDir, shiftDir, imageId, log, readLog, effects, recall: lessons.recall, ...world });
-        const say = createAnnouncer({ shiftDir, thinker: world.thinker, log });
+        const traceOf = createTrace({ dir: config.runsDir, runId: state.shift.runId, scrub, log });
+        const crew = createCrew({ config, scrub, stateDir, shiftDir, imageId, log, readLog, effects, traceOf, recall: lessons.recall, ...world });
+        const say = createAnnouncer({ shiftDir, thinker: world.thinker, log, trace: traceOf() });
         const announce = async (results) => scrub(await say(scrub(results)));
         const report = () => writeReport({ config, state, scrub, now: now() });
         const tell = (morning) => tellMorning({ config, scrub, speak, post, log, ...morning });

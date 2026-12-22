@@ -73,7 +73,7 @@ for (const [command, stops, repeated] of [
     assert.deepEqual(result.effects.map(({ stage }) => stage), ['push', 'draft', 'comment']);
     assert.equal(describeEffects([result]), '1 branch, 1 draft, 1 comment. Repeated after a restart: 0.');
 
-    const logs = readdirSync(join(root, 'runs')).filter((name) => name.endsWith('.jsonl'));
+    const logs = readdirSync(join(root, 'runs')).filter((name) => name.endsWith('.jsonl') && !name.endsWith('-trace.jsonl'));
     assert.deepEqual(logs, [`${shift.runId}.jsonl`]);
     const { headline, handover } = JSON.parse(NEWS);
     assert.equal(shift.headline, headline);

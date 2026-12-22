@@ -34,9 +34,10 @@ export function answerStep(who, { inputFrom, trouble, log, optional = false }) {
 /**
  * Runs a workflow whose tools are `steps` ({ id: { description, work } }). A checkpoint is awaited after every step
  * and a journal keeps the result of each finished one, so a new process goes on with the step that was cut off and
- * repeats none before it. Resolves to the last checkpoint; rejects with what stopped the workflow.
+ * repeats none before it. Resolves to the last checkpoint; rejects with what stopped the workflow. `trace` is the
+ * `TraceSink` that Omega tells of its events.
  */
-export async function runDurably({ dir, runId, thinker, agents, steps, describe, input, onEvent = () => {} }) {
+export async function runDurably({ dir, runId, thinker, agents, steps, describe, input, trace, onEvent = () => {} }) {
   const checkpoint = readCheckpoint(dir);
   if (checkpoint?.nextNodeIds.length === 0) return checkpoint;
 
@@ -59,7 +60,7 @@ export async function runDurably({ dir, runId, thinker, agents, steps, describe,
     execute: noting(work),
   })]));
   const provider = { ...thinker, generate: noting((request) => thinker.generate(request)) };
-  const app = createOmega({ providers: [provider], agents, tools: Object.values(tools) });
+  const app = createOmega({ providers: [provider], agents, tools: Object.values(tools), trace });
   const runner = new AgentWorkflowRunner({
     runtime: app.runtime,
     agents: agents.map(({ spec }) => spec),

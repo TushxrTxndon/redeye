@@ -95,7 +95,7 @@ function fileOf(checkpoint) {
  */
 export function createCrew({
   config, scrub, stateDir, shiftDir, imageId = null, log, git, github, sonar, runTests, mechanic, thinker,
-  recall = async () => [], readLog = () => [], effects = { note() {} },
+  recall = async () => [], readLog = () => [], effects = { note() {} }, traceOf = () => undefined,
 }) {
   const parts = { config, scrub, stateDir, imageId, log, git, github, sonar, runTests, mechanic, recall, effects };
   const inspector = createInspector(parts);
@@ -147,6 +147,7 @@ export function createCrew({
       agents: Object.values(agents),
       steps,
       input: { content: openFile(flight) },
+      trace: traceOf(flight.id),
       describe({ tools, trouble }) {
         const answers = [
           answerStep(agents.navigator, { inputFrom: 'nodes.navigator-brief.content.request', trouble, log: noteFlight }),
