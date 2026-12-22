@@ -13,6 +13,7 @@ import { main, parseOptions } from '../drill/index.mjs';
 import { createWatcher } from '../drill/night.mjs';
 import { describeLine, table, verdictOf } from '../drill/print.mjs';
 import { belonging, descendantsOf, parsePs, readProc, sweep } from '../drill/processes.mjs';
+import { readVersions } from '../drill/receipt.mjs';
 import { learnSteps } from '../drill/record.mjs';
 import { BROKEN, SOUND, SOURCE } from '../drill/sample.mjs';
 import { fetchSonar } from '../drill/sonar.mjs';
@@ -233,6 +234,24 @@ test('the table and the verdict tell a pass from a failure', () => {
   assert.match(verdictOf([good]), /^Passed/);
   assert.match(verdictOf([good, bad]), /^Failed.+1 of 2.+"One"/);
   assert.match(verdictOf([]), /^Not tested/);
+});
+
+test('the receipt finds the version of Omega where Node would, and says so when there is none', async (t) => {
+  const root = createFolder(t);
+  const checkout = join(root, 'checkout');
+  mkdirSync(checkout);
+  const install = (folder, version) => {
+    const omega = join(folder, 'node_modules', '@future-agi', 'omega-core');
+    mkdirSync(omega, { recursive: true });
+    writeFileSync(join(omega, 'package.json'), JSON.stringify({ name: '@future-agi/omega-core', version }));
+  };
+  const omegaVersion = async () => (await readVersions(checkout)).omega;
+
+  assert.equal(await omegaVersion(), 'unknown');
+  install(root, '1.0.0-above');
+  assert.equal(await omegaVersion(), '1.0.0-above');
+  install(checkout, '1.0.0-inside');
+  assert.equal(await omegaVersion(), '1.0.0-inside', 'the nearest one is the one that runs');
 });
 
 test('a person sees the steps and the errors, not the whole log', () => {

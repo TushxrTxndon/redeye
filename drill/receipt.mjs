@@ -1,3 +1,4 @@
+import { findPackageJSON } from 'node:module';
 import { release, type } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -5,7 +6,6 @@ import { readJson, writeAtomic } from '../src/files.mjs';
 import { git } from './sample.mjs';
 
 const HOME = fileURLToPath(new URL('..', import.meta.url));
-const OMEGA = join(HOME, 'node_modules', '@future-agi', 'omega-core', 'package.json');
 
 /** A copy without its git history can still run the drill. */
 async function commitOf(folder) {
@@ -18,10 +18,21 @@ async function commitOf(folder) {
   }
 }
 
+/** The packages may lie in a folder above the checkout, so Node does the looking. */
+function omegaVersion(folder) {
+  try {
+    const path = findPackageJSON('@future-agi/omega-core', join(folder, 'package.json'));
+    return (path && readJson(path, {}).version) ?? 'unknown';
+  } catch (error) {
+    if (error.code === 'ERR_MODULE_NOT_FOUND') return 'unknown';
+    throw error;
+  }
+}
+
 export async function readVersions(folder = HOME) {
   return {
     redeye: await commitOf(folder),
-    omega: readJson(OMEGA, {}).version ?? 'unknown',
+    omega: omegaVersion(folder),
     node: process.version,
     system: `${type()} ${release()} ${process.arch}`,
   };
