@@ -1,9 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { read, unread } from './verdict.mjs';
 
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/;
-const ENDINGS = ['-summary.json', '-report.html', '-report.md', '.jsonl', '.log'];
+const LOG = '.jsonl';
+const SUMMARY = '-summary.json';
+const ENDINGS = [LOG, SUMMARY, '\\'];
+// The form that newShift of src/state.mjs gives a run id.
+const RUN_ID = /^\d{8}-\d{6}-[0-9a-f]{4}$/;
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value !== '';
@@ -50,24 +54,48 @@ function parseSummary(text) {
   return valid ? read(summary) : unread('The summary is not in the form that Redeye writes.');
 }
 
-function readText(path, what, use) {
+/** The run id in what a person typed, `<runId>` or `runs/<runId>`, or null when it is anything else. */
+export function runIdOf(typed) {
+  const name = typed.replace(/^runs[\\/]/, '');
+  const ending = ENDINGS.find((end) => name.endsWith(end)) ?? '';
+  const id = name.slice(0, name.length - ending.length);
+  return RUN_ID.test(id) ? id : null;
+}
+
+/** The names in a folder. A folder that is not there holds none. */
+function namesIn(dir) {
   try {
-    return use(readFileSync(path, 'utf8'));
+    return readdirSync(dir);
   } catch (error) {
-    const why = error.code === 'ENOENT' ? 'is missing' : `could not be read (${error.code ?? error.name})`;
-    return unread(`The ${what} ${why}.`);
+    if (error.code === 'ENOENT') return [];
+    throw error;
   }
 }
 
-/** `path` is runs/<runId>, with or without the ending of one of its files. */
-export function readNight(path) {
-  const ending = ENDINGS.find((name) => path.endsWith(name)) ?? '';
-  const stem = ending ? path.slice(0, -ending.length) : path;
+/** `wanted` is only compared. The path that is opened is made from the name in the listing. */
+function readListed({ dir, names }, wanted, what, use) {
+  const listed = names.find((name) => name === wanted);
+  if (listed === undefined) return unread(`The ${what} is missing.`);
+  try {
+    return use(readFileSync(join(dir, listed), 'utf8'));
+  } catch (error) {
+    return unread(`The ${what} could not be read (${error.code ?? error.name}).`);
+  }
+}
+
+function readFrom(folder, runId) {
   return {
-    runId: basename(stem),
-    log: readText(join(dirname(stem), `${basename(stem)}.jsonl`), 'log', (text) => read(parseLog(text))),
-    summary: readText(join(dirname(stem), `${basename(stem)}-summary.json`), 'summary', parseSummary),
+    runId,
+    log: readListed(folder, `${runId}${LOG}`, 'log', (text) => read(parseLog(text))),
+    summary: readListed(folder, `${runId}${SUMMARY}`, 'summary', parseSummary),
   };
+}
+
+/** The night with this id, or null when the folder has neither its log nor its summary. */
+export function readNight(dir, runId) {
+  const names = namesIn(dir);
+  const isThere = names.some((name) => name === `${runId}${LOG}` || name === `${runId}${SUMMARY}`);
+  return isThere ? readFrom({ dir, names }, runId) : null;
 }
 
 /** From the first to the last event, or null when there is no event. */
@@ -83,13 +111,7 @@ function lengthOf(night) {
 
 /** The longest night in a folder, or null when it holds none. */
 export function longestNight(dir) {
-  let names;
-  try {
-    names = readdirSync(dir);
-  } catch (error) {
-    if (error.code === 'ENOENT') return null;
-    throw error;
-  }
-  const nights = names.filter((name) => name.endsWith('.jsonl')).map((name) => readNight(join(dir, name)));
+  const names = namesIn(dir);
+  const nights = names.filter((name) => name.endsWith(LOG)).map((name) => readFrom({ dir, names }, name.slice(0, -LOG.length)));
   return nights.reduce((best, night) => (best === null || lengthOf(night) > lengthOf(best) ? night : best), null);
 }

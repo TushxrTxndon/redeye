@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -107,10 +107,13 @@ async function run(argv, options = {}) {
   return { code, text: said.join('\n') };
 }
 
+/** Runs the command for the night at `path`, which is named the way a person would type it. */
+const runNight = (path, flags = [], options = {}) => run([`runs/${basename(path)}`, ...flags], { runsDir: dirname(path), ...options });
+
 /** The verdicts of a night by check, with their evidence. */
 async function examine({ doctor, night, record, flags = [], env = {} } = {}) {
   const { fetch, asked } = fakeFetch(record);
-  const { code, text } = await run([writeNight(doctor, night), '--json', ...flags], { fetch, env });
+  const { code, text } = await runNight(writeNight(doctor, night), ['--json', ...flags], { fetch, env });
   const report = JSON.parse(text);
   const checks = [...report.checks, ...report.flights.flatMap((flight) => flight.checks)];
   return { code, text, report, asked, checks, by: Object.fromEntries(checks.map((entry) => [entry.id, entry])) };
@@ -269,7 +272,7 @@ test('a line that cannot be read, or a time that runs backwards, is contradicted
 test('a write that was cut off at the very end is no broken line', async () => {
   const stem = writeNight();
   writeFileSync(`${stem}.jsonl`, `${readFileSync(`${stem}.jsonl`, 'utf8')}{"at":"20`);
-  const { code, text } = await run([`${stem}.jsonl`]);
+  const { code, text } = await runNight(`${stem}.jsonl`);
   assert.equal(code, 0);
   assert.match(text, /last write was cut off/);
 });
@@ -304,7 +307,7 @@ test('the fix commit has to be a commit of the fix PR, now or before a push', as
     const page = Number(searchParams.get('page'));
     return new Response(JSON.stringify(many.slice((page - 1) * 100, page * 100)));
   };
-  const { text } = await run([writeNight(), '--json'], { fetch });
+  const { text } = await runNight(writeNight(), ['--json'], { fetch });
   assert.match(text, /not all of its commits could be read/);
 });
 
@@ -381,19 +384,19 @@ test('a claim that is not usable never gets into a request', async () => {
 test('a night with a missing file is checked as far as it goes', async () => {
   const noLog = writeNight();
   rmSync(`${noLog}.jsonl`);
-  const first = JSON.parse((await run([noLog, '--json'])).text);
+  const first = JSON.parse((await runNight(noLog, ['--json'])).text);
   assert.ok(first.checks.every(({ verdict }) => verdict === 'not checked'));
   assert.equal(first.flights[0].checks.find(({ id }) => id === 'fix-pr').verdict, 'not checked');
 
   const noSummary = writeNight();
   writeFileSync(`${noSummary}-summary.json`, '{"shift":{},"results":[{}]}');
-  const { code, text } = await run([noSummary, '--json']);
+  const { code, text } = await runNight(noSummary, ['--json']);
   const second = JSON.parse(text);
   assert.equal(code, 0);
   assert.ok(second.flights[0].checks.every(({ verdict }) => verdict === 'not checked'));
 
   const empty = writeNight(({ events }) => { events.length = 0; });
-  const third = JSON.parse((await run([empty, '--json'])).text);
+  const third = JSON.parse((await runNight(empty, ['--json'])).text);
   // The summary has a flight, and an empty log does not.
   assert.deepEqual(third.checks.filter(({ verdict }) => verdict !== 'not checked').map(({ id }) => id), ['same-flights']);
 });
@@ -405,14 +408,14 @@ test('the text ends with the counts, and codes from a log do not reach the termi
     summary.results.push({ ...summary.results[0], id: nasty, number: 'x' });
   });
   for (const flags of [[], ['--markdown'], ['--json']]) {
-    const { text } = await run([stem, ...flags]);
+    const { text } = await runNight(stem, flags);
     assert.doesNotMatch(text.replaceAll('\n', ''), /[\p{Cc}\u202e]/u);
     if (flags[0] !== '--json') assert.match(text.split('\n').at(-1), /^\d+ confirmed, \d+ contradicted, \d+ not checked$/);
   }
 });
 
 test('the Markdown is one table with links to the PRs and the gate', async () => {
-  const { text } = await run([writeNight(({ summary }) => { summary.results[0].status = 'landed'; }), '--markdown']);
+  const { text } = await runNight(writeNight(({ summary }) => { summary.results[0].status = 'landed'; }), ['--markdown']);
   const rows = text.split('\n').filter((line) => line.startsWith('|'));
   assert.equal(rows.length, 12);
   assert.ok(rows.every((row) => row.replaceAll(String.raw`\|`, '').split('|').length === 6));
@@ -436,6 +439,45 @@ test('a command that makes no sense, or no night at all, is exit code 2', async 
   assert.match((await run(['--fast'])).text, /^Usage/);
   assert.equal((await run([], { runsDir: join(root, 'nowhere') })).code, 2);
   assert.equal((await run([join(root, 'nowhere', 'x')])).code, 2);
+});
+
+test('a night is found by its id, however it is typed', async () => {
+  const stem = writeNight();
+  const { runId } = honest;
+  for (const start of ['', 'runs/', 'runs\\']) {
+    for (const ending of ['', '.jsonl', '-summary.json', '\\']) {
+      const { code, text } = await run([`${start}${runId}${ending}`, '--json', '--offline'], { runsDir: dirname(stem) });
+      assert.equal(code, 0, `${start}${runId}${ending}`);
+      assert.equal(JSON.parse(text).runId, runId);
+    }
+  }
+});
+
+test('anything but the id of a night in the runs folder gets the usage and exit code 2', async () => {
+  const stem = writeNight();
+  const { runId } = honest;
+  const runsDir = dirname(stem);
+  const refused = [
+    stem, `${stem}.jsonl`, `../${basename(runsDir)}/${runId}`, `runs/../${runId}`, `..\\${runId}`, `../${runId}`,
+    `/${runId}`, `C:\\runs\\${runId}`, `${runId}\0`, `${runId}\0.jsonl`, `runs/\0${runId}`, `${runId}\n`,
+    '../', '..', 'runs/', '', `${runId}.jsonl.jsonl`, runId.toUpperCase().replace(/.{4}$/, 'ABCD'),
+  ];
+  for (const typed of refused) {
+    const { code, text } = await run([typed], { runsDir });
+    assert.equal(code, 2, JSON.stringify(typed));
+    assert.match(text, /^Usage/, JSON.stringify(typed));
+  }
+  for (const dir of [runsDir, join(root, 'nowhere')]) {
+    const { code, text } = await run(['20000101-000000-0000'], { runsDir: dir });
+    assert.equal(code, 2);
+    assert.match(text, /^Usage/m);
+  }
+});
+
+test('a night whose files cannot be read is exit code 2', async () => {
+  const runsDir = join(root, 'unreadable');
+  mkdirSync(join(runsDir, `${honest.runId}.jsonl`), { recursive: true });
+  assert.equal((await run([honest.runId], { runsDir })).code, 2);
 });
 
 test('a night without a landing asks nobody', async () => {

@@ -2,14 +2,14 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createGithubReader, createSonarReader } from './clients.mjs';
 import { checkLog } from './log-checks.mjs';
-import { longestNight, readNight, spanOf } from './night.mjs';
+import { longestNight, readNight, runIdOf, spanOf } from './night.mjs';
 import { checkRecord } from './record-checks.mjs';
 import { claimOf, gatherFacts, linksOf } from './record.mjs';
 import { buildReport, isContradicted, toJson, toMarkdown, toText } from './report.mjs';
 import { unread } from './verdict.mjs';
 
-const USAGE = `Usage: npm run blackbox -- [runs/<runId>] [--offline] [--json | --markdown]
-  Checks a recorded night against GitHub and SonarQube. Without a night it takes the longest one in runs/.
+const USAGE = `Usage: npm run blackbox -- [<runId> | runs/<runId>] [--offline] [--json | --markdown]
+  Checks a recorded night in runs/ against GitHub and SonarQube. Without a night it takes the longest one in runs/.
   --offline   ask nobody: what needs the network is not checked
   --json      print the report as JSON
   --markdown  print the report as a Markdown table`;
@@ -20,7 +20,9 @@ export function parseArguments(argv) {
   try {
     const { values, positionals } = parseArgs({ args: argv, options, allowPositionals: true });
     if (positionals.length > 1 || (values.json && values.markdown)) return null;
-    return { path: positionals[0] ?? null, ...values };
+    const runId = positionals.length === 1 ? runIdOf(positionals[0]) : null;
+    if (positionals.length === 1 && runId === null) return null;
+    return { runId, ...values };
   } catch {
     return null;
   }
@@ -68,9 +70,14 @@ export async function main(argv, { env = process.env, fetch = globalThis.fetch, 
     print(USAGE);
     return 2;
   }
-  const night = wanted.path === null ? longestNight(runsDir) : readNight(wanted.path);
+  const { runId } = wanted;
+  const night = runId === null ? longestNight(runsDir) : readNight(runsDir, runId);
+  if (night === null && runId !== null) {
+    print(`blackbox: there is no night ${runId} in ${runsDir}\n${USAGE}`);
+    return 2;
+  }
   if (night === null || (!night.log.ok && !night.summary.ok)) {
-    print(`blackbox: there is no night to read in ${wanted.path ?? join(runsDir, '')}`);
+    print(`blackbox: there is no night to read in ${runsDir}`);
     return 2;
   }
   const token = (env.GH_TOKEN || env.GITHUB_TOKEN || '').trim();
