@@ -1,0 +1,46 @@
+{
+  "test": ["python", "-m", "pytest", "-q", "--no-cov", "-p", "no:cacheprovider", "--junitxml={junit}"],
+  "tools": [
+    {
+      "name": "black",
+      "command": [
+        "python", "-I", "-X", "utf8", "-m", "black", "--config", "/opt/redeye/no-options.toml",
+        "--check", "--diff", "--quiet", "--safe", "--target-version=py36", "--"
+      ],
+      "files": ["*.py", "*.pyi"],
+      "failedCodes": [1, 123],
+      "complaints": [
+        "^--- (?P<file>[^\\t\\r\\n]+)\\t.*\\r?\\n\\+\\+\\+ ",
+        "^error: cannot format (?P<file>[^\\t\\r\\n]+?): Cannot parse"
+      ],
+      "crash": "^error: (?!cannot format [^\\r\\n]+: Cannot parse)"
+    },
+    {
+      "name": "isort",
+      "command": [
+        "python", "-I", "-X", "utf8", "-m", "isort", "--settings-file", "/opt/redeye/isort.cfg",
+        "--check-only", "--diff", "--"
+      ],
+      "files": ["*.py", "*.pyi"],
+      "failedCodes": [1],
+      "complaints": [
+        "^--- (?P<file>[^\\t\\r\\n]+):before\\t.*\\r?\\n\\+\\+\\+ ",
+        "^ERROR: (?P<file>[^\\t\\r\\n]+) Imports are incorrectly sorted"
+      ],
+      "crash": "^ERROR: (?!.* Imports are incorrectly sorted)|^[^\\s+@-]\\S*: UserWarning: Unable to parse file|^Broken \\d+ paths"
+    },
+    {
+      "name": "flake8",
+      "command": [
+        "python", "-I", "-X", "utf8", "-m", "flake8", "--isolated", "--exclude=",
+        "--per-file-ignores=arrow/__init__.py:F401,tests/*:ANN001,ANN201",
+        "--extend-ignore=E203,E501,W503,ANN101,ANN102,ANN401",
+        "--format=%(path)s\t%(row)d:%(col)d %(code)s %(text)s", "--"
+      ],
+      "files": ["*.py"],
+      "failedCodes": [1],
+      "complaints": ["^(?P<file>[^\\t\\r\\n]+)\\t\\d+:\\d+ "],
+      "crash": "^(?:There was a critical error during execution|Run flake8 with greater verbosity|\\.\\.\\. stopped)"
+    }
+  ]
+}
