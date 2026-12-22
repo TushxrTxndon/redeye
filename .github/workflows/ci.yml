@@ -9,6 +9,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # swapped for a short-lived SonarQube token, so no secret is stored
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -20,12 +23,11 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run coverage
       - id: sonar
-        env:
-          TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: echo "ready=${TOKEN:+yes}" >> "$GITHUB_OUTPUT"
-      - if: steps.sonar.outputs.ready == 'yes'
-        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
+        with:
+          export-env: false
+      - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         with:
           args: -Dsonar.qualitygate.wait=true
         env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_TOKEN: ${{ steps.sonar.outputs.sonar-token }}
