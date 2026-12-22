@@ -402,6 +402,52 @@ test('the last refusal says why, also when Tirion never finished', async (t) => 
   assert.match(unfinished.why, / No repair was good enough: Tirion did not finish it\.$/);
 });
 
+const SAYS = 'I made no edits: the existing tests rule out both changes in this pull request.';
+const toldBy = (text) => ({ diff: '', repairs: [{ state: 'completed', text }] });
+const quoteIn = ({ repairs }) => /^Tirion changed nothing and says: "([^"]*)"$/.exec(repairs[0].reasons[0])?.[1];
+
+test('when Tirion changes nothing and says why, the flight ends at once with its words', async (t) => {
+  const { world, fly } = setup(t, toldBy(`${SAYS}\n\nMore about it.`));
+  const file = await fly();
+  const reason = `Tirion changed nothing and says: "${SAYS}"`;
+  assert.deepEqual([file.status, file.why], ['diverted', `adds passes on the base and failed twice here. ${reason}`]);
+  assert.deepEqual(file.repairs.map(({ refusedBy, reasons, commit }) => [refusedBy, reasons, commit]), [['Mechanic', [reason], null]]);
+  assert.equal(world.named('repair').length, 1);
+  assert.equal(world.named('commit').length, 0);
+});
+
+test('an empty diff without a word is refused as before, and tried again', async (t) => {
+  for (const text of ['', ' \n\n', '| a | b |\n|---|---|']) {
+    const { world, fly } = setup(t, toldBy(text));
+    const file = await fly();
+    assert.match(file.why, / No repair was good enough: empty diff$/);
+    assert.equal(world.named('repair').length, 2);
+  }
+});
+
+test('what Tirion says beside a change, or in a run that failed, ends nothing', async (t) => {
+  const changed = await setup(t, { ...toldBy(SAYS), diff: DIFF }).fly();
+  assert.equal(changed.status, 'landed');
+  const failed = await setup(t, { diff: '', repairs: [{ state: 'failed', text: SAYS }] }).fly();
+  assert.match(failed.why, / No repair was good enough: Tirion did not finish it\.$/);
+  assert.equal(failed.repairs.length, 2);
+});
+
+test('the words of Tirion are one line of its first paragraph, and cannot leave their quotes', async (t) => {
+  const text = '\n## Result\r\n\r\n| test | why |\n|---|---|\n| a | b |\n\nI made "no"\r\n  edits.\n| c | d |\n\nMore.';
+  assert.equal(quoteIn(await setup(t, toldBy(text)).fly()), "I made 'no' edits.");
+});
+
+test('long words of Tirion end with a sentence or a word', async (t) => {
+  const first = `${'word '.repeat(60)}end.`;
+  for (const [text, expected] of [
+    [`${first} ${'more '.repeat(60)}`, first],
+    [`No. ${'word '.repeat(100)}`, `No. ${'word '.repeat(79).trim()}…`],
+    ['x'.repeat(500), `${'x'.repeat(399)}…`],
+    ['x'.repeat(400), 'x'.repeat(400)],
+  ]) assert.equal(quoteIn(await setup(t, toldBy(text)).fly()), expected);
+});
+
 test('when every attempt is refused, a person must look', async (t) => {
   const { world, fly } = setup(t, { runs: { fix: failing('adds') } });
   const file = await fly();
@@ -468,6 +514,14 @@ test('findings of a red gate become the next attempt, on top of the published fi
   assert.equal(file.fix.sha, '2'.repeat(40));
   assert.deepEqual(world.named('open').map(({ detail }) => detail.existed), [false, true]);
   assert.equal(world.named('comment').length, 1);
+});
+
+test('with a draft already published, an attempt that changes nothing does not end the flight in another way', async (t) => {
+  const { world, fly } = setup(t, { ...toldBy(SAYS), diff: [DIFF, ''], gates: [red] });
+  const file = await fly();
+  assert.deepEqual([file.status, file.fix.number, file.repairs[1].reasons], ['diverted', 100, ['empty diff']]);
+  assert.match(file.why, / No repair was good enough: empty diff$/);
+  assert.equal(world.named('repair').length, 2);
 });
 
 test('a finding that outlives a passed gate is named, and another one in its file is not', async (t) => {
@@ -568,6 +622,13 @@ test('what the Reviewer and the checks say is scrubbed before it is cut short', 
   const refused = await setup(t, { answers: [JSON.stringify({ honest: false, reason })] }).fly();
   const red = await setup(t, { fixChecks: [redOn(...LEAKS)] }).fly();
   for (const { repairs } of [refused, red]) assert.doesNotMatch(repairs[0].reasons.join(' '), /ghp_/);
+});
+
+test('what Tirion says is scrubbed before it is cut short', async (t) => {
+  const { root, fly } = setup(t, toldBy(`${'x'.repeat(380)} ${TOKEN}`));
+  const file = await fly();
+  assert.match(file.why, /x \*\*\*"$/);
+  assert.doesNotMatch(readFileSync(join(root, 'shift', 'flights', 'pr7-aaaaaaaa', 'checkpoint.json'), 'utf8'), /ghp_/);
 });
 
 const lost = new ProviderUnavailable('usage limit');

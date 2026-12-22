@@ -167,10 +167,10 @@ export function createWorld(root, scenario = {}, onCall = async () => {}) {
 
   const mechanic = {
     repair: ({ attempt, dir, order }) => act('repair', { attempt, order }, (turn) => {
-      const { state } = reply(pick(plan.repairs, turn));
+      const { state, text = '' } = reply(pick(plan.repairs, turn));
       writeFileSync(join(dir, 'edited'), '');
       const usdMicros = pick(plan.used.repair, turn);
-      return { state, session: `sess_${attempt}`, seconds: 5, model: 'm', tokens: { input: 10, output: 2 }, usdMicros, text: '' };
+      return { state, session: `sess_${attempt}`, seconds: 5, model: 'm', tokens: { input: 10, output: 2 }, usdMicros, text };
     }),
     dispose: async () => {},
   };

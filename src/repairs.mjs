@@ -2,17 +2,40 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { end, go, noteRepair, refuse } from './flight.mjs';
 import { checkDiff, hasCredential, parseDiff, takesBack } from './guards.mjs';
-import { clip, MAX_PR_DIFF, MAX_REVIEW_DIFF, workOrder } from './orders.mjs';
+import { clip, MAX_PR_DIFF, MAX_REVIEW_DIFF, oneLine, workOrder } from './orders.mjs';
 import { ProviderUnavailable } from './tirion.mjs';
 
 const MAX_PATCH = 6000;
+const MAX_SAID = 400;
+// A row of a table, a heading, or a line without a letter or a digit, such as an empty one.
+const NO_PROSE = /^(?:\||#{1,6}\s|[^\p{L}\p{N}]*$)/u;
 
 /** What a person may read of an attempt later. It is untrusted text: whatever prints it has to escape it. */
 // Checked whole, because half a credential, cut at the end, would get past every later check.
 const patchOf = (diff) => (hasCredential(diff) ? '' : diff.slice(0, MAX_PATCH));
 
+/** The text up to the end of a sentence or else of a word, unless that would leave less than half of what fits. */
+function cutShort(text) {
+  if (oneLine(text, MAX_SAID) === text) return text;
+  const start = oneLine(text, MAX_SAID + 1);
+  const sentenceEnd = Math.max(...['. ', '! ', '? '].map((mark) => start.lastIndexOf(mark)));
+  if (sentenceEnd > MAX_SAID / 2) return start.slice(0, sentenceEnd + 1);
+  const short = oneLine(text, MAX_SAID - 1);
+  const wordEnd = oneLine(text, MAX_SAID).lastIndexOf(' ');
+  return `${wordEnd > MAX_SAID / 2 ? short.slice(0, wordEnd) : short}…`;
+}
+
+/** The first paragraph of what Tirion said, or ''. Without its double quotes, so that it cannot end the quotation it is printed in. */
+function firstParagraph(text) {
+  const lines = String(text ?? '').split('\n').map((line) => line.trim());
+  const start = lines.findIndex((line) => !NO_PROSE.test(line));
+  if (start < 0) return '';
+  const end = lines.findIndex((line, index) => index > start && NO_PROSE.test(line));
+  return cutShort(oneLine(lines.slice(start, end < 0 ? undefined : end).join(' ')).replaceAll('"', "'"));
+}
+
 /** The steps around the Mechanic, which is Tirion editing a checkout. */
-export function createRepairs({ config, log, git, mechanic, scanSecrets, budget }) {
+export function createRepairs({ config, scrub, log, git, mechanic, scanSecrets, budget }) {
   /** Starts every attempt from a clean tree: the PR's head, or the fix that is already published. */
   async function order(file) {
     const { id, sha } = file.flight;
@@ -29,7 +52,7 @@ export function createRepairs({ config, log, git, mechanic, scanSecrets, budget 
   async function repair(file) {
     const dir = treeOf(file);
     const attempt = file.repairs.length + 1;
-    const { state, session, seconds, tokens, usdMicros } = await mechanic.repair({ flight: file.flight, attempt, dir, order: file.order });
+    const { state, session, seconds, tokens, usdMicros, text } = await mechanic.repair({ flight: file.flight, attempt, dir, order: file.order });
     budget.note({ flight: file.flight.id, run: `${attempt} ${session}`, usdMicros });
     if (state === 'unavailable') throw new ProviderUnavailable('Tirion could not reach its model');
     const diff = await git.diff(dir);
@@ -38,7 +61,9 @@ export function createRepairs({ config, log, git, mechanic, scanSecrets, budget 
     const entry = {
       attempt, session, state, files: changed.length, lines, seconds, tokens, reasons: [], commit: null, patch: patchOf(diff),
     };
-    return go(file, 'guard', { order: null, diff, repairs: [...file.repairs, entry] });
+    // Scrubbed before it is cut, or half a secret could slip through.
+    const said = changed.length === 0 ? firstParagraph(scrub(text)) : '';
+    return go(file, 'guard', { order: null, diff, said, repairs: [...file.repairs, entry] });
   }
 
   /** `git.commit` has nothing to commit when a run that was killed got that far; the worktree's HEAD is then that commit. */
@@ -72,6 +97,11 @@ export function createRepairs({ config, log, git, mechanic, scanSecrets, budget 
   async function guard(file) {
     const { id, number, sha } = file.flight;
     if (file.repairs.at(-1).state !== 'completed') return refuse(file, 'Mechanic', []);
+    // Another attempt would say the same. With a draft already published, the flight goes on as after any refusal.
+    if (file.said && !file.fix) {
+      const reason = `Tirion changed nothing and says: "${file.said}"`;
+      return end(refuse(file, 'Mechanic', [reason]), 'diverted', `${file.why} ${reason}`.trim());
+    }
     const reasons = checkDiff(parseDiff(file.diff));
     if (reasons.length > 0) return refuse(file, 'Mechanic', reasons);
 
