@@ -6,6 +6,7 @@ import { renderBoard } from './board.mjs';
 import { createCrew } from './crew.mjs';
 import { decide, handoverOf, needsYou } from './decisions.mjs';
 import { writeAtomic } from './files.mjs';
+import { createEffects } from './effects.mjs';
 import { Unreachable } from './flight.mjs';
 import { createLessons } from './lessons.mjs';
 import { createLog, readEvents } from './log.mjs';
@@ -18,9 +19,9 @@ const MINUTE_MS = 60_000;
 // A push that is refused looks like a network fault at first, so patience has an end.
 const MAX_FAILURES = 6;
 
-function toResult(entry, file, { status, why, now }) {
+function toResult(entry, file, { status, why, now, effects }) {
   const { id, number, title, url, author, sha, failedChecks } = entry.flight;
-  const { verdict, failures, base, ran, repairs, fix, gate, notes, ci, stillRed, effects } = file;
+  const { verdict, failures, base, ran, repairs, fix, gate, notes, ci, stillRed } = file;
   const finishedAt = new Date(now).toISOString();
   return {
     id, number, title, url, author, sha, status, verdict, why, failures, failedChecks, base, ran, repairs, fix, gate,
@@ -55,7 +56,7 @@ async function tellMorning({ config, runId, decision, handover, scrub, speak, po
 
 const isOver = (shift, now) => now >= Date.parse(shift.endsAt);
 
-function createTower({ config, state, crew, lessons, announce, tell, scrub, github, log, report, pr, now, sleep }) {
+function createTower({ config, state, crew, lessons, announce, tell, scrub, github, log, report, pr, now, sleep, effects }) {
   const { trustedAuthors, sandbox } = config.target;
   // Without a container the PR's code runs as us.
   const isTrusted = ({ author }) => sandbox === 'docker' || trustedAuthors.includes(author);
@@ -64,7 +65,7 @@ function createTower({ config, state, crew, lessons, announce, tell, scrub, gith
   async function finish(entry, status, why, file = crew.progress(entry.flight)) {
     // First, because nobody comes back to a flight that is finished. Killed in between, it is saved again.
     await lessons.remember(entry.flight, file, { status, why });
-    state.finish(entry, toResult(entry, file, { status, why, now: now() }));
+    state.finish(entry, toResult(entry, file, { status, why, now: now(), effects: effects.rowsOf(entry.flight) }));
     log('tower', 'flight-done', { flight: entry.flight.id, status, why });
     report();
     await crew.clearTrees(entry.flight);
@@ -215,12 +216,13 @@ export async function runShift({
         await world.mechanic.ready;
         const lessons = createLessons({ stateDir, repo: config.target.repo, scrub, log });
         const readLog = () => readEvents(join(config.runsDir, `${state.shift.runId}.jsonl`));
-        const crew = createCrew({ config, scrub, stateDir, shiftDir, imageId, log, readLog, recall: lessons.recall, ...world });
+        const effects = createEffects({ stateDir, runId: state.shift.runId, log, now });
+        const crew = createCrew({ config, scrub, stateDir, shiftDir, imageId, log, readLog, effects, recall: lessons.recall, ...world });
         const say = createAnnouncer({ shiftDir, thinker: world.thinker, log });
         const announce = async (results) => scrub(await say(scrub(results)));
         const report = () => writeReport({ config, state, scrub, now: now() });
         const tell = (morning) => tellMorning({ config, scrub, speak, post, log, ...morning });
-        const tower = createTower({ config, state, crew, lessons, announce, tell, scrub, github: world.github, log, report, pr, now, sleep });
+        const tower = createTower({ config, state, crew, lessons, announce, tell, scrub, github: world.github, log, report, pr, now, sleep, effects });
         return await work({ log, report, tower });
       } finally {
         await world.mechanic.dispose();

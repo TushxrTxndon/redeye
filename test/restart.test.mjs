@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { describeEffects } from '../src/effects.mjs';
 import { readEvents } from '../src/log.mjs';
 import { lockState } from '../src/state.mjs';
 import { BASE, createWorld, HEAD, NEWS } from './fixtures/fake-world.mjs';
@@ -69,6 +70,8 @@ for (const [command, stops, repeated] of [
     assert.equal(new Set(world.named('push').map(({ detail }) => detail.sha)).size, 1);
     assert.equal(Object.keys(readJson(join(root, 'fix-prs.json'))).length, 1);
     assert.equal(Object.keys(readJson(join(root, 'comments.json'))).length, 1);
+    assert.deepEqual(result.effects.map(({ stage }) => stage), ['push', 'draft', 'comment']);
+    assert.equal(describeEffects([result]), '1 branch, 1 draft, 1 comment. Repeated after a restart: 0.');
 
     const logs = readdirSync(join(root, 'runs')).filter((name) => name.endsWith('.jsonl'));
     assert.deepEqual(logs, [`${shift.runId}.jsonl`]);

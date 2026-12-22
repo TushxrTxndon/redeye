@@ -97,6 +97,7 @@ test('the fix PR and the comment name what is still red on the base too', () => 
 });
 
 test('the comment links the fix and counts the attempts', () => {
+  assert.match(landedComment({ flight, fix, repairs: [1], stillFound: ['js:S1 in a.mjs'] }), /^The gate passed, but SonarQube still finds `js:S1 in a\.mjs`\.$/m);
   assert.match(landedComment({ flight, fix, repairs: [1] }), /#9: https:[^]+1 attempt\./);
   assert.match(landedComment({ flight, fix, repairs: [1, 2] }), /2 attempts\./);
 });

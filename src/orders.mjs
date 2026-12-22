@@ -183,13 +183,14 @@ export function fixPullRequest({ flight, commit, failures, issues, ran, session,
   return { title: `Repair ${what} of #${number}`, body: `${body.filter(Boolean).join('\n\n')}\n` };
 }
 
-export function landedComment({ flight, fix, repairs, stillRed = [], ci = null }) {
+export function landedComment({ flight, fix, repairs, stillRed = [], stillFound = [], ci = null }) {
   const text = [
     `Redeye repaired this pull request in #${fix.number}: ${fix.url}`,
     `That draft also contains your own changes. The repair alone: ${repairLink(flight, fix.sha)}`,
     `${stillRed.length > 0 ? 'The repaired tests' : 'The tests'} pass and the SonarQube gate is green on ${fix.sha.slice(0, 8)}, after ${repairs.length} `
     + `${repairs.length === 1 ? 'attempt' : 'attempts'}. Nothing was pushed to your branch; merging is up to you.`,
     stillRedNote(stillRed),
+    stillFound.length > 0 && `The gate passed, but SonarQube still finds ${nameSome(stillFound, 5, code)}.`,
     checksNote(ci),
   ];
   return `${text.filter(Boolean).join('\n\n')}\n`;

@@ -1,5 +1,6 @@
 import { stripVTControlCharacters } from 'node:util';
 import { decide, handoverOf, isTrueOf, needsYou, plainly } from './decisions.mjs';
+import { describeEffects } from './effects.mjs';
 
 // The words on the board. Each key is also the CSS class of its colour.
 const STATUSES = new Map([
@@ -218,6 +219,7 @@ function shiftFacts(shift, flights, now) {
     'On duty': onDuty(shift, now),
     Polls: shift.polls,
     'Restarts survived': shift.restarts,
+    'Written to GitHub': describeEffects(flights),
     'Tirion repair runs': repairs.length,
     Tokens: tokensUsed(repairs),
     'SonarQube project': shift.sonarProject,

@@ -5,7 +5,7 @@ import { describeCondition, describeIssue, fixPullRequest, landedComment, MAX_IS
 const MOVED_ON = 'The author pushed a new commit or closed the PR.';
 
 /** Applies the Reviewer's answer and publishes what it approved. Text is scrubbed before it is cut, or half a secret could slip through. */
-export function createDispatcher({ config, scrub, git, github, sonar }) {
+export function createDispatcher({ config, scrub, git, github, sonar, effects }) {
   const branchOf = ({ id }) => `redeye/${id}`;
   const isWanted = (flight) => remote('GitHub', () => github.isCurrent(flight));
 
@@ -17,9 +17,10 @@ export function createDispatcher({ config, scrub, git, github, sonar }) {
   }
 
   async function push(file) {
-    const { flight, commit } = file;
+    const { flight, commit, repairs } = file;
     if (!await isWanted(flight)) return end(file, 'rebooked', MOVED_ON);
     await remote('git push', () => git.push(resolve(config.workDir, 'trees', flight.id), commit, branchOf(flight)));
+    effects.note({ flight, stage: 'push', payload: { attempt: repairs.length, branch: branchOf(flight), sha: commit } });
     return go(file, 'open');
   }
 
@@ -28,6 +29,8 @@ export function createDispatcher({ config, scrub, git, github, sonar }) {
     const { session } = repairs.at(-1);
     const text = fixPullRequest({ flight, commit, ran, ...scrub({ failures, issues, stillRed, session }) });
     const { number, url, state, isDraft, base } = await remote('GitHub', () => github.openFix({ branch: branchOf(flight), ...text }));
+    // A later attempt reuses the draft.
+    if (!file.fix) effects.note({ flight, stage: 'draft', payload: { attempt: repairs.length, number } });
     const fix = { number, url, sha: commit };
     if (state !== 'OPEN') return end(file, 'diverted', `Somebody already ${state.toLowerCase()} the fix PR.`, { fix });
     if (!isDraft || base !== config.target.base) {
@@ -77,9 +80,11 @@ export function createDispatcher({ config, scrub, git, github, sonar }) {
   }
 
   async function comment(file) {
-    const { flight: { id, number }, stillRed, ci } = file;
-    const body = landedComment({ ...file, ...scrub({ stillRed, ci }) });
-    await remote('GitHub', () => github.commentOnce({ number, marker: id, body }));
+    const { flight, repairs, stillRed, stillFound, ci } = file;
+    const { id, number } = flight;
+    const body = landedComment({ ...file, ...scrub({ stillRed, stillFound, ci }) });
+    const url = await remote('GitHub', () => github.commentOnce({ number, marker: id, body }));
+    effects.note({ flight, stage: 'comment', payload: { attempt: repairs.length, url } });
     return end(file, 'landed', file.why);
   }
 
