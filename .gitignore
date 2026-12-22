@@ -1,0 +1,6 @@
+node_modules/
+.state/
+.work/
+.env
+coverage/
+.scannerwork/
