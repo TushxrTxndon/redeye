@@ -105,7 +105,11 @@ function setup(t) {
   t.after(async () => {
     // The night first, or it would start another Tirion.
     await Promise.all(nights.filter(isRunning).map(pullPlug));
-    atWork(record).forEach(({ pid }) => signal(pid, 'SIGKILL'));
+    const left = atWork(record).map(({ pid }) => pid);
+    left.forEach((pid) => signal(pid, 'SIGKILL'));
+    // Their launchers write one more line, which must not land in a folder that is being removed.
+    const ended = () => linesOf(`${record}.ended`);
+    for (let wait = 0; wait < 200 && !left.every((pid) => ended().includes(pid)); wait += 1) await sleep(25);
     rmSync(root, { recursive: true, force: true, maxRetries: 10 });
   });
   function start(command, hangs, hoursLater = 0) {
