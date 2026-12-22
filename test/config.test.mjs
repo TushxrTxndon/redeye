@@ -1,0 +1,85 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { loadConfig } from '../src/config.mjs';
+
+const TARGET = { repo: 'owner/name', sandbox: 'docker', image: 'node:22' };
+
+function load(t, content, env = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'redeye-config-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'redeye.config.json');
+  if (content !== undefined) writeFileSync(file, JSON.stringify(content));
+  return loadConfig({ env, file });
+}
+
+test('defaults are merged under the file, section by section', (t) => {
+  const config = load(t, { target: TARGET, tirion: { model: 'm' } });
+  assert.deepEqual(config.target.test, ['node', '--test']);
+  assert.equal(config.target.base, 'main');
+  assert.deepEqual(config.tirion, { provider: null, model: 'm', timeoutSeconds: 600 });
+  assert.deepEqual(config.sonar, { project: null, host: 'https://sonarcloud.io', token: null });
+  assert.deepEqual([config.hours, config.pollMinutes, config.maxRepairs, config.publish], [6.5, 10, 2, false]);
+});
+
+test('the Sonar token comes only from env', (t) => {
+  const file = { target: TARGET, sonar: { token: 'from-file' } };
+  assert.equal(load(t, file).sonar.token, null);
+  assert.equal(load(t, file, { SONAR_TOKEN: 'from-env' }).sonar.token, 'from-env');
+});
+
+test('REDEYE_HOURS and REDEYE_PUBLISH override the file', (t) => {
+  const file = { target: TARGET, hours: 2, publish: true };
+  const config = load(t, file, { REDEYE_HOURS: '0.5', REDEYE_PUBLISH: 'false' });
+  assert.equal(config.hours, 0.5);
+  assert.equal(config.publish, false);
+  assert.equal(load(t, { target: TARGET }, { REDEYE_PUBLISH: '1' }).publish, true);
+  assert.throws(() => load(t, file, { REDEYE_HOURS: 'soon' }), /hours/);
+  assert.throws(() => load(t, file, { REDEYE_PUBLISH: 'maybe' }), /REDEYE_PUBLISH/);
+});
+
+test('every problem is reported in one error', (t) => {
+  const bad = {
+    target: { repo: 'nope', test: [], sandbox: 'docker' },
+    hours: 0,
+    pollMinutes: -1,
+    maxRepairs: 4,
+    publish: 'false',
+    sonar: 'x',
+  };
+  assert.throws(() => load(t, bad), (error) => {
+    for (const name of ['target.repo', 'target.test', 'target.image', 'hours', 'pollMinutes', 'maxRepairs', 'publish', 'sonar']) {
+      assert.ok(error.message.includes(name), name);
+    }
+    return true;
+  });
+});
+
+test('a missing file is validated like an empty one', (t) => {
+  assert.throws(() => load(t), /target\.repo/);
+  assert.throws(() => load(t, []), /JSON object/);
+});
+
+test('repo must be owner/name', (t) => {
+  for (const repo of ['name', 'a/b/c', '/b', 'a/', 'a/..', 'a b/c', 42]) {
+    assert.throws(() => load(t, { target: { ...TARGET, repo } }), /target\.repo/, String(repo));
+  }
+  assert.equal(load(t, { target: { ...TARGET, repo: 'future-agi/.github' } }).target.repo, 'future-agi/.github');
+});
+
+test('host mode needs trusted authors and no image', (t) => {
+  const host = { repo: 'owner/name', sandbox: 'host' };
+  assert.throws(() => load(t, { target: host }), /trustedAuthors/);
+  assert.throws(() => load(t, { target: { ...host, trustedAuthors: 'me' } }), /trustedAuthors/);
+  assert.deepEqual(load(t, { target: { ...host, trustedAuthors: ['me'] } }).target.trustedAuthors, ['me']);
+  assert.throws(() => load(t, { target: { ...TARGET, sandbox: 'none' } }), /target\.sandbox/);
+});
+
+test('maxRepairs accepts only integers from 0 to 3', (t) => {
+  for (const maxRepairs of [0, 3]) assert.equal(load(t, { target: TARGET, maxRepairs }).maxRepairs, maxRepairs);
+  for (const maxRepairs of [-1, 1.5, '2', null]) {
+    assert.throws(() => load(t, { target: TARGET, maxRepairs }), /maxRepairs/);
+  }
+});

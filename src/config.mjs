@@ -1,0 +1,78 @@
+import { readJson } from './files.mjs';
+
+const DEFAULTS = {
+  target: {
+    repo: null,
+    base: 'main',
+    test: ['node', '--test'],
+    junit: '.redeye-junit.xml',
+    sandbox: 'docker',
+    image: null,
+    trustedAuthors: [],
+  },
+  sonar: { project: null, host: 'https://sonarcloud.io' },
+  hours: 6.5,
+  pollMinutes: 10,
+  maxRepairs: 2,
+  publish: false,
+  tirion: { provider: null, model: null, timeoutSeconds: 600 },
+  stateDir: '.state',
+  workDir: '.work',
+  runsDir: 'runs',
+};
+
+const FLAGS = new Map([['true', true], ['1', true], ['false', false], ['0', false]]);
+
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isText = (value) => typeof value === 'string' && value !== '';
+const isTextList = (value) => Array.isArray(value) && value.every(isText);
+const isPositive = (value) => Number.isFinite(value) && value > 0;
+
+function merge(file, problems) {
+  const config = { ...structuredClone(DEFAULTS), ...file };
+  for (const name of ['target', 'sonar', 'tirion']) {
+    const section = file[name] ?? {};
+    if (!isObject(section)) problems.push(`${name} must be an object`);
+    config[name] = { ...structuredClone(DEFAULTS[name]), ...(isObject(section) ? section : {}) };
+  }
+  return config;
+}
+
+function applyEnv(config, env) {
+  if (env.REDEYE_HOURS) config.hours = Number(env.REDEYE_HOURS);
+  if (env.REDEYE_PUBLISH) config.publish = FLAGS.get(env.REDEYE_PUBLISH.toLowerCase()) ?? env.REDEYE_PUBLISH;
+  config.sonar.token = env.SONAR_TOKEN || null;
+}
+
+function targetProblems({ repo, test, sandbox, image, trustedAuthors }) {
+  const checks = [
+    [isText(repo) && /^[\w-]+\/[\w.-]+$/.test(repo) && !/\/\.{1,2}$/.test(repo), 'target.repo must be "owner/name"'],
+    [isTextList(test) && test.length > 0, 'target.test must be a non-empty array of strings'],
+    [sandbox === 'docker' || sandbox === 'host', 'target.sandbox must be "docker" or "host"'],
+    [sandbox !== 'docker' || isText(image), 'target.image is required when target.sandbox is "docker"'],
+    [isTextList(trustedAuthors), 'target.trustedAuthors must be an array of logins'],
+    [sandbox !== 'host' || trustedAuthors?.length > 0, 'target.trustedAuthors must not be empty when target.sandbox is "host"'],
+  ];
+  return checks.filter(([ok]) => !ok).map(([, problem]) => problem);
+}
+
+function runProblems({ hours, pollMinutes, maxRepairs, publish }) {
+  const checks = [
+    [isPositive(hours), 'hours must be a positive number'],
+    [isPositive(pollMinutes), 'pollMinutes must be a positive number'],
+    [Number.isInteger(maxRepairs) && maxRepairs >= 0 && maxRepairs <= 3, 'maxRepairs must be an integer from 0 to 3'],
+    [typeof publish === 'boolean', 'publish (or REDEYE_PUBLISH) must be true or false'],
+  ];
+  return checks.filter(([ok]) => !ok).map(([, problem]) => problem);
+}
+
+export function loadConfig({ env = process.env, file = 'redeye.config.json' } = {}) {
+  const raw = readJson(file, {});
+  if (!isObject(raw)) throw new Error(`invalid config ${file}: it must hold a JSON object`);
+  const problems = [];
+  const config = merge(raw, problems);
+  applyEnv(config, env);
+  problems.push(...targetProblems(config.target), ...runProblems(config));
+  if (problems.length > 0) throw new Error(`invalid config ${file}:\n- ${problems.join('\n- ')}`);
+  return config;
+}
