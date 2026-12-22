@@ -88,6 +88,61 @@ test('findings reads every page, strips the project and sorts', async () => {
   assert.equal(calls[1].url.search, '?componentKeys=org_repo&pullRequest=7&resolved=false&ps=100&p=2');
 });
 
+/** Answers for a PR whose analysed commits are read off `commits`, the last one for good. */
+function analysisOf(commits, { status = 'ERROR', issues = [] } = {}) {
+  const left = [...commits];
+  const conditions = [{ status: 'ERROR', metricKey: 'new_coverage', actualValue: '0.0', errorThreshold: '80', comparator: 'LT' }];
+  return (url) => {
+    if (url.pathname.endsWith('/search')) return reply({ issues });
+    if (url.pathname.endsWith('/project_status')) return reply({ projectStatus: { status, conditions: status === 'OK' ? [] : conditions } });
+    const sha = left.length > 1 ? left.shift() : left[0];
+    return reply({ pullRequests: sha ? [{ key: '7', commit: { sha } }] : [] });
+  };
+}
+
+const ISSUE = { rule: 'S1', severity: 'MAJOR', message: 'm', component: 'org_repo:src/a.js', line: 3 };
+const FOUND = { rule: 'S1', severity: 'MAJOR', message: 'm', path: 'src/a.js', line: 3 };
+const PENDING = { state: 'pending', conditions: [], findings: [] };
+const pathsOf = (calls) => calls.map(({ url }) => url.pathname.split('/').at(-1));
+
+test('diagnose gives the verdict and the findings of one commit, and checks that commit again at the end', async () => {
+  const { sonar, calls } = setup(analysisOf(['abc'], { issues: [ISSUE] }));
+  assert.deepEqual(await sonar.diagnose({ pullRequest: 7, sha: 'abc' }), {
+    state: 'failed',
+    conditions: [{ metric: 'new_coverage', actual: '0.0', threshold: '80', comparator: 'LT' }],
+    findings: [FOUND],
+  });
+  assert.deepEqual(pathsOf(calls), ['list', 'project_status', 'search', 'list']);
+});
+
+test('diagnose keeps the findings of a gate that did not fail', async () => {
+  for (const [status, state] of [['OK', 'passed'], ['NONE', 'none']]) {
+    const { sonar } = setup(analysisOf(['abc'], { status, issues: [ISSUE] }));
+    const found = await sonar.diagnose({ pullRequest: 7, sha: 'abc' });
+    assert.deepEqual([found.state, found.findings], [state, [FOUND]]);
+  }
+});
+
+test('diagnose is pending for a commit that was not analysed, and does not pass on old findings', async () => {
+  for (const [analysedSha, sha] of [['old', 'abc'], [undefined, 'abc'], ['old', undefined]]) {
+    const { sonar, calls } = setup(analysisOf([analysedSha], { issues: [ISSUE] }));
+    assert.deepEqual(await sonar.diagnose({ pullRequest: 7, sha }), PENDING);
+    assert.deepEqual(pathsOf(calls), ['list']);
+  }
+});
+
+test('diagnose is pending when the analysis changes or goes away during the read', async () => {
+  for (const later of ['new', undefined]) {
+    const { sonar } = setup(analysisOf(['abc', later], { issues: [ISSUE] }));
+    assert.deepEqual(await sonar.diagnose({ pullRequest: 7, sha: 'abc' }), PENDING);
+  }
+});
+
+test('diagnose does not take a failed request for a verdict', async () => {
+  const { sonar } = setup((url) => (url.pathname.endsWith('/search') ? reply({}, 403) : analysisOf(['abc'])(url)));
+  await assert.rejects(sonar.diagnose({ pullRequest: 7, sha: 'abc' }), /403/);
+});
+
 test('the token goes as a Bearer header only when there is one, and redirects are not followed', async () => {
   const withToken = setup(analysed('old'));
   await withToken.sonar.gate({ pullRequest: 7, sha: 'abc' });

@@ -46,10 +46,14 @@ export function createSonar({
     }
   }
 
-  async function gate({ pullRequest, sha }) {
+  async function isAnalysed({ pullRequest, sha }) {
     const { pullRequests = [] } = await get('api/project_pull_requests/list', { project });
     const analysis = pullRequests.find((p) => String(p.key) === String(pullRequest));
-    if (!sha || analysis?.commit?.sha !== sha) return { state: 'pending' };
+    return Boolean(sha) && analysis?.commit?.sha === sha;
+  }
+
+  async function gate({ pullRequest, sha }) {
+    if (!await isAnalysed({ pullRequest, sha })) return { state: 'pending' };
     const { projectStatus } = await get('api/qualitygates/project_status', { projectKey: project, pullRequest });
     return {
       state: STATES[projectStatus?.status] ?? 'none',
@@ -95,5 +99,15 @@ export function createSonar({
     return found.sort(byPathThenLine);
   }
 
-  return { gate, waitForGate, findings };
+  /** The verdict on one commit with its findings. The API gives findings per PR, so they may belong to another commit. */
+  async function diagnose({ pullRequest, sha }) {
+    const pending = { state: 'pending', conditions: [], findings: [] };
+    const verdict = await gate({ pullRequest, sha });
+    if (verdict.state === 'pending') return pending;
+    const found = await findings({ pullRequest });
+    // A new analysis may have arrived while we read.
+    return await isAnalysed({ pullRequest, sha }) ? { ...verdict, findings: found } : pending;
+  }
+
+  return { gate, waitForGate, findings, diagnose };
 }
