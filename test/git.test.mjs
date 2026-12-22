@@ -56,7 +56,7 @@ test('sync clears the locks of a fetch that was killed, and deletes nothing else
   const seed = join(root, 'seed');
   const origin = join(root, 'origin.bundle');
   await git(root, 'init', '-b', 'main', seed);
-  await commitFile(seed, 'a.txt', 'one\n');
+  const first = await commitFile(seed, 'a.txt', 'one\n');
   await git(seed, 'branch', 'gone');
   await git(seed, 'bundle', 'create', origin, '--all');
   const repo = createGit({ repo: origin, workDir: join(root, 'work'), run });
@@ -66,9 +66,10 @@ test('sync clears the locks of a fetch that was killed, and deletes nothing else
   await git(seed, 'branch', '-D', 'gone');
   await git(seed, 'bundle', 'create', origin, '--all');
   const mirror = join(root, 'work', 'mirror');
-  const stale = ['packed-refs.lock', 'HEAD.lock', 'refs/heads/main.lock'].map((name) => join(mirror, name));
+  const stale = ['packed-refs.lock', 'packed-refs.new', 'HEAD.lock', 'refs/heads/main.lock'].map((name) => join(mirror, name));
   const kept = ['objects/info/x.lock', 'worktrees/pr1/index.lock', 'notes.txt'].map((name) => join(mirror, name));
-  await mkdir(join(mirror, 'worktrees', 'pr1'), { recursive: true });
+  // A real worktree: git prunes a record made by hand during the fetch.
+  await repo.checkout('pr1', first);
   for (const file of [...stale, ...kept]) await writeFile(file, '');
 
   await repo.sync();

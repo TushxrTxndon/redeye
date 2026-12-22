@@ -68,6 +68,8 @@ export function createGit({ repo, workDir, run }) {
     const top = await readdir(mirror, { withFileTypes: true });
     const refs = await readdir(join(mirror, 'refs'), { withFileTypes: true, recursive: true });
     const locks = [...top, ...refs].filter((entry) => entry.isFile() && entry.name.endsWith('.lock'));
+    // Not named like a lock, but git will not delete a branch while it exists. Only here: a branch may have this name.
+    await rm(join(mirror, 'packed-refs.new'), { force: true });
     await Promise.all(locks.map(({ parentPath, name }) => rm(join(parentPath, name), { force: true })));
   }
 
