@@ -111,7 +111,8 @@ test('a repair takes a pull request back when none of its source files differs f
 test('refuses protected paths even when tests are allowed', () => {
   for (const path of ['.github/workflows/ci.yml', '.git/config', '.husky/pre-commit', 'package-lock.json',
     'yarn.lock', 'Package.json', 'py/pyproject.toml', 'setup.cfg', 'pytest.ini', 'tox.ini',
-    'sonar-project.properties', '.sonarcloud.properties', '.env.local', 'certs/server.PEM', 'id_rsa']) {
+    'sonar-project.properties', '.sonarcloud.properties', '.env.local', 'certs/server.PEM', 'id_rsa',
+    'AGENTS.md', 'docs/CLAUDE.md', '.tirion/config.toml', 'tirion-secret-examples.json']) {
     assert.deepEqual(checkDiff([file(path)], { allowTests: true }), [`${path}: protected path`]);
   }
 });

@@ -10,6 +10,7 @@ import { createScrub } from './scrub.mjs';
 import { createSonar } from './sonar.mjs';
 import { createState } from './state.mjs';
 import { createThinker } from './thinker.mjs';
+import { createSecretsScan } from './tirion-checks.mjs';
 import { runShift, writeReport } from './tower.mjs';
 
 const USAGE = `Usage: node src/index.mjs <command>
@@ -44,6 +45,7 @@ function connector({ config, imageId, env, run: runProgram, onMechanic }) {
       sonar: connectSonar(config),
       runTests: createSandbox({ target: { ...target, image: imageId ?? target.image }, run: runProgram }),
       mechanic,
+      scanSecrets: createSecretsScan({ config, run: runProgram, env }),
       thinker: createThinker({ config, run: runProgram, dir: resolve(workDir, 'thinker'), env }),
     };
   };

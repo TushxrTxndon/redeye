@@ -57,6 +57,9 @@ const DEFAULTS = {
   repairs: [{ state: 'completed' }],
   diff: DIFF,
   kept: ['src/add.mjs'],
+  // What Tirion's scan finds in the repair and in the author's own commit. Null is no answer.
+  secrets: [],
+  secretsBefore: [],
   fixState: 'OPEN',
   fixIsDraft: true,
   fixBase: 'main',
@@ -169,6 +172,8 @@ export function createWorld(root, scenario = {}, onCall = async () => {}) {
     dispose: async () => {},
   };
 
+  const scanSecrets = async ({ dir }) => (dir.endsWith('-proof') ? plan.secretsBefore : plan.secrets);
+
   // Each agent is known by its instructions: [the call it makes here, its planned answers].
   const roles = { 'the Navigator': ['navigate', 'advice'], 'the Announcer': ['announce', 'news'] };
   const roleIn = (messages) => Object.entries(roles).find(([name]) => messages[0].content.includes(`You are ${name}`))?.[1];
@@ -182,7 +187,7 @@ export function createWorld(root, scenario = {}, onCall = async () => {}) {
     },
   };
 
-  return { parts: { git, github, sonar, runTests, mechanic, thinker }, calls, named, plan };
+  return { parts: { git, github, sonar, runTests, mechanic, scanSecrets, thinker }, calls, named, plan };
 }
 
 /** A clock that only moves when somebody sleeps. */

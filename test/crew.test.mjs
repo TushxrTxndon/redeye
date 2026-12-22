@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import { createCrew } from '../src/crew.mjs';
 import { run } from '../src/exec.mjs';
@@ -37,7 +37,7 @@ test('a PR that broke a test is repaired, proven, reviewed, published and linked
   const commit = '1'.repeat(40);
   assert.deepEqual(file.repairs, [{
     attempt: 1, session: 'sess_1', state: 'completed', files: 1, lines: 2, seconds: 5, tokens: { input: 10, output: 2 }, reasons: [],
-    refusedBy: null, commit, patch: DIFF, gate: { state: 'passed', conditions: [], sha: commit },
+    refusedBy: null, commit, patch: DIFF, gate: { state: 'passed', conditions: [], sha: commit }, secretsScan: 'clean',
   }]);
   assert.deepEqual(file.fix, { number: 100, url: 'https://github.com/acme/app/pull/100', sha: commit });
   assert.deepEqual(file.gate, { state: 'passed', conditions: [] });
@@ -313,6 +313,59 @@ test('a kept patch is short, never holds a credential, and is not sent to a mode
   const { repairs } = await fly();
   assert.deepEqual(repairs.map(({ patch }) => patch), [long.slice(0, 6000), '']);
   for (const { detail } of [world.named('navigate')[1], { detail: world.named('repair')[1].detail.order }]) assert.doesNotMatch(detail, /xxx/);
+});
+
+const leak = { rule: 'S6689', name: 'GitHub Token', line: 2 };
+const LEAKED = "src/add.mjs: Tirion's secrets scan found a GitHub Token (S6689) on line 2";
+
+/** Every file that is scanned goes to `scanned`, as [checkout, path]. */
+function setupScan(t, scenario) {
+  const crew = setup(t, scenario);
+  const { scanSecrets } = crew.world.parts;
+  const scanned = [];
+  crew.world.parts.scanSecrets = (file) => {
+    scanned.push([basename(file.dir), file.path]);
+    return scanSecrets(file);
+  };
+  return { ...crew, scanned };
+}
+
+test('a secret that the repair brings in is refused, and its patch is not kept', async (t) => {
+  for (const secretsBefore of [[], [{ ...leak, rule: 'S1' }]]) {
+    const { world, scanned, fly } = setupScan(t, { secrets: [leak], secretsBefore });
+    const file = await fly();
+    assert.equal(file.status, 'diverted');
+    const [{ refusedBy, reasons, patch, secretsScan }] = file.repairs;
+    assert.deepEqual([refusedBy, reasons, patch, secretsScan], ['Mechanic', [LEAKED], '', undefined]);
+    assert.deepEqual(scanned.slice(0, 2), [['pr7-aaaaaaaa', 'src/add.mjs'], ['pr7-aaaaaaaa-proof', 'src/add.mjs']]);
+    assert.ok(world.named('checkout').some(({ detail }) => detail.name === 'pr7-aaaaaaaa-proof' && detail.sha === HEAD));
+    assert.ok(world.named('repair')[1].detail.order.includes(LEAKED));
+    assert.equal(world.named('push').length + world.named('review').length, 0);
+  }
+});
+
+test('a secret that the author had in that file already is not the fault of the repair', async (t) => {
+  const file = await setup(t, { secrets: [leak], secretsBefore: [{ ...leak, line: 9 }] }).fly();
+  assert.deepEqual([file.status, file.repairs[0].secretsScan], ['landed', 'clean']);
+});
+
+test('a file that the repair adds is not looked for in the commit of the author', async (t) => {
+  const { world, scanned, fly } = setupScan(t, { secrets: [leak], secretsBefore: null });
+  const { changes } = world.parts.git;
+  world.parts.git.changes = async (...range) => ({ ...await changes(...range), text: DIFF.replace('index ', 'new file mode 100644\nindex ') });
+  assert.deepEqual((await fly()).repairs[0].reasons, [LEAKED]);
+  assert.ok(scanned.every(([tree]) => tree === 'pr7-aaaaaaaa'));
+});
+
+test('a secrets scan without an answer is no pass and no refusal', async (t) => {
+  for (const scenario of [{ secrets: null }, { secrets: [leak], secretsBefore: null }]) {
+    const { events, fly } = setup(t, scenario);
+    const file = await fly();
+    assert.deepEqual([file.status, file.repairs[0].secretsScan], ['landed', 'not checked']);
+    assert.deepEqual(events.filter(([, event]) => event === 'secrets-scan-unavailable'), [
+      ['mechanic', 'secrets-scan-unavailable', { flight: 'pr7-aaaaaaaa', attempt: 1, paths: ['src/add.mjs'] }],
+    ]);
+  }
 });
 
 test('the last refusal says why, also when Tirion never finished', async (t) => {

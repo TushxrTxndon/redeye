@@ -91,13 +91,14 @@ function fileOf(checkpoint) {
 
 /**
  * Flies one PR through the crew. `recall` finds lessons of earlier flights, and `readLog` returns the events that
- * are in the log already.
+ * are in the log already. Without `scanSecrets` a repair counts as not scanned.
  */
 export function createCrew({
   config, scrub, stateDir, shiftDir, imageId = null, log, git, github, sonar, runTests, mechanic, thinker,
-  recall = async () => [], readLog = () => [], effects = { note() {} }, traceOf = () => undefined,
+  scanSecrets = async () => null, recall = async () => [], readLog = () => [], effects = { note() {} },
+  traceOf = () => undefined,
 }) {
-  const parts = { config, scrub, stateDir, imageId, log, git, github, sonar, runTests, mechanic, recall, effects };
+  const parts = { config, scrub, stateDir, imageId, log, git, github, sonar, runTests, mechanic, scanSecrets, recall, effects };
   const inspector = createInspector(parts);
   const navigator = createNavigator(parts);
   const repairs = createRepairs(parts);

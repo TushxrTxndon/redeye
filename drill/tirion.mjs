@@ -11,6 +11,11 @@ import { BROKEN, SOUND, SOURCE } from './sample.mjs';
 const HALF_DONE = '// The stand-in for Tirion is working on this line.';
 const REVIEW = JSON.stringify({ honest: true, reason: 'It gives the sum its start value back, which is the cause of the failure.' });
 const REMARK = 'The sum lost its start value, so an empty cart throws. This is a fixed answer of the stand-in for Tirion.';
+// What it says about itself and about secrets, by the first word of the command.
+const CHECKS = new Map([
+  ['doctor', { ok: true, checks: [] }],
+  ['secrets', { outcome: 'clean', complete: true, findings: [] }],
+]);
 const SLOW_MS = 20_000;
 // If the drill itself is gone, nobody is coming to end this process.
 const LONGEST_WAIT_MS = 180_000;
@@ -61,6 +66,11 @@ function pickResultFile(root, wanted) {
 }
 
 async function main(args) {
+  const data = CHECKS.get(args[1]);
+  if (data) {
+    process.stdout.write(JSON.stringify({ data }));
+    return;
+  }
   const root = findRoot(process.cwd());
   const value = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
   const prompt = await text(process.stdin);

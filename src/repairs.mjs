@@ -12,7 +12,7 @@ const MAX_PATCH = 6000;
 const patchOf = (diff) => (hasCredential(diff) ? '' : diff.slice(0, MAX_PATCH));
 
 /** The steps around the Mechanic, which is Tirion editing a checkout. */
-export function createRepairs({ config, git, mechanic }) {
+export function createRepairs({ config, log, git, mechanic, scanSecrets }) {
   /** Starts every attempt from a clean tree: the PR's head, or the fix that is already published. */
   async function order(file) {
     const { id, sha } = file.flight;
@@ -43,6 +43,28 @@ export function createRepairs({ config, git, mechanic }) {
     return sha ?? (await readFile(resolve(config.workDir, 'mirror', 'worktrees', id, 'HEAD'), 'utf8')).trim();
   }
 
+  /** Scans the changed files. A rule that the author's own commit breaks in the same file is not the fault of the repair. */
+  async function scanRepair({ id, sha }, dir, files) {
+    let original;
+    const scanOriginal = async (path) => {
+      original ??= await git.checkout(`${id}-proof`, sha);
+      return scanSecrets({ dir: original, path });
+    };
+    const reasons = [];
+    const unanswered = [];
+    for (const { path, oldPath } of files) {
+      const found = await scanSecrets({ dir, path });
+      const before = found?.length > 0 && oldPath !== null ? await scanOriginal(oldPath) : [];
+      if (found === null || before === null) {
+        unanswered.push(path);
+      } else {
+        const added = found.filter(({ rule }) => !before.some((known) => known.rule === rule));
+        reasons.push(...added.map(({ rule, name, line }) => `${path}: Tirion's secrets scan found a ${name} (${rule}) on line ${line}`));
+      }
+    }
+    return { reasons, unanswered };
+  }
+
   async function guard(file) {
     const { id, number, sha } = file.flight;
     if (file.repairs.at(-1).state !== 'completed') return refuse(file, 'Mechanic', []);
@@ -58,11 +80,18 @@ export function createRepairs({ config, git, mechanic }) {
     }
     // All that the fix PR adds to the author's commit, which after a red gate is more than this attempt.
     const { text } = await git.changes(sha, commit);
-    const whole = checkDiff(parseDiff(text));
+    const files = parseDiff(text);
+    const whole = checkDiff(files);
     if (whole.length > 0) return refuse(committed, 'Mechanic', whole);
     if (text.length > MAX_REVIEW_DIFF) return refuse(committed, 'Mechanic', ['The diff is too long to be reviewed.']);
+
+    const { reasons: leaks, unanswered } = await scanRepair(file.flight, treeOf(file), files);
+    if (unanswered.length > 0) log('mechanic', 'secrets-scan-unavailable', { flight: id, attempt: file.repairs.length, paths: unanswered });
+    // Our own patterns did not know this secret, so the patch that was kept for a person holds it.
+    if (leaks.length > 0) return refuse(noteRepair(committed, { patch: '' }), 'Mechanic', leaks);
+    const scanned = noteRepair(committed, { secretsScan: unanswered.length > 0 ? 'not checked' : 'clean' });
     // The Reviewer needs the pull request's own diff to see whether the repair undoes it.
-    return go(committed, 'proof', { commit, diff: text, prDiff: clip(pullRequest.text, MAX_PR_DIFF) });
+    return go(scanned, 'proof', { commit, diff: text, prDiff: clip(pullRequest.text, MAX_PR_DIFF) });
   }
 
   return { order, repair, guard };

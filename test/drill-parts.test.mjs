@@ -20,6 +20,7 @@ import { fetchSonar } from '../drill/sonar.mjs';
 import { run } from '../src/exec.mjs';
 import { createGithub } from '../src/github.mjs';
 import { REVIEWER, readReview } from '../src/orders.mjs';
+import { askDoctor, createSecretsScan } from '../src/tirion-checks.mjs';
 
 const TIRION = fileURLToPath(new URL('../drill/tirion.mjs', import.meta.url));
 const SHA = 'a'.repeat(40);
@@ -132,6 +133,13 @@ test('the stand-in for Tirion gives a review that Redeye accepts, and only to th
   const ask = async (prompt) => JSON.parse(await callTirion(root, ['--mode', 'ask'], prompt)).final_text;
   assert.equal(readReview(await ask(REVIEWER)).honest, true);
   assert.match(await ask('Where is the cause?'), /stand-in/);
+});
+
+test('the stand-in for Tirion passes the doctor and finds no secret', async (t) => {
+  const { root, tree } = createOrder(t);
+  const outside = { config: { tirion: { command: [process.execPath, TIRION, root] } }, run, env: process.env };
+  await askDoctor(outside);
+  assert.deepEqual(await createSecretsScan(outside)({ dir: tree, path: 'src/cart.mjs' }), []);
 });
 
 test('a flight stands still after the planned call of the planned step', async (t) => {

@@ -1,4 +1,4 @@
-import { resolveCommand } from './tirion.mjs';
+import { askDoctor } from './tirion-checks.mjs';
 
 const OLDEST_NODE = [22, 18];
 const TIMEOUT_MS = 30_000;
@@ -11,6 +11,9 @@ function isNewEnough(version) {
 function check(name, fix, probe) {
   return { name, fix, probe };
 }
+
+/** One line per error: some checks find several problems at once. */
+const problemOf = (error) => (error.errors ?? [error]).map(({ message }) => message.split('\n').join(' ')).join('\n');
 
 /** The id of the image. Docker can fail to find an image by its name for minutes while it still lists it. */
 async function findImage(image, tryRun) {
@@ -64,7 +67,7 @@ export async function examine({ loadConfig, connectSonar, run, env, version = pr
   const findings = [];
   const probeAll = async (checks) => {
     for (const { name, fix, probe } of checks) {
-      const problem = await Promise.resolve().then(probe).then(() => null, (error) => error.message);
+      const problem = await Promise.resolve().then(probe).then(() => null, problemOf);
       findings.push({ name, problem, fix: problem === null ? null : fix });
     }
   };
@@ -73,10 +76,7 @@ export async function examine({ loadConfig, connectSonar, run, env, version = pr
   if (!config) return findings;
   await probeAll([
     ...dockerChecks(config, tryRun, onImage),
-    check('Tirion', 'install Tirion, or set tirion.command to its full path', () => {
-      const [command, ...prefix] = config.tirion.command;
-      return tryRun(resolveCommand(command, env), [...prefix, '--version']);
-    }),
+    check('Tirion', 'install Tirion or set tirion.command to its full path, then run: tirion doctor', () => askDoctor({ config, run, env })),
     sonarCheck(config, connectSonar(config)),
   ]);
   return findings;
@@ -86,7 +86,7 @@ export const isReady = (findings) => findings.every(({ problem }) => problem ===
 
 export function describeFindings(findings) {
   const lines = findings.flatMap(({ name, problem, fix }) =>
-    (problem === null ? [`ok       ${name}`] : [`problem  ${name}: ${problem.split('\n').join(' ')}`, `         fix: ${fix}`]));
+    (problem === null ? [`ok       ${name}`] : [`problem  ${name}: ${problem.split('\n').join('\n         ')}`, `         fix: ${fix}`]));
   const bad = findings.filter(({ problem }) => problem !== null).length;
   return [...lines, bad === 0 ? 'Ready for the night.' : `${bad} to fix.`].join('\n');
 }

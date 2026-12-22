@@ -105,6 +105,8 @@ const PROTECTED_PATHS = [
   /(?:^|\/)\.env[^/]*(?:\/|$)/,
   /\.(?:pem|key|p12|pfx|ppk|jks|keystore)$/,
   /(?:^|\/)id_(?:rsa|dsa|ecdsa|ed25519)$/,
+  // What steers an agent, or tells Tirion's scan which secrets to pass over.
+  /(?:^|\/)(?:\.(?:tirion|claude|cursor)(?:\/|$)|(?:agents|claude|tirion)\.md$|tirion-secret-examples\.json$)/i,
 ];
 
 const SILENCERS = [

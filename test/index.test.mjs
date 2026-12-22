@@ -12,8 +12,12 @@ import { configOf, createWorld, flightOf, HONEST } from './fixtures/fake-world.m
 
 const IMAGE_ID = `sha256:${'d'.repeat(64)}`;
 const isInspect = (command, args) => command === 'docker' && args[0] === 'image';
+const doctorSays = (data) => JSON.stringify({ data });
 /** Every program that is asked before a shift answers. */
-const ready = async (command, args) => (isInspect(command, args) ? `${IMAGE_ID}\n` : '');
+const ready = async (command, args) => {
+  if (args.includes('doctor')) return doctorSays({ ok: true, checks: [] });
+  return isInspect(command, args) ? `${IMAGE_ID}\n` : '';
+};
 
 function setup(t, change = {}) {
   const root = mkdtempSync(join(tmpdir(), 'redeye index '));
@@ -56,7 +60,7 @@ test('without the Docker image nothing is started', async (t) => {
   world.plan.flights = [flightOf(7)];
   const run = async (command, args) => {
     if (isInspect(command, args)) throw new Error('No such image: node:22');
-    return '';
+    return ready(command, args);
   };
   for (const command of ['once', 'watch']) assert.equal(await start([command], { run }), 1);
   assert.deepEqual(world.calls(), [], 'neither the Mechanic nor the thinker, nor anything else');
@@ -71,9 +75,9 @@ test('an outage at the start leaves an open shift as it is, and the next start g
   const before = state();
   const calls = world.calls().length;
 
-  const offline = async (command) => {
+  const offline = async (command, args) => {
     if (command === 'gh') throw new Error('error connecting to api.github.com');
-    return '';
+    return ready(command, args);
   };
   assert.equal(await start(['once'], { run: offline }), 1);
   assert.match(said.at(-1), /GitHub sign-in: error connecting/);
@@ -114,6 +118,7 @@ function createOutside(answerImage = ready) {
       outside.images.add(args[args.indexOf('-w') + 2]);
       throw Object.assign(new Error('docker is off'), outside.docker);
     }
+    if (command === process.execPath) return ready(command, args);
     // The first clone goes to a folder that is renamed when it is complete.
     if (args.includes('clone')) mkdirSync(join(args.at(-1), 'refs'), { recursive: true });
     return `${sha}\n`;
@@ -188,11 +193,15 @@ const good = (root) => ({
 
 test('doctor passes when everything answers', async () => {
   const asked = [];
-  const findings = await examine({ ...good('x'), run: async (command, args) => { asked.push([command, ...args].join(' ')); } });
+  const run = async (command, args) => {
+    asked.push([command, ...args].join(' '));
+    return ready(command, args);
+  };
+  const findings = await examine({ ...good('x'), run });
   assert.ok(findings.every(({ problem }) => problem === null));
   assert.deepEqual(asked, [
     'git --version', 'gh auth status', 'docker info --format {{.ServerVersion}}',
-    'docker image inspect --format {{.Id}} node:22', `${process.execPath} tirion.mjs --version`,
+    'docker image inspect --format {{.Id}} node:22', `${process.execPath} tirion.mjs doctor --json --no-repo-profile`,
   ]);
   assert.match(describeFindings(findings), /Ready for the night\.$/);
 });
@@ -231,8 +240,24 @@ test('doctor prints a fix for every problem', async () => {
   assert.match(text, /7 to fix\.$/);
 });
 
+test('doctor names each check that fails for Tirion on a line of its own', async () => {
+  const tirionSays = async (answer) => {
+    const run = async (command, args) => (args.includes('doctor') ? answer : ready(command, args));
+    return describeFindings(await examine({ ...good('x'), run }));
+  };
+  const checks = [
+    { name: 'provider', status: 'fail', detail: 'not\nsigned in' }, { name: 'sandbox', status: 'warn', detail: 'weak' },
+    { name: 'storage', status: 'fail', detail: 'read-only' },
+  ];
+  const text = await tirionSays(doctorSays({ ok: false, checks }));
+  assert.match(text, /problem {2}Tirion: provider: not signed in\n {9}storage: read-only\n {9}fix: .+\n/);
+  assert.match(text, /1 to fix\.$/);
+  assert.doesNotMatch(text, /weak/);
+  assert.match(await tirionSays('oops'), /problem {2}Tirion: Tirion gave no readable answer\n/);
+});
+
 test('doctor stops at a bad config, and wants a project only for publishing', async () => {
-  const run = async () => '';
+  const run = ready;
   const broken = await examine({ ...good('x'), run, loadConfig: () => { throw new Error('invalid config'); } });
   assert.deepEqual(broken.map(({ name }) => name), ['Node.js', 'Config', 'Git', 'GitHub sign-in']);
 
@@ -247,7 +272,7 @@ test('doctor stops at a bad config, and wants a project only for publishing', as
 
 test('the doctor command reports through its exit code', async (t) => {
   const { said, start } = setup(t, { sonar: { project: null }, publish: false, tirion: { command: [process.execPath] } });
-  assert.equal(await start(['doctor'], { run: async () => '' }), 0);
+  assert.equal(await start(['doctor']), 0);
   assert.equal(await start(['doctor'], { run: async () => { throw new Error('no'); } }), 1);
   assert.match(said.at(-1), /to fix/);
 });
