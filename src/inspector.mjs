@@ -14,7 +14,7 @@ const messagesOf = (run, failures) =>
   Object.fromEntries(failures.slice(0, MAX_MESSAGES).map((id) => [id, clip(run.messages[id], 1000)]));
 
 /** Finds out what is broken and who broke it, and later proves the repair. */
-export function createInspector({ config, stateDir, git, github, sonar, runTests }) {
+export function createInspector({ config, stateDir, log, git, github, sonar, runTests }) {
   const { base: baseBranch, test, junit, sandbox, image } = config.target;
   const recipe = JSON.stringify([test, junit, sandbox, image]);
 
@@ -70,6 +70,16 @@ export function createInspector({ config, stateDir, git, github, sonar, runTests
     return [...conditions.map(describeCondition), ...found.map(describeIssue)].slice(0, MAX_ISSUES);
   }
 
+  /** Why the same checks are red on the base. The flight holds without it too, so a failure costs only the cause. */
+  async function notesOn(sha, { id, failedChecks }) {
+    try {
+      return await github.failureNotes({ sha, names: failedChecks });
+    } catch (error) {
+      log('inspector', 'notes-failed', { flight: id, error });
+      return [];
+    }
+  }
+
   /** Our run is green and GitHub is red. */
   async function checks(file) {
     const { failedChecks } = file.flight;
@@ -77,8 +87,10 @@ export function createInspector({ config, stateDir, git, github, sonar, runTests
     const { failed } = await remote('GitHub', () => github.checksFor(tip));
     const own = failedChecks.filter((name) => !failed.includes(name));
     if (own.length === 0) {
-      const why = `The tests pass here. These checks are red on ${baseBranch} too: ${failedChecks.join(', ')}.`;
-      return end(file, 'holding', why, { verdict: 'inherited', base: tip });
+      const notes = await notesOn(tip, file.flight);
+      const cause = notes.length > 0 ? `GitHub says: ${notes[0]}` : 'Only the names match; the cause was not checked.';
+      const why = `Not this pull request. The same checks are red on ${baseBranch}: ${failedChecks.join(', ')}. ${cause}`;
+      return end(file, 'holding', why, { verdict: 'inherited', base: tip, notes });
     }
     const unexplained = `The tests pass here, so the failure of ${own.join(', ')} could not be reproduced.`;
     if (!config.sonar.project || !own.every((name) => SONAR_CHECK.test(name))) {

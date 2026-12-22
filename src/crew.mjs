@@ -94,7 +94,7 @@ function fileOf(checkpoint) {
 export function createCrew({
   config, stateDir, shiftDir, log, git, github, sonar, runTests, mechanic, thinker, recall = async () => [], readLog = () => [],
 }) {
-  const parts = { config, stateDir, git, github, sonar, runTests, mechanic, recall };
+  const parts = { config, stateDir, log, git, github, sonar, runTests, mechanic, recall };
   const inspector = createInspector(parts);
   const navigator = createNavigator(parts);
   const repairs = createRepairs(parts);

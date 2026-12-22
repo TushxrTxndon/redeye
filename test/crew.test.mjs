@@ -99,6 +99,40 @@ test('green here and red on the base too is inherited, and names the checks', as
   assert.match(file.why, /unit/);
 });
 
+/** The fake GitHub has no notes of its own. `answer` is what it says about the red jobs of the base. */
+function flyWithNotes(t, answer, change) {
+  const crew = setup(t, { ...green, tipChecks: ['unit', 'x'] }, change);
+  const asked = [];
+  crew.world.parts.github.failureNotes = async (question) => {
+    asked.push(question);
+    return answer();
+  };
+  return { ...crew, asked };
+}
+
+test('a check that is red on the base too says why, in the words of GitHub', async (t) => {
+  const notes = ["The version '3.8' was not found for Ubuntu 26.04.", 'Second.'];
+  const { asked, fly } = flyWithNotes(t, () => notes);
+  const file = await fly();
+  assert.deepEqual([file.status, file.notes], ['holding', notes]);
+  assert.deepEqual(asked, [{ sha: TIP, names: ['unit'] }], 'the jobs of the base are asked, not those of the PR');
+  assert.equal(file.why, `Not this pull request. The same checks are red on main: unit. GitHub says: ${notes[0]}`);
+});
+
+test('without a note the flight still holds, and says that only the names match', async (t) => {
+  const why = 'Not this pull request. The same checks are red on main: unit. Only the names match; the cause was not checked.';
+  const silent = flyWithNotes(t, () => []);
+  const file = await silent.fly();
+  assert.deepEqual([file.status, file.notes, file.why], ['holding', [], why]);
+  assert.ok(!silent.events.some(([, event]) => event === 'notes-failed'));
+
+  const down = flyWithNotes(t, () => { throw new Error('HTTP 502'); });
+  const held = await down.fly();
+  assert.deepEqual([held.status, held.notes, held.why], ['holding', [], why]);
+  const [agent, , { flight, error }] = down.events.find(([, event]) => event === 'notes-failed');
+  assert.deepEqual([agent, flight, error.message], ['inspector', 'pr7-aaaaaaaa', 'HTTP 502']);
+});
+
 test('green here and red only on GitHub could not be reproduced', async (t) => {
   const file = await setup(t, { ...green, tipChecks: [] }).fly();
   assert.deepEqual([file.status, file.verdict], ['diverted', 'green']);
