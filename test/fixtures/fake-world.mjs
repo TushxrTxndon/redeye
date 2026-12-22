@@ -18,6 +18,8 @@ index 1111111..2222222 100644
 +export const add = (a, b) => a + b;
 `;
 export const HONEST = JSON.stringify({ honest: true, reason: 'It corrects the operator.' });
+export const ADVICE = JSON.stringify({ fixable: true, cause: 'add subtracts.', plan: 'Use + in src/add.mjs.' });
+export const NEWS = JSON.stringify({ headline: 'The night is over.', handover: 'All is said in the report.' });
 
 export const flightOf = (number, extra = {}) => ({
   id: `pr${number}-aaaaaaaa`, number, title: `Change ${number}`, url: `https://github.com/acme/app/pull/${number}`,
@@ -48,6 +50,8 @@ const DEFAULTS = {
   prGate: { state: 'failed', conditions: [] },
   gates: [{ state: 'passed', conditions: [] }],
   answers: [HONEST],
+  advice: [ADVICE],
+  news: [NEWS],
   repairs: [{ state: 'completed' }],
   diff: DIFF,
   fixState: 'OPEN',
@@ -135,7 +139,7 @@ export function createWorld(root, scenario = {}, onCall = async () => {}) {
   const runTests = (dir) => {
     const sha = readFileSync(join(dir, 'sha'), 'utf8');
     const turn = named('test').filter(({ detail }) => detail === sha).length;
-    return act('test', sha, () => pick(FIXES.includes(sha) ? plan.runs.fix : plan.runs[sha], turn));
+    return act('test', sha, () => reply(pick(FIXES.includes(sha) ? plan.runs.fix : plan.runs[sha], turn)));
   };
 
   const mechanic = {
@@ -147,11 +151,17 @@ export function createWorld(root, scenario = {}, onCall = async () => {}) {
     dispose: async () => {},
   };
 
+  // Each agent is known by its instructions: [the call it makes here, its planned answers].
+  const roles = { 'the Navigator': ['navigate', 'advice'], 'the Announcer': ['announce', 'news'] };
+  const roleIn = (messages) => Object.entries(roles).find(([name]) => messages[0].content.includes(`You are ${name}`))?.[1];
   const thinker = {
     id: 'tirion',
     supports: ['text'],
-    generate: ({ messages }) => act('review', messages.at(-1).content, (turn) =>
-      ({ content: reply(pick(plan.answers, turn)), usage: { inputTokens: 1, outputTokens: 1 } })),
+    generate({ messages }) {
+      const [name, key] = roleIn(messages) ?? ['review', 'answers'];
+      return act(name, messages.at(-1).content, (turn) =>
+        ({ content: reply(pick(plan[key], turn)), usage: { inputTokens: 1, outputTokens: 1 } }));
+    },
   };
 
   return { parts: { git, github, sonar, runTests, mechanic, thinker }, calls, named, plan };

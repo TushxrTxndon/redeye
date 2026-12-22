@@ -14,11 +14,25 @@ const SHORTEST_SECRET = 8;
 
 const literal = (text) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
-/** Matches a folder however its separators are written: either slash, and doubled as in JSON. */
+// These end in a letter or a dash, yet a path can start right after them.
+const LEAD_INS = [
+  String.raw`\\[nrt]`, // a line break or tab, escaped as in JSON
+  String.raw`(?:(?!\s)\p{Cc}|1b|033)\[[\d;]{0,12}[mK]`, // a terminal color, raw or escaped
+  String.raw`(?:^|[\s"'=,(])[-_]{1,2}[A-Z]?`, // a flag as in -I/app, a removed line of a diff, emphasis
+  String.raw`file:[\\/]{2,4}localhost`,
+].join('|');
+// A path that starts with a slash may be the tail of another one, or the host of a web address.
+const BEFORE_SLASH = String.raw`(?:(?<![\w.~\\/-])(?<!https?:)|(?<=${LEAD_INS}))[\\/]{1,6}`;
+// A drive letter starts a path even after a slash, as in file:///C:/.
+const BEFORE_DRIVE = String.raw`(?:(?<!\w)|(?<=${LEAD_INS}))`;
+// Punctuation ends a path unless the name goes on after it, as in app-2 and app.old.
+const AFTER = '(?![-.+@%~_]*[a-z0-9])';
+
+/** Matches a folder as a whole path, however its separators are written: either slash, and doubled as in JSON. */
 function folderPattern(folder) {
   const parts = folder.split(/[\\/]+/).filter(Boolean).map(literal);
-  const root = /^[\\/]/.test(folder) ? String.raw`[\\/]{1,2}` : '';
-  return new RegExp(root + parts.join(String.raw`[\\/]{1,2}`), 'gi');
+  const before = /^[\\/]/.test(folder) ? BEFORE_SLASH : BEFORE_DRIVE;
+  return new RegExp(before + parts.join(String.raw`[\\/]{1,2}`) + AFTER, 'giu');
 }
 
 /** Cleans every string in a JSON-like value: everything Redeye publishes or leaves in `runs` passes through here. */

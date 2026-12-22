@@ -9,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { readEvents } from '../src/log.mjs';
 import { lockState } from '../src/state.mjs';
-import { BASE, createWorld, HEAD } from './fixtures/fake-world.mjs';
+import { BASE, createWorld, HEAD, NEWS } from './fixtures/fake-world.mjs';
 
 const NIGHT = fileURLToPath(new URL('fixtures/fake-world.mjs', import.meta.url));
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
@@ -34,8 +34,16 @@ async function killAt(root, command, stopAt) {
 
 for (const [command, stops, repeated] of [
   // What was cut off after its effect is asked for again, and finds its own result.
-  ['once', ['before:repair', 'after:commit', 'before:review', 'after:push', 'after:open', 'after:comment'], ['commit', 'push', 'open', 'comment']],
-  ['watch', ['before:test', 'before:commit', 'after:review', 'before:push', 'before:comment'], ['review']],
+  [
+    'once',
+    ['before:navigate', 'before:repair', 'after:commit', 'before:review', 'after:push', 'after:open', 'after:comment', 'after:announce'],
+    ['commit', 'push', 'open', 'comment', 'announce'],
+  ],
+  [
+    'watch',
+    ['before:test', 'after:navigate', 'before:commit', 'after:review', 'before:push', 'before:comment', 'before:announce'],
+    ['navigate', 'review'],
+  ],
 ]) {
   test(`${command}, killed ${stops.length} times in one flight, finishes it once`, async (t) => {
     const root = mkdtempSync(join(tmpdir(), 'redeye night '));
@@ -49,10 +57,12 @@ for (const [command, stops, repeated] of [
     for (const earlier of shifts) assert.deepEqual([earlier.runId, earlier.endsAt], [shift.runId, shift.endsAt]);
     assert.deepEqual([shift.restarts, shift.finishedAt !== null], [stops.length, true]);
     const [{ result }] = flights;
-    assert.deepEqual([flights.length, result.status, result.repairs.length, result.resumes], [1, 'landed', 1, stops.length]);
+    // By the time of the announcement the flight is over.
+    const resumes = stops.filter((stop) => !stop.endsWith('announce')).length;
+    assert.deepEqual([flights.length, result.status, result.repairs.length, result.resumes], [1, 'landed', 1, resumes]);
 
     const world = createWorld(root);
-    for (const name of ['repair', 'commit', 'review', 'push', 'open', 'gate', 'comment']) {
+    for (const name of ['navigate', 'repair', 'commit', 'review', 'push', 'open', 'gate', 'comment', 'announce']) {
       assert.equal(world.named(name).length, repeated.includes(name) ? 2 : 1, name);
     }
     assert.deepEqual(world.named('test').map(({ detail }) => detail), [HEAD, HEAD, BASE, '1'.repeat(40)]);
@@ -62,7 +72,15 @@ for (const [command, stops, repeated] of [
 
     const logs = readdirSync(join(root, 'runs')).filter((name) => name.endsWith('.jsonl'));
     assert.deepEqual(logs, [`${shift.runId}.jsonl`]);
-    const events = readEvents(join(root, 'runs', logs[0])).map(({ event }) => event);
+    const { headline, handover } = JSON.parse(NEWS);
+    assert.equal(shift.headline, headline);
+    assert.equal(readFileSync(join(root, 'runs', `${shift.runId}-handover.txt`), 'utf8'), `${handover}\n`);
+
+    const entries = readEvents(join(root, 'runs', logs[0]));
+    assert.deepEqual(entries.filter(({ event }) => event === 'handoff').map(({ from, to }) => `${from} > ${to}`), [
+      'Inspector > Navigator', 'Navigator > Mechanic', 'Mechanic > Inspector', 'Inspector > Reviewer', 'Reviewer > Dispatcher',
+    ]);
+    const events = entries.map(({ event }) => event);
     assert.equal(events.filter((event) => event === 'shift-start').length, 1);
     assert.equal(events.filter((event) => event === 'shift-resume').length, stops.length);
     assert.equal(events.filter((event) => event === 'flight-done').length, 1);

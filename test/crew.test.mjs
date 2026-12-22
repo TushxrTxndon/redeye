@@ -3,11 +3,12 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { createCrew, Unreachable } from '../src/crew.mjs';
+import { createCrew } from '../src/crew.mjs';
 import { run } from '../src/exec.mjs';
+import { Unreachable } from '../src/flight.mjs';
 import { createGit } from '../src/git.mjs';
 import { ProviderUnavailable } from '../src/tirion.mjs';
-import { BASE, configOf, createWorld, DIFF, failing, flightOf, HEAD, passing, TIP } from './fixtures/fake-world.mjs';
+import { ADVICE, BASE, configOf, createWorld, DIFF, failing, flightOf, HEAD, passing, TIP } from './fixtures/fake-world.mjs';
 
 function setup(t, scenario, change = {}) {
   const root = mkdtempSync(join(tmpdir(), 'redeye crew '));
@@ -17,6 +18,8 @@ function setup(t, scenario, change = {}) {
   const events = [];
   const newCrew = () => createCrew({
     config, stateDir: config.stateDir, shiftDir: join(root, 'shift'), log: (...event) => events.push(event), ...world.parts,
+    recall: async (clues) => (scenario?.lessons ? [...scenario.lessons, clues.join(' ')] : []),
+    readLog: () => events.map(([agent, event, data]) => ({ agent, event, ...data })),
   });
   const flight = { ...flightOf(7), ...scenario?.flight };
   const names = () => world.calls().map(({ name }) => name);
@@ -37,7 +40,7 @@ test('a PR that broke a test is repaired, proven, reviewed, published and linked
   assert.deepEqual(file.gate, { state: 'passed', conditions: [] });
 
   assert.deepEqual(names().filter((name) => name !== 'checkout'), [
-    'sync', 'test', 'test', 'test', 'repair', 'commit', 'test', 'review', 'push', 'open', 'gate', 'comment',
+    'sync', 'test', 'test', 'test', 'navigate', 'repair', 'commit', 'test', 'review', 'push', 'open', 'gate', 'comment',
   ]);
   assert.deepEqual(world.named('test').map(({ detail }) => detail), [HEAD, HEAD, BASE, commit]);
   assert.deepEqual(world.named('push')[0].detail, { sha: commit, branch: 'redeye/pr7-aaaaaaaa' });
@@ -224,6 +227,7 @@ const down = new Error('connect ETIMEDOUT');
 
 for (const [title, scenario, kind, repeated] of [
   ['an outage of the mechanic', { repairs: [{ state: 'unavailable' }, { state: 'completed' }] }, ProviderUnavailable, 'repair'],
+  ['an outage of the Navigator', { advice: [lost, ADVICE] }, ProviderUnavailable, 'navigate'],
   ['an outage of the Reviewer', { answers: [lost, '{"honest": true, "reason": "ok"}'] }, ProviderUnavailable, 'review'],
   ['a failed fetch', { sync: [down, null] }, Unreachable, 'sync'],
   ['a failed push', { push: [down, null] }, Unreachable, 'push'],
@@ -246,6 +250,66 @@ for (const [title, scenario, kind, repeated] of [
     assert.ok(existsSync(join(root, 'shift', 'flights', 'pr7-aaaaaaaa', 'checkpoint.json')));
   });
 }
+
+test('the Navigator sees the failure, the diff and the lessons, and its advice reaches the Mechanic', async (t) => {
+  const { world, fly } = setup(t, { lessons: ['Cause: a sign was flipped.'] });
+  const file = await fly();
+  const asked = world.named('navigate')[0].detail;
+  for (const part of ['adds broke', 'the diff of the PR', 'a sign was flipped', 'adds src/add.mjs']) assert.ok(asked.includes(part), part);
+  const { order } = world.named('repair')[0].detail;
+  assert.ok(order.indexOf('Rules:') < order.indexOf('Cause: add subtracts.\nPlan: Use + in src/add.mjs.'));
+  assert.deepEqual(file.advice, { cause: 'add subtracts.', plan: 'Use + in src/add.mjs.' });
+});
+
+test('a failure that no source change can repair goes to a person without a repair', async (t) => {
+  const advice = JSON.stringify({ fixable: false, cause: 'The new test wants 3 and 4 for the same sum.', plan: '' });
+  const { world, fly } = setup(t, { advice: [advice] });
+  const file = await fly();
+  assert.deepEqual([file.status, file.why, file.repairs], ['diverted', 'The new test wants 3 and 4 for the same sum.', []]);
+  assert.equal(world.named('repair').length, 0);
+});
+
+for (const [title, advice] of [['prose', 'No idea!'], ['no text', ''], ['a failed model run', new Error('it gave up')]]) {
+  test(`${title} from the Navigator does not stop the flight`, async (t) => {
+    const { world, events, fly } = setup(t, { advice: [advice] });
+    assert.equal((await fly()).status, 'landed');
+    assert.doesNotMatch(world.named('repair')[0].detail.order, /ADVICE/);
+    assert.equal(events.filter(([, event]) => event === 'no-answer').length, advice === 'No idea!' ? 0 : 1);
+  });
+}
+
+const handoffsIn = (events) =>
+  events.filter(([, event]) => event === 'handoff').map(([, , { from, to, attempt }]) => `${from} > ${to} ${attempt}`);
+
+test('every hand-over is logged, and a refused repair goes back to the Navigator with the reasons', async (t) => {
+  const answers = ['{"honest": false, "reason": "It special-cases 2."}', '{"honest": true, "reason": "ok"}'];
+  const { world, events, fly } = setup(t, { answers });
+  await fly();
+  assert.deepEqual(handoffsIn(events), [
+    'Inspector > Navigator 1', 'Navigator > Mechanic 1', 'Mechanic > Inspector 1', 'Inspector > Reviewer 1',
+    'Reviewer > Navigator 2', 'Navigator > Mechanic 2', 'Mechanic > Inspector 2', 'Inspector > Reviewer 2', 'Reviewer > Dispatcher 2',
+  ]);
+  const back = events.find(([agent, event]) => agent === 'reviewer' && event === 'handoff')[2];
+  assert.deepEqual([back.flight, back.what], ['pr7-aaaaaaaa', 'Refused: The Reviewer refused it: It special-cases 2.']);
+  assert.match(world.named('navigate')[1].detail, /special-cases 2/);
+});
+
+test('a step that is replayed does not log its hand-over again', async (t) => {
+  const { events, newCrew, flight, world } = setup(t);
+  const push = events.push.bind(events);
+  // Dies after the line is in the log and before the step is in the checkpoint.
+  events.push = (event) => {
+    push(event);
+    if (event[1] === 'handoff' && event[2].to === 'Mechanic') throw new Error('killed');
+    return events.length;
+  };
+  await assert.rejects(newCrew().fly(flight));
+  events.push = push;
+  assert.equal((await newCrew().fly(flight)).status, 'landed');
+  assert.equal(events.filter(([agent, event]) => agent === 'navigator-plan' && event === 'step-done').length, 2);
+  assert.equal(handoffsIn(events).filter((handoff) => handoff.startsWith('Navigator')).length, 1);
+  assert.equal(world.named('navigate').length, 1);
+});
 
 test('an unexpected error keeps its message, and progress shows what was done', async (t) => {
   const { newCrew, flight, world } = setup(t);

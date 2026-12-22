@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -54,28 +54,36 @@ test('once --pr works, and a GitHub that is out of reach is exit code 1', async 
 test('the real parts fit together: a red PR goes from gh through git and docker to a report', async (t) => {
   // Omega encrypts its session store. With a key of its own the test leaves the home folder alone.
   process.env.OMEGA_STORE_KEY = randomBytes(32).toString('base64');
-  const { root, start } = setup(t);
+  const { root, said, start } = setup(t);
   const sha = 'a'.repeat(40);
   const pr = {
     number: 7, title: 'Change', url: 'https://github.com/acme/app/pull/7', author: { login: 'dev' }, headRefName: 'f', headRefOid: sha,
     isCrossRepository: false, statusCheckRollup: [{ name: 'unit', status: 'COMPLETED', conclusion: 'FAILURE' }],
   };
   const asked = [];
+  let docker = { code: 125, stderr: 'no daemon' };
   const run = async (command, args) => {
     asked.push(command);
     if (command === 'gh') return JSON.stringify([pr]);
-    if (command === 'docker') throw Object.assign(new Error('docker is off'), { code: 125, stderr: 'no daemon' });
+    if (command === 'docker') throw Object.assign(new Error('docker is off'), docker);
     // The first clone goes to a folder that is renamed when it is complete.
     if (args.includes('clone')) mkdirSync(join(args.at(-1), 'refs'), { recursive: true });
     return `${sha}\n`;
   };
   assert.equal(await start(['once'], { connect: undefined, run }), 0);
   assert.deepEqual([...new Set(asked)], ['gh', 'git', 'docker']);
-  const name = readdirSync(join(root, 'runs')).find((entry) => entry.endsWith('-summary.json'));
-  const summary = JSON.parse(readFileSync(join(root, 'runs', name), 'utf8'));
-  const [{ status, verdict, why }] = summary.results;
+  const results = () => {
+    const name = readdirSync(join(root, 'runs')).find((entry) => entry.endsWith('-summary.json'));
+    return JSON.parse(readFileSync(join(root, 'runs', name), 'utf8')).results;
+  };
+  assert.deepEqual(results(), [], 'the flight waits for docker');
+  assert.ok(!existsSync(join(root, 'state', 'bases')));
+
+  docker = { code: 1, stderr: 'no such script' };
+  assert.equal(await start(['once'], { connect: undefined, run }), 0, said.at(-1));
+  const [{ status, verdict, why }] = results();
   assert.deepEqual([status, verdict], ['diverted', 'cannot-run']);
-  assert.match(why, /no daemon/);
+  assert.match(why, /no such script/);
 });
 
 test('mistakes are told in one message without a stack', async (t) => {

@@ -1,9 +1,13 @@
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { createAnnouncer } from './announcer.mjs';
 import { renderBoard } from './board.mjs';
-import { createCrew, Unreachable } from './crew.mjs';
+import { createCrew } from './crew.mjs';
 import { writeAtomic } from './files.mjs';
-import { createLog } from './log.mjs';
+import { Unreachable } from './flight.mjs';
+import { createLessons } from './lessons.mjs';
+import { createLog, readEvents } from './log.mjs';
+import { SandboxUnavailable } from './sandbox.mjs';
 import { createState, lockState } from './state.mjs';
 import { ProviderUnavailable } from './tirion.mjs';
 
@@ -33,7 +37,7 @@ export function writeReport({ config, state, scrub, now }) {
   return path('-report.html');
 }
 
-function createTower({ config, state, crew, github, log, report, pr, now, sleep }) {
+function createTower({ config, state, crew, lessons, announce, github, log, report, pr, now, sleep }) {
   const { trustedAuthors, sandbox } = config.target;
   // Without a container the PR's code runs as us.
   const isTrusted = ({ author }) => sandbox === 'docker' || trustedAuthors.includes(author);
@@ -41,6 +45,8 @@ function createTower({ config, state, crew, github, log, report, pr, now, sleep 
   const isOver = () => now() >= Date.parse(state.shift.endsAt);
 
   async function finish(entry, status, why, file = crew.progress(entry.flight)) {
+    // First, because nobody comes back to a flight that is finished. Killed in between, it is saved again.
+    await lessons.remember(entry.flight, file, { status, why });
     state.finish(entry, toResult(entry, file, { status, why, now: now() }));
     log('tower', 'flight-done', { flight: entry.flight.id, status, why });
     report();
@@ -74,7 +80,7 @@ function createTower({ config, state, crew, github, log, report, pr, now, sleep 
 
   async function handleTrouble(entry, error) {
     const flight = entry.flight.id;
-    if (error instanceof ProviderUnavailable) {
+    if (error instanceof ProviderUnavailable || error instanceof SandboxUnavailable) {
       log('tower', 'flight-waits', { flight, error });
       return;
     }
@@ -122,9 +128,13 @@ function createTower({ config, state, crew, github, log, report, pr, now, sleep 
     for (const entry of state.pending()) {
       await finish(entry, 'diverted', 'The shift ended before this flight did.');
     }
+    const { headline, handover } = await announce(state.results());
+    if (handover) writeAtomic(join(config.runsDir, `${state.shift.runId}-handover.txt`), `${handover}\n`);
+    // Without one the board counts a headline itself.
+    state.shift.headline = headline;
     state.close(now());
     report();
-    log('tower', 'shift-end', { polls: state.shift.polls, restarts: state.shift.restarts, flights: state.results().length });
+    log('tower', 'shift-end', { polls: state.shift.polls, restarts: state.shift.restarts, flights: state.results().length, headline });
   }
 
   async function watch() {
@@ -143,7 +153,7 @@ function createTower({ config, state, crew, github, log, report, pr, now, sleep 
     return reached;
   }
 
-  return { watch, once, close, isOver };
+  return { watch, once, close };
 }
 
 /** A watch that was stopped is worth hours, so only `watch` itself may go on with it. */
@@ -170,15 +180,22 @@ export async function runShift({ config, command, pr = null, scrub, connect, ech
       const write = createLog({ dir: config.runsDir, runId: state.shift.runId, now: () => new Date(now()), echo });
       const log = (agent, event, data = {}) => write(agent, event, scrub(data));
       const world = connect({ shiftDir, log });
-      const crew = createCrew({ config, stateDir, shiftDir, log, ...world });
+      const lessons = createLessons({ stateDir, repo: config.target.repo, scrub, log });
+      const readLog = () => readEvents(join(config.runsDir, `${state.shift.runId}.jsonl`));
+      const crew = createCrew({ config, stateDir, shiftDir, log, readLog, recall: lessons.recall, ...world });
+      const say = createAnnouncer({ shiftDir, thinker: world.thinker, log });
+      const announce = async (results) => scrub(await say(scrub(results)));
       const report = () => writeReport({ config, state, scrub, now: now() });
-      return { log, world, report, tower: createTower({ config, state, crew, github: world.github, log, report, pr, now, sleep }) };
+      const tower = createTower({ config, state, crew, lessons, announce, github: world.github, log, report, pr, now, sleep });
+      return { log, world, report, tower };
     };
 
-    if (state.isOpen) {
+    // Only then: Omega allows one Mechanic at a time in a process, so a shift that goes on must not be staffed twice.
+    if (state.isOpen && (state.command !== command || now() >= Date.parse(state.shift.endsAt))) {
       const old = staff();
-      if (state.command !== command || old.tower.isOver()) {
+      try {
         await old.tower.close();
+      } finally {
         await old.world.mechanic.dispose();
       }
     }

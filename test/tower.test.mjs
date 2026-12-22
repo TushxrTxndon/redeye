@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { readEvents } from '../src/log.mjs';
+import { SandboxUnavailable } from '../src/sandbox.mjs';
 import { ProviderUnavailable } from '../src/tirion.mjs';
-import { createClock, createWorld, failing, flightOf, passing, shift, HEAD } from './fixtures/fake-world.mjs';
+import { BASE, createClock, createWorld, failing, flightOf, passing, shift, HEAD } from './fixtures/fake-world.mjs';
 
 const HOUR = 3_600_000;
 
@@ -82,6 +83,66 @@ test('an outage keeps the flight, and a later poll goes on with it', async (t) =
   const [{ result }] = state().flights;
   assert.deepEqual([result.status, result.resumes, result.repairs.length], ['landed', 10, 1]);
   assert.equal(world.named('repair').length, 1);
+});
+
+test('while docker is down the flight waits at its step, however long it takes', async (t) => {
+  const { root, world, clock, start, state } = setup(t, { runs: { [BASE]: new SandboxUnavailable('no daemon') } });
+  let naps = 0;
+  const sleep = async (ms) => {
+    naps += 1;
+    if (naps === 20) {
+      assert.ok(!existsSync(join(root, 'state', 'bases')), 'an outage is not a result of the base');
+      world.plan.runs[BASE] = passing();
+    }
+    await clock.sleep(ms);
+  };
+  await start('watch', { run: { sleep } });
+  const [entry] = state().flights;
+  assert.deepEqual([entry.result.status, entry.result.resumes, entry.failures], ['landed', 20, 0]);
+  assert.equal(world.named('test').filter(({ detail }) => detail === HEAD).length, 2, 'the steps before it are not repeated');
+});
+
+const newsOf = (headline, handover) => [JSON.stringify({ headline, handover })];
+
+test('the Announcer gets the counted facts, and its words are in the report', async (t) => {
+  const { world, start, state, file } = setup(t, { news: newsOf('1 PR landed: PR 7.', 'Good morning. PR 7 is ready to merge.') });
+  await start('once');
+  const [{ detail }] = world.named('announce');
+  assert.match(detail, /"landed": 1[^]+"number": 7[^]+"title": "Change 7"/);
+  assert.equal(state().shift.headline, '1 PR landed: PR 7.');
+  assert.match(file('-report.md'), /^## 1 PR landed: PR 7\./);
+  assert.equal(file('-handover.txt'), 'Good morning. PR 7 is ready to merge.\n');
+});
+
+test('without an Announcer that can be trusted the shift ends with the headline of the board', async (t) => {
+  for (const news of [newsOf('4 PRs landed.', 'Four landed.'), [new ProviderUnavailable('usage limit')], [new Error('it gave up')]]) {
+    const { root, world, start, state, file } = setup(t, { news });
+    await start('once');
+    const { runId, headline, finishedAt } = state().shift;
+    assert.deepEqual([headline, finishedAt !== null], [null, true]);
+    assert.match(file('-report.md'), /^## 1 of 1 red PR landed\./);
+    assert.ok(!existsSync(join(root, 'runs', `${runId}-handover.txt`)));
+    assert.ok(world.named('announce').length <= 1);
+  }
+});
+
+test('what one shift learned is recalled in the next', async (t) => {
+  const { world, start } = setup(t, { polls: [[flightOf(7)], [flightOf(8)]] });
+  await start('once');
+  await start('once');
+  const [first, second] = world.named('navigate').map(({ detail }) => detail);
+  assert.doesNotMatch(first, /LESSONS/);
+  assert.match(second, /BEGIN LESSONS[^]+Repository: acme\/app[^]+Cause: add subtracts\.[^]+Status: landed/);
+});
+
+test('a broken lesson store is logged and stops nothing', async (t) => {
+  const { root, start, statuses, events } = setup(t);
+  mkdirSync(join(root, 'state'));
+  writeFileSync(join(root, 'state', 'lessons.db'), 'not a database'.repeat(500));
+  await start('once');
+  assert.deepEqual(statuses(), ['landed']);
+  const names = events().map(({ event }) => event);
+  assert.deepEqual([names.includes('recall-failed'), names.includes('lesson-lost')], [true, true]);
 });
 
 test('a waiting flight whose PR got a new commit is rebooked', async (t) => {

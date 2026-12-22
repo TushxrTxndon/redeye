@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { run as realRun } from '../src/exec.mjs';
-import { createSandbox } from '../src/sandbox.mjs';
+import { createSandbox, SandboxUnavailable } from '../src/sandbox.mjs';
 import { resolveCommand } from '../src/tirion.mjs';
 
 const HOST = { sandbox: 'host', test: ['node', '--test'], junit: 'junit.xml', image: null };
@@ -24,7 +24,7 @@ function fake(dir, { report, error } = {}) {
   const calls = [];
   const run = async (command, args, options) => {
     calls.push({ command, args, options, stale: existsSync(join(dir, 'junit.xml')) });
-    if (args[0] === 'rm') return '';
+    if (args[0] === 'rm' || args[0] === 'image') return '';
     if (report) await writeFile(join(dir, 'junit.xml'), report);
     if (error) throw error;
     return '';
@@ -109,14 +109,56 @@ test('docker mode isolates the run and names each container', async (t) => {
 
   const [first, second] = calls.map((call) => call.args);
   const name = first[first.indexOf('--name') + 1];
+  const idFile = first[first.indexOf('--cidfile') + 1];
+  assert.deepEqual([basename(idFile), idFile.startsWith(dir)], [`${name}.cid`, false]);
   assert.match(name, /^redeye-[0-9a-f]+$/);
   assert.notEqual(name, second[second.indexOf('--name') + 1]);
   assert.equal(calls[0].command, 'docker');
   assert.deepEqual(first, [
     'run', '--rm', '--init', '--network', 'none', '--memory', '2g', '--cpus', '2', '--pids-limit', '512',
-    '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--name', name,
+    '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--name', name, '--cidfile', idFile,
     '-v', `${dir}:/deps/work`, '-w', '/deps/work', 'img', 'node', '--test',
   ]);
+});
+
+/** A docker of which `run` fails with `code`, after it made a container or not, and which then answers or not. */
+function fakeDocker(dir, { code, created, ready, report = '' }) {
+  const asked = [];
+  const run = async (command, args) => {
+    asked.push(args[0]);
+    if (args[0] === 'image' && !ready) throw failWith(1);
+    if (args[0] !== 'run') return '';
+    if (created) await writeFile(args[args.indexOf('--cidfile') + 1], 'id');
+    if (report) await writeFile(join(dir, 'junit.xml'), report);
+    run.idFile = args[args.indexOf('--cidfile') + 1];
+    throw failWith(code);
+  };
+  return { asked, run };
+}
+
+test('a docker that is missing, down or without the image is an outage and not a result', async (t) => {
+  const dir = await workTree(t);
+  for (const scenario of [
+    { code: 'ENOENT' }, { code: 125 }, { code: 125, ready: true },
+    { code: 125, created: true }, { code: 'ETIMEDOUT' }, { code: 'ETIMEDOUT', created: true },
+  ]) {
+    const { run } = fakeDocker(dir, scenario);
+    await assert.rejects(createSandbox({ target: DOCKER, run, parseJunit })(dir), SandboxUnavailable, JSON.stringify(scenario));
+    await assert.rejects(readFile(run.idFile), { code: 'ENOENT' });
+  }
+});
+
+test('the exit code of a suite is never an outage, not even 125', async (t) => {
+  const dir = await workTree(t);
+  const named = () => ({ ran: 1, failed: ['a'], messages: { a: 'why' }, error: null });
+  for (const code of [1, 125, 127]) {
+    const { run } = fakeDocker(dir, { code, created: true, ready: true, report: 'x' });
+    assert.deepEqual(await createSandbox({ target: DOCKER, run, parseJunit: named })(dir), named());
+    const silent = fakeDocker(dir, { code, created: true, ready: true });
+    assert.match((await createSandbox({ target: DOCKER, run: silent.run, parseJunit })(dir)).error, /no junit file/);
+  }
+  const host = fake(dir, { error: failWith(125) });
+  assert.match((await createSandbox({ target: HOST, run: host.run, parseJunit })(dir)).error, /exit 125/);
 });
 
 test('docker mode removes the container whenever its client was cut off', async (t) => {
