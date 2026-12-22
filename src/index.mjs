@@ -107,7 +107,7 @@ export async function main(argv, options = {}) {
     print(USAGE);
     return 2;
   }
-  const scrub = createScrub({ secrets: [env.SONAR_TOKEN, env.GH_TOKEN, env.GITHUB_TOKEN] });
+  const scrub = createScrub({ secrets: [env.SONAR_TOKEN, env.GH_TOKEN, env.GITHUB_TOKEN, env.DISCORD_WEBHOOK] });
   const say = (text) => print(scrub(text));
   try {
     if (wanted.command === 'doctor') return await doctor({ env, file, print: say, run: runProgram });

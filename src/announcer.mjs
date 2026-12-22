@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { defineWorkflow, toolStep, workflowEdge } from '@future-agi/omega-core';
+import { groundStops, isTrueOf, newestOf } from './decisions.mjs';
 import { answerStep, outputIn, runDurably, textAgent } from './durable.mjs';
 import { announcement, ANNOUNCER, oneLine, readObject } from './orders.mjs';
 
@@ -26,23 +27,26 @@ function numbersIn(text) {
 
 /** All that the Announcer gets to know. The texts are cut without a note, whose number would then count as a fact. */
 export function countFacts(results) {
+  const newest = newestOf(results);
   return {
-    flights: results.length,
-    statuses: Object.fromEntries(STATUSES.map((status) => [status, results.filter((result) => result.status === status).length])),
-    pullRequests: results.slice(0, MAX_LISTED).map(({ number, status, title, why }) => ({
+    flights: newest.length,
+    statuses: Object.fromEntries(STATUSES.map((status) => [status, newest.filter((result) => result.status === status).length])),
+    groundStops: groundStops(newest).map(({ cause, flights }) => ({ heldFlights: flights.length, cause: oneLine(cause, 240) })),
+    pullRequests: newest.slice(0, MAX_LISTED).map(({ number, status, title, why }) => ({
       number, status, title: oneLine(title, 120), why: oneLine(why, 240),
     })),
   };
 }
 
-/** Keeps each text of the answer only if it is short enough and every number in it is a fact. */
+/** Keeps each text of the answer only if it is short enough, every number in it is a fact and it claims no success that was none. */
 export function readAnnouncement(answer, facts) {
   const said = readObject(answer, ['headline', 'handover']);
   if (typeof said?.headline !== 'string' || typeof said.handover !== 'string') return SILENCE;
   const known = new Set(numbersIn(JSON.stringify(facts)));
   const checked = (text, fits) => {
     const line = oneLine(text);
-    return line !== '' && fits(line) && numbersIn(line).every((number) => known.has(number)) ? line : null;
+    const isKept = line !== '' && fits(line) && isTrueOf(line, facts.statuses) && numbersIn(line).every((number) => known.has(number));
+    return isKept ? line : null;
   };
   return {
     headline: checked(said.headline, (line) => [...line].length <= MAX_HEADLINE),
@@ -60,7 +64,7 @@ export function createAnnouncer({ shiftDir, thinker, log }) {
       work: ({ facts }) => ({ facts, request: announcement(facts) }),
     },
     'announcer-check': {
-      description: 'Refuses a text with a number that is not a fact',
+      description: 'Refuses a text with a number or a success that is not a fact',
       work({ facts, answer }) {
         const words = readAnnouncement(answer, facts);
         log('announcer', 'announced', { headline: words.headline !== null, handover: words.handover !== null });

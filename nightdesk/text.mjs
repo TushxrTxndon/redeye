@@ -49,6 +49,13 @@ function put(value) {
 export const html = (strings, ...values) =>
   new Markup(strings.map((part, index) => (index === 0 ? part : put(values[index - 1]) + part)).join(''));
 
+/** A line of a patch with its spaces kept. What a reader could not see, or would see in another place, is shown by its code. */
+export function verbatim(line) {
+  const code = (char) => `[U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}]`;
+  const visible = String(line).toWellFormed().replaceAll('\t', '  ').replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, code);
+  return new Markup(visible.replaceAll(/[&<>"']/g, (char) => ENTITIES[char]));
+}
+
 const unicode = (char) => String.raw`\u${char.codePointAt(0).toString(16).padStart(4, '0')}`;
 
 /** JSON for inside a script element: without `<` nothing in it can close the element or open a comment. */

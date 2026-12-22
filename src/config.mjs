@@ -1,3 +1,4 @@
+import { httpsUrl } from '../nightdesk/text.mjs';
 import { readJson } from './files.mjs';
 
 const DEFAULTS = {
@@ -19,6 +20,8 @@ const DEFAULTS = {
   stateDir: '.state',
   workDir: '.work',
   runsDir: 'runs',
+  voice: false,
+  reportUrl: null,
 };
 
 const FLAGS = new Map([['true', true], ['1', true], ['false', false], ['0', false]]);
@@ -42,6 +45,8 @@ function applyEnv(config, env) {
   if (env.REDEYE_HOURS) config.hours = Number(env.REDEYE_HOURS);
   if (env.REDEYE_PUBLISH) config.publish = FLAGS.get(env.REDEYE_PUBLISH.toLowerCase()) ?? env.REDEYE_PUBLISH;
   config.sonar.token = env.SONAR_TOKEN || null;
+  // Whoever has the address can post there, so it is a secret like the token.
+  config.discord = { webhook: env.DISCORD_WEBHOOK || null };
 }
 
 function targetProblems({ repo, test, sandbox, image, trustedAuthors }) {
@@ -56,7 +61,7 @@ function targetProblems({ repo, test, sandbox, image, trustedAuthors }) {
   return checks.filter(([ok]) => !ok).map(([, problem]) => problem);
 }
 
-function runProblems({ hours, pollMinutes, maxRepairs, publish, sonar }) {
+function runProblems({ hours, pollMinutes, maxRepairs, publish, sonar, voice, reportUrl }) {
   const checks = [
     [isPositive(hours), 'hours must be a positive number'],
     [isPositive(pollMinutes), 'pollMinutes must be a positive number'],
@@ -64,6 +69,8 @@ function runProblems({ hours, pollMinutes, maxRepairs, publish, sonar }) {
     [typeof publish === 'boolean', 'publish (or REDEYE_PUBLISH) must be true or false'],
     // Without a quality gate nothing vouches for a fix PR.
     [publish !== true || isText(sonar.project), 'publishing needs sonar.project'],
+    [typeof voice === 'boolean', 'voice must be true or false'],
+    [reportUrl === null || httpsUrl(reportUrl) !== null, 'reportUrl must be null or an https address'],
   ];
   return checks.filter(([ok]) => !ok).map(([, problem]) => problem);
 }

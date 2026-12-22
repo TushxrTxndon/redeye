@@ -28,11 +28,12 @@ const MOMENTS = [
   { at: 5_001_000, cue: 2100, flight: 'a', status: 'Landed', tone: 'landed', holder: '', note: 'Done.', quiet: '' },
 ];
 
-function open({ still = false } = {}) {
+function open({ still = false, hash = '' } = {}) {
   const parts = { '.flap': element('Landed'), '.remark': element('Done.'), '.holder': element() };
   const row = Object.assign(element('', parts), { dataset: { flight: 'a' } });
   const ids = Object.fromEntries(['play', 'slider', 'speed', 'ticker', 'spoken', 'clock', 'controls'].map((id) => [id, element()]));
   ids.night = element(JSON.stringify({ names: [['a', 'PR 7']], moments: MOMENTS }));
+  ids['flight-a'] = Object.assign(element(), { tagName: 'DETAILS', open: false });
   Object.assign(ids.slider, { step: '50' });
   ids.speed.value = '1';
   ids.controls.hidden = true;
@@ -47,6 +48,7 @@ function open({ still = false } = {}) {
     querySelectorAll: (selector) => (selector === 'details' ? details : [row]),
   };
   const window = Object.assign(element(), {
+    location: { hash },
     matchMedia: () => ({ matches: still }),
     performance: { now: () => time },
     requestAnimationFrame: (callback) => frames.push(callback),
@@ -143,6 +145,15 @@ test('the slider reaches both ends, says the time, and shows a restart', () => {
   assert.equal(page.slider.value, '2100');
   page.slider.fire('change');
   assert.match(page.spoken.textContent, /Done/);
+});
+
+test('a link to a flight unfolds its card, also when the page is opened with it', () => {
+  assert.equal(open({ hash: '#flight-a' })['flight-a'].open, true);
+  const page = open({ hash: '#play' });
+  assert.equal(page['flight-a'].open, false);
+  page.window.location.hash = '#flight-a';
+  page.window.fire('hashchange');
+  assert.equal(page['flight-a'].open, true);
 });
 
 test('printing unfolds the cards', () => {

@@ -30,6 +30,21 @@ test('a text is kept only when it is short and its numbers are facts', () => {
   assert.deepEqual([handover(90) !== null, handover(91)], [true, null]);
 });
 
+test('a success that was none is refused', () => {
+  const one = countFacts([{ number: 1, status: 'diverted', title: 'Dates', why: 'It broke 1 test.' }]);
+  const lie = '1 draft is ready for review, all gates green.';
+  assert.deepEqual(readAnnouncement(answer(lie, lie), one), { headline: null, handover: null });
+  assert.equal(readAnnouncement(answer('PR 12 was merged.'), facts).headline, null);
+  assert.equal(readAnnouncement(answer('PR 12 is repaired and its gate passed.'), facts).headline, 'PR 12 is repaired and its gate passed.');
+});
+
+test('the facts name the cause of a ground stop, and count a pull request that flew twice once', () => {
+  const held = (number) => ({ number, status: 'holding', failedChecks: ['a'], notes: ['Python 3.8 was not found.'] });
+  const { flights, statuses, groundStops } = countFacts([{ number: 1, status: 'landed' }, held(1), held(2)]);
+  assert.deepEqual([flights, statuses.landed, statuses.holding], [2, 0, 2]);
+  assert.deepEqual(groundStops, [{ heldFlights: 2, cause: 'Python 3.8 was not found.' }]);
+});
+
 test('one bad text does not take the other with it, and a wrong form is silence', () => {
   assert.deepEqual(readAnnouncement(answer('9 landed.', 'PR 12 landed.'), facts), { headline: null, handover: 'PR 12 landed.' });
   for (const text of ['', 'Good morning!', '{"headline": "Fine."}', '{"headline": 1, "handover": "Fine."}', '{"headline": "Fine.", "handover": null}']) {

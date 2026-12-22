@@ -136,6 +136,13 @@ test('the words of the Announcer are told as they were taken or refused', () => 
   assert.match(noteFor({ headline: false, handover: false }), /nothing/);
 });
 
+test('the voice and Discord are told as they went, and a failure is trouble', () => {
+  const tell = (data) => tellMoments(log([0, 'tower', 'morning-told', data]))[0];
+  assert.deepEqual([tell({ voice: true, discord: true }).note, tell({ voice: true }).trouble], ['The handover was spoken. Discord was told.', undefined]);
+  const { note, trouble } = tell({ voice: false, discord: false });
+  assert.deepEqual([note, trouble], ['The voice did not work. Discord could not be told.', 'morning']);
+});
+
 test('letters flip on the way and end on the word', () => {
   assert.equal(flip('Booked', 'At the gate', 1), 'At the gate');
   assert.equal(flip('In repair', 'Landed', 1), 'Landed');

@@ -1,12 +1,15 @@
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { speak as speakAloud } from '../nightdesk/voice.mjs';
 import { createAnnouncer } from './announcer.mjs';
 import { renderBoard } from './board.mjs';
 import { createCrew } from './crew.mjs';
+import { decide, handoverOf, needsYou } from './decisions.mjs';
 import { writeAtomic } from './files.mjs';
 import { Unreachable } from './flight.mjs';
 import { createLessons } from './lessons.mjs';
 import { createLog, readEvents } from './log.mjs';
+import { morningMessage, postMorning } from './notify.mjs';
 import { SandboxUnavailable } from './sandbox.mjs';
 import { createState, lockState } from './state.mjs';
 import { ProviderUnavailable } from './tirion.mjs';
@@ -37,9 +40,22 @@ export function writeReport({ config, state, scrub, now }) {
   return path('-report.html');
 }
 
+/** Speaks the handover and tells Discord, each only when it is set up. Neither can fail the shift. */
+async function tellMorning({ config, runId, decision, handover, scrub, speak, post, log }) {
+  const { voice, discord, reportUrl = null } = config;
+  const told = {};
+  if (voice) told.voice = await speak({ text: handover, out: join(config.runsDir, `${runId}-handover.wav`) });
+  if (discord?.webhook) {
+    const { headline, stops, actions } = decision;
+    const message = morningMessage({ scrub, headline, stops, actions: actions.filter(needsYou), reportUrl });
+    told.discord = await post({ webhook: discord.webhook, message });
+  }
+  if (Object.keys(told).length > 0) log('tower', 'morning-told', told);
+}
+
 const isOver = (shift, now) => now >= Date.parse(shift.endsAt);
 
-function createTower({ config, state, crew, lessons, announce, github, log, report, pr, now, sleep }) {
+function createTower({ config, state, crew, lessons, announce, tell, scrub, github, log, report, pr, now, sleep }) {
   const { trustedAuthors, sandbox } = config.target;
   // Without a container the PR's code runs as us.
   const isTrusted = ({ author }) => sandbox === 'docker' || trustedAuthors.includes(author);
@@ -129,13 +145,20 @@ function createTower({ config, state, crew, lessons, announce, github, log, repo
     for (const entry of state.pending()) {
       await finish(entry, 'diverted', 'The shift ended before this flight did.');
     }
-    const { headline, handover } = await announce(state.results());
-    if (handover) writeAtomic(join(config.runsDir, `${state.shift.runId}-handover.txt`), `${handover}\n`);
-    // Without one the board counts a headline itself.
-    state.shift.headline = headline;
+    const { runId, polls, restarts } = state.shift;
+    const finishedAt = new Date(now()).toISOString();
+    const decision = decide(scrub({ shift: { ...state.shift, finishedAt }, results: state.results() }));
+    // A model that is told of no flights would call a night quiet that nobody saw.
+    const said = polls > 0 ? await announce(state.results()) : {};
+    const handover = said.handover ?? handoverOf(decision);
+    writeAtomic(join(config.runsDir, `${runId}-handover.txt`), `${handover}\n`);
+    // The Announcer's own words. The headline of the report is always the counted one.
+    state.shift.headline = said.headline ?? null;
     state.close(now());
     report();
-    log('tower', 'shift-end', { polls: state.shift.polls, restarts: state.shift.restarts, flights: state.results().length, headline });
+    log('tower', 'shift-end', { polls, restarts, flights: decision.counts.flights, headline: decision.headline });
+    // Last, so that a kill in between costs a message and never sends it twice.
+    await tell({ runId, decision, handover });
   }
 
   async function watch() {
@@ -169,9 +192,11 @@ function refuseForeignShift(state, command, now) {
  * Runs `watch`, `once` or `once --pr`, going on with the shift of the same command if it was cut off.
  * `imageId` names the Docker image that the tests run in, or is null when there is none.
  * `connect({ shiftDir, log })` builds the outside world: github, git, sonar, runTests, mechanic and thinker.
+ * `speak` and `post` are used only if the config has a voice or a Discord address.
  */
 export async function runShift({
   config, command, pr = null, imageId = null, scrub, connect, echo = false, now = Date.now, sleep = delay,
+  speak = speakAloud, post = postMorning,
 }) {
   const stateDir = resolve(config.stateDir);
   const release = lockState(stateDir);
@@ -194,7 +219,8 @@ export async function runShift({
         const say = createAnnouncer({ shiftDir, thinker: world.thinker, log });
         const announce = async (results) => scrub(await say(scrub(results)));
         const report = () => writeReport({ config, state, scrub, now: now() });
-        const tower = createTower({ config, state, crew, lessons, announce, github: world.github, log, report, pr, now, sleep });
+        const tell = (morning) => tellMorning({ config, scrub, speak, post, log, ...morning });
+        const tower = createTower({ config, state, crew, lessons, announce, tell, scrub, github: world.github, log, report, pr, now, sleep });
         return await work({ log, report, tower });
       } finally {
         await world.mechanic.dispose();

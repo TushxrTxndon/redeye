@@ -1,3 +1,4 @@
+import { plainly } from '../src/decisions.mjs';
 import { span } from './replay.mjs';
 import { clip, count, listOf, sentence } from './text.mjs';
 import { stepWords, wordFor } from './words.mjs';
@@ -82,6 +83,14 @@ function announced({ headline, handover }) {
   return { note: `The Announcer wrote ${texts || 'nothing that could be used'}.` };
 }
 
+function morningTold({ voice, discord }) {
+  const parts = [
+    voice !== undefined && (voice ? 'The handover was spoken.' : 'The voice did not work.'),
+    discord !== undefined && (discord ? 'Discord was told.' : 'Discord could not be told.'),
+  ];
+  return { note: parts.filter(Boolean).join(' '), ...([voice, discord].includes(false) && { trouble: 'morning' }) };
+}
+
 function booked({ checks }) {
   const names = listOf(checks).map((name) => clip(name, 60)).join(', ');
   return { status: 'Booked', tone: 'on-time', note: because('Booked', names && `red checks ${names}`) };
@@ -89,7 +98,7 @@ function booked({ checks }) {
 
 function done({ status, why }) {
   const word = wordFor(status);
-  return { ...word, holder: '', note: because(word.status, said(why)) };
+  return { ...word, holder: '', note: because(word.status, plainly(said(why))) };
 }
 
 const repairName = ({ attempt }) => `repair ${said(attempt) || 'without a number'}`;
@@ -111,6 +120,7 @@ const TELL = new Map([
   ['step-done', stepDone],
   ['handoff', handedOver],
   ['announced', announced],
+  ['morning-told', morningTold],
   ['no-answer', (event) => ({ note: because(`No answer from ${nameOf(event)}`, said(event.error)), trouble: 'answer' })],
   ['cleanup-failed', ({ error }) => ({ note: because('A work folder could not be removed', said(error)), trouble: 'cleanup' })],
   ['mechanic/start', (event) => ({ note: `Tirion starts ${repairName(event)}.` })],

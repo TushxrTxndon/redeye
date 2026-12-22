@@ -30,6 +30,16 @@ test('the Sonar token comes only from env', (t) => {
   assert.equal(load(t, file, { SONAR_TOKEN: 'from-env' }).sonar.token, 'from-env');
 });
 
+test('the voice is off at first, and the Discord address comes only from env', (t) => {
+  const file = { target: TARGET, discord: { webhook: 'from-file' } };
+  const { voice, reportUrl, discord } = load(t, file);
+  assert.deepEqual([voice, reportUrl, discord], [false, null, { webhook: null }]);
+  assert.equal(load(t, file, { DISCORD_WEBHOOK: 'from-env' }).discord.webhook, 'from-env');
+  assert.equal(load(t, { target: TARGET, voice: true, reportUrl: 'https://example.org/' }).voice, true);
+  assert.throws(() => load(t, { target: TARGET, voice: 'yes' }), /voice must be/);
+  assert.throws(() => load(t, { target: TARGET, reportUrl: 'http://example.org/' }), /reportUrl must be/);
+});
+
 test('REDEYE_HOURS and REDEYE_PUBLISH override the file', (t) => {
   const sonar = { project: 'owner_name' };
   const file = { target: TARGET, sonar, hours: 2, publish: true };

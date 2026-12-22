@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { buildSite, main } from '../nightdesk/index.mjs';
 import { SAMPLE_MARK } from '../nightdesk/nights.mjs';
+import { fourRuns } from '../nightdesk/runs.mjs';
 import { renderBoard } from '../src/board.mjs';
 import { makeSampleNights } from './fixtures/sample-nights.mjs';
 
@@ -43,6 +44,80 @@ function siteOf(t, { summary, log, files = {} }) {
   return { page: read(out, 'index.html'), out, warnings, folder };
 }
 
+const recorded = () => JSON.parse(readFileSync(new URL('fixtures/arrow-night.json', import.meta.url), 'utf8'));
+
+test('recorded: the front page tells the ground stop, who needs a person and the time in India', (t) => {
+  const summary = recorded();
+  const log = summary.results.map(({ id, status, why, finishedAt }) => JSON.stringify({ at: finishedAt, agent: 'tower', event: 'flight-done', flight: id, status, why })).join('\n');
+  const { page } = siteOf(t, { summary, log: `${log}\n` });
+  assert.match(page, /<h1>27 red pull requests\. 22 were never at fault\.<\/h1>/);
+  assert.match(page, /Ground stop.*22 flights/s);
+  assert.match(sectionOf(page, 'stop'), /GitHub said:.*&#39;3\.8&#39; with architecture.*Fix it once\. Nobody needs to touch these 22\..*Show all/s);
+  assert.equal(sectionOf(page, 'stop').match(/href="#flight-/g).length, 22);
+  assert.equal(page.match(/data-needs=/g).length, 5);
+  assert.doesNotMatch(page, /stable failure|did not fail on the base|checks are red on/);
+  assert.match(page, /<time datetime="2026-12-22T19:58:06\.493Z" title="2026-12-22 19:58 to 2026-12-22 20:07 UTC">23 December 2026, 01:28 to 01:37 IST<\/time>/);
+  assert.match(sectionOf(page, 'needs'), /Broken: test_format_relative_future and 1 more\./);
+  const runs = [...sectionOf(page, 'needs').matchAll(/<li>(\w+) <strong[^>]*>([\w ]+)</g)].slice(0, 4).map(([, name, word]) => `${name} ${word}`);
+  assert.deepEqual(runs, ['base pass', 'PR fail', 'again fail', 'repaired not run']);
+  // The Announcer of that night said "0 repaired", which the check of today does not let through.
+  assert.doesNotMatch(page, /0 repaired/);
+  assert.match(sectionOf(page, 'handover'), /held on the ground.*Written by Redeye/s);
+  assert.match(page, /<p class="last"><strong>Nothing was merged\.<\/strong>/);
+});
+
+test('a finished watch stays on the front page when a shorter once is newer', (t) => {
+  const shift = (startedAt, command, finishedAt) => ({ shift: { startedAt, command, finishedAt, polls: 1 }, results: [] });
+  const later = (command, finishedAt) => ({ 'n2-summary.json': JSON.stringify(shift('2026-12-23T08:00:00Z', command, finishedAt)) });
+  const summary = shift('2026-12-22T16:00:00Z', 'watch', '2026-12-22T22:30:00Z');
+  const frontOf = (files) => /raw\/(n\d)-summary/.exec(siteOf(t, { summary, log: '', files }).page)[1];
+  assert.equal(frontOf(later('once', '2026-12-23T08:10:00Z')), 'n1');
+  assert.equal(frontOf(later('watch', '2026-12-23T14:30:00Z')), 'n2');
+  assert.equal(frontOf(later('watch', null)), 'n1');
+});
+
+test('two flights of one pull request give one action, and both keep their card', (t) => {
+  const results = [{ id: 'pr7-a', number: 7, status: 'rebooked' }, { id: 'pr7-b', number: 7, status: 'diverted', why: 'It is odd.' }];
+  const { page } = siteOf(t, { summary: { shift: { polls: 1 }, results }, log: '' });
+  assert.equal(page.match(/data-needs=/g).length, 1);
+  assert.doesNotMatch(page, /Good to know/);
+  for (const id of ['flight-pr7-a', 'flight-pr7-b']) assert.ok(page.includes(`id="${id}"`), id);
+  assert.match(sectionOf(page, 'needs'), /href="#flight-pr7-b"/);
+});
+
+test('see it opens the refused patch beside the rule that stopped it, as text', (t) => {
+  const patch = 'diff --git a/test/a.mjs b/test/a.mjs\n@@ -1 +1 @@\n-    ok(1)\n+    </pre><script>x</script>\u202E\u0007\n';
+  const refused = (extra) => ({ id: 'pr7-a', number: 7, status: 'diverted', repairs: [{ attempt: 1, state: 'completed', refusedBy: 'Mechanic', reasons: ['test/a.mjs: protected path'], patch, ...extra }] });
+  const needsOf = (extra) => sectionOf(siteOf(t, { summary: { shift: { polls: 1 }, results: [refused(extra)] }, log: '' }).page, 'needs');
+  const needs = needsOf({});
+  assert.match(needs, /<summary>See it<\/summary>.*What Tirion wrote.*Stopped by the Mechanic.*Tried to edit the test test\/a\.mjs\..*no repair may touch tests.*In the record.*test\/a\.mjs: protected path/s);
+  assert.ok(needs.includes('<span class="removed">-    ok(1)</span>'), 'the spaces of a line are kept');
+  assert.ok(needs.includes('<span class="added">+    &lt;/pre&gt;&lt;script&gt;x&lt;/script&gt;[U+202E][U+0007]</span>'));
+  assert.match(needsOf({ patch: '' }), /The record has no patch/);
+  assert.match(needsOf({ patch: 7, reasons: ['a: looks like a credential'] }), /not kept: it held/);
+  assert.match(needsOf({ patch: '', reasons: ['empty diff'] }), /nothing was changed/);
+  assert.match(needsOf({ patch: `+${'x'.repeat(5999)}` }), /Only the first 6000 characters/);
+});
+
+test('a ground stop without a cause names the checks, and other endings are good to know', (t) => {
+  const held = (number, name) => ({ id: `pr${number}-a`, number, status: 'holding', failedChecks: [name] });
+  const results = [held(1, 'lint'), held(2, 'unit'), held(3, 'unit'), { id: 'pr4-a', number: 4, status: 'turbulence', verdict: 'flaky' }];
+  const { page } = siteOf(t, { summary: { shift: { polls: 1, baseBranch: 'main' }, results }, log: '' });
+  assert.match(sectionOf(page, 'stop'), /The same checks were red on main: unit\. The record has no cause/);
+  assert.match(sectionOf(page, 'stop-2'), /1 flight<.*Nobody needs to touch this one/s);
+  assert.match(sectionOf(page, 'needs'), /Nothing needs you.*Good to know.*Watch.*two runs of the same commit differed/s);
+  assert.doesNotMatch(page, /flaky/);
+});
+
+test('a recorded text that claims too much is not shown, and its recording is not played', (t) => {
+  const summary = { shift: { polls: 1, headline: 'All gates green.' }, results: [{ id: 'pr1-a', number: 1, status: 'diverted' }] };
+  const files = { 'n1-handover.txt': '1 draft is ready for review, all gates green.', 'n1-handover.wav': 'RIFF' };
+  const { page, out } = siteOf(t, { summary, log: `${JSON.stringify({ event: 'announced', headline: true, handover: true })}\n`, files });
+  assert.doesNotMatch(page, /all gates green|<audio/i);
+  assert.match(sectionOf(page, 'handover'), /Waiting for you: PR 1\..*claimed something that did not happen/s);
+  assert.ok(!existsSync(join(out, 'audio')));
+});
+
 test('the newest night is the front page and every night has its own', () => {
   const nights = readdirSync(join(site, 'nights'));
   assert.equal(nights.length, 2);
@@ -73,20 +148,21 @@ test('the same nights give the same bytes', () => {
   }
 });
 
-test('the sections come in the order a reader needs them, numbers first', () => {
+test('the sections come in the order a reader needs them', () => {
   const page = read(site, 'index.html');
   const ids = [...page.matchAll(/<h2 id="([a-z]+)"/g)].map(([, id]) => id);
-  assert.deepEqual(ids, ['needs', 'replay', 'flights', 'wrong', 'handover', 'record']);
-  const numbers = [...page.matchAll(/<li data-tone="([a-z]+)"><strong>(\d+)</g)].map(([, tone, number]) => [tone, number]);
-  assert.deepEqual(numbers, [['landed', '1'], ['diverted', '2'], ['holding', '1']]);
-  assert.ok(page.indexOf('class="numbers"') < page.indexOf('id="needs"'));
+  assert.deepEqual(ids, ['stop', 'needs', 'wrong', 'replay', 'handover', 'record']);
+  assert.deepEqual([...page.matchAll(/data-needs="(\w+)"/g)].map(([, label]) => label), ['Review', 'Decide', 'Look']);
+  const wrong = sectionOf(page, 'wrong');
+  assert.equal(Number(/What went wrong: (\d+)</.exec(wrong)[1]), wrong.match(/<li>/g).length);
+  for (const [start, end] of [['<time', '<h1>'], ['<h1>', 'id="stop"'], ['id="record"', 'Nothing was merged']]) assert.ok(page.indexOf(start) < page.indexOf(end));
 });
 
 test('the page is complete without JavaScript', () => {
   const page = read(site, 'index.html');
   assert.match(page, /<div id="controls" hidden>/);
   assert.equal(page.match(/<tr role="row" data-flight=/g).length, 5);
-  assert.equal(page.match(/<details class="card">/g).length, 5);
+  assert.equal(page.match(/<details class="card" id="flight-pr\d+-[a-z0-9]+">/g).length, 5);
   for (const word of ['Landed', 'Holding', 'Turbulence', 'Diverted']) assert.ok(page.includes(`>${word}</span>`), word);
   const lines = page.split('class="log"')[1].split('</ol>')[0].match(/<time>/g);
   assert.equal(lines.length, dataOf(page).moments.length);
@@ -106,15 +182,15 @@ test('a quiet night is told as one', () => {
   const page = read(site, 'nights', readdirSync(join(site, 'nights')).find((name) => name !== `${busy}.html`));
   assert.match(sectionOf(page, 'wrong'), /<p>Nothing/);
   assert.match(sectionOf(page, 'needs'), /<p>Nothing/);
-  assert.equal(sectionOf(page, 'handover'), '');
+  assert.match(sectionOf(page, 'handover'), /Good morning\. A quiet night\. Nothing was red\./);
+  assert.equal(sectionOf(page, 'stop'), '');
   // The start, the Announcer and the end.
   assert.equal(dataOf(page).moments.length, 3);
-  assert.match(page, /<h1>No red PRs/);
-  assert.doesNotMatch(page, /class="counted"/);
+  assert.match(page, /<h1>A quiet night\. Nothing was red\.<\/h1>/);
   assert.match(page, /6 h 30 min/);
 });
 
-const cardOf = (page, name) => page.split('<details class="card">').find((part) => part.startsWith(`<summary>${name}:`));
+const cardOf = (page, name) => page.split('<details class="card"').find((part) => part.includes(`<summary>${name}:`));
 const legsOf = (card) => [...card.matchAll(/<li( class="back")?>(?:<em>[^<]*<\/em> )?<strong>([^<]*)<\/strong>: ([^<]*)<\/li>/g)]
   .map(([, back, route, what]) => ({ isBack: Boolean(back), route, what }));
 
@@ -132,13 +208,13 @@ test('the card shows the relay in the order of the log, and where a refusal sent
   assert.doesNotMatch(cardOf(page, 'PR 15'), /class="relay"/);
 });
 
-test('the headline of the Announcer stands beside the counted numbers', () => {
+test('the headline is counted, and the Announcer speaks under its own name', () => {
   const page = read(site, 'index.html');
-  assert.match(page, /<h1>PR 12 is repaired/);
-  assert.match(page, /class="counted">.*1 of 5 flights landed\. 2 need you\./);
-  assert.ok(page.indexOf('class="counted"') < page.indexOf('class="numbers"'));
+  assert.match(page, /<h1>5 red pull requests\. 1 was never at fault\.<\/h1>/);
+  assert.match(sectionOf(page, 'handover'), /<strong>PR 12 is repaired.*Good morning\..*Words of the Announcer, a model/s);
+  assert.equal(page.split('PR 12 is repaired').length, 2, 'the model is quoted in one place only');
   const other = readdirSync(join(site, 'nights')).find((name) => name !== `${busy}.html`);
-  assert.match(sectionOf(read(site, 'nights', other), 'record'), /PR 12 is repaired.*1 of 5 flights landed/);
+  assert.match(sectionOf(read(site, 'nights', other), 'record'), /: 5 red pull requests\./);
 });
 
 test('a hostile pull request stays text on every page', () => {
@@ -168,7 +244,7 @@ test('hostile text is safe in every field, and only https becomes a link', (t) =
   assert.equal(page.match(/<script/g).length, 2);
   // eslint-disable-next-line no-control-regex
   assert.doesNotMatch(page, /href="javascript|[\u001B\u202E\u2028]/);
-  for (const [, address] of page.matchAll(/href="([^"]*)"/g)) assert.match(address, /^(?:\.|https:\/\/sonarcloud\.io\/)/);
+  for (const [, address] of page.matchAll(/href="([^"]*)"/g)) assert.match(address, /^(?:\.|#flight-[\w-]*$|https:\/\/sonarcloud\.io\/)/);
 });
 
 test('no script or style is inline and nothing is loaded from elsewhere', () => {
@@ -214,9 +290,9 @@ test('a missing or damaged log costs the replay and is admitted', (t) => {
 test('a flight that never got a result is shown as open, not as a success', (t) => {
   const log = `${JSON.stringify({ at: '2026-12-21T18:00:00Z', agent: 'tower', event: 'flight-booked', flight: 'pr9-abc' })}\n`;
   const { page } = siteOf(t, { summary: { shift: {}, results: [] }, log });
-  assert.match(page, /0 of 1 flight landed/);
-  assert.match(page, /1 booked/);
-  assert.match(sectionOf(page, 'flights'), /no result for this flight/);
+  assert.match(page, /<h1>1 red pull request\. 0 repaired, 1 needs you\./);
+  assert.match(page, /23:30 IST, end not recorded/);
+  assert.match(sectionOf(page, 'record'), />Booked<.*no result for this flight/s);
 });
 
 test('the handover is played when it was recorded, and shown when it was written', (t) => {
@@ -257,7 +333,40 @@ test('without any night the build succeeds and says that the first one is still 
   assert.equal(status, 0, stderr);
   const page = read(cwd, 'site', 'index.html');
   assert.match(page, /first night has not been recorded yet/);
+  assert.match(page, /cd redeye\nnpm ci --ignore-scripts\nnpm run drill</);
   assert.ok(existsSync(join(cwd, 'site', 'style.css')));
+});
+
+test('the light at the top is painted once, and no line crosses the letters of a tile', () => {
+  const css = read(site, 'style.css');
+  assert.match(css, /\nhtml \{ background: [^;]+ no-repeat /);
+  assert.doesNotMatch(/\nbody \{[^}]*\}/.exec(css)[0], /background/);
+  assert.doesNotMatch(css, /\.flap::/);
+  assert.match(css, /\.needs \.label \{ display: inline-block;/, 'the labels of the table are hidden on a wide screen, these are not');
+});
+
+test('the four runs say what was run, and nothing that was not', () => {
+  const words = (result) => fourRuns(result).map(([, word]) => word).join(', ');
+  const fault = (repair, extra) => words({ verdict: 'pr-fault', status: 'diverted', repairs: [repair], ...extra });
+  assert.equal(words({ verdict: 'pr-fault', status: 'landed', repairs: [{}] }), 'pass, fail, fail, pass');
+  assert.equal(words({ verdict: 'pr-fault', status: 'diverted', repairs: [] }), 'pass, fail, fail, not run');
+  assert.equal(fault({ refusedBy: 'Mechanic' }), 'pass, fail, fail, not run');
+  assert.equal(fault({ refusedBy: 'Inspector', reasons: ['Still failing: a.'] }), 'pass, fail, fail, fail');
+  assert.equal(fault({ refusedBy: 'Inspector', reasons: ['The after run could not be used: x.'] }), 'pass, fail, fail, no result');
+  assert.equal(fault({ refusedBy: 'Reviewer' }), 'pass, fail, fail, pass');
+  assert.equal(fault({ refusedBy: 'Inspector', reasons: ['Did not run after the repair: a.', 'No longer runs: b.'] }), 'pass, fail, fail, tests missing');
+  assert.equal(fault({ refusedBy: 'Inspector', reasons: ['No longer runs: b.', 'Still failing: a.'] }), 'pass, fail, fail, fail');
+  const isNew = 'b is new in this pull request and failed twice.';
+  assert.equal(words({ verdict: 'pr-fault', why: isNew }), 'no such test, fail, fail, not run');
+  assert.equal(words({ verdict: 'pr-fault', why: `a passes on the base and failed twice here. ${isNew}` }), 'pass, fail, fail, not run');
+  assert.equal(fault({}), 'pass, fail, fail, not checked');
+  assert.equal(fault({}, { fix: { number: 1 } }), 'pass, fail, fail, pass');
+  assert.equal(words({ verdict: 'inherited', failures: ['a'] }), 'fail, fail, fail, not run');
+  assert.equal(words({ verdict: 'inherited', failures: [] }), 'not run, pass, not run, not run');
+  assert.equal(words({ verdict: 'flaky' }), 'not run, fail, differs, not run');
+  assert.equal(words({ verdict: 'cannot-run', why: 'The head run could not be used: x.' }), 'not run, no result, not run, not run');
+  assert.equal(words({ verdict: 'cannot-run', why: 'odd' }), 'not checked, not checked, not checked, not run');
+  assert.equal(words({}), 'not checked, not checked, not checked, not run');
 });
 
 const coloursOf = (css) => {

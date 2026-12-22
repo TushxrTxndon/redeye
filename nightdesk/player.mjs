@@ -115,6 +115,12 @@ export function startPlayer(document, window) {
     if (!playing) announce();
   }
 
+  /** A link to a flight leads to its card, which is of little use while it is folded. */
+  function unfold() {
+    const target = find((window.location?.hash ?? '').slice(1));
+    if (target?.tagName === 'DETAILS') target.open = true;
+  }
+
   play.addEventListener('click', () => {
     if (!playing && cue >= end) cue = 0;
     setPlaying(!playing);
@@ -128,12 +134,14 @@ export function startPlayer(document, window) {
     wake();
   });
   slider.addEventListener('change', announce);
+  window.addEventListener('hashchange', unfold);
   window.addEventListener('beforeprint', () => {
     for (const details of document.querySelectorAll('details')) details.open = true;
   });
 
   document.querySelector('caption')?.replaceChildren('Times are UTC. The replay is not to scale: quiet stretches are skipped.');
   find('controls').hidden = false;
+  unfold();
   draw();
   wake();
 }

@@ -13,6 +13,9 @@ function copy(from, to) {
   copyFileSync(from, to);
 }
 
+/** A finished watch is the night itself; a `once` after it was only a look at a few pull requests. */
+const frontOf = (nights) => nights.find(({ isWatch }) => isWatch) ?? nights[0];
+
 /** Builds the site from what is in `runs`, and nothing else, so the same nights give the same bytes. */
 export function buildSite({ runs, out, warn }) {
   const nights = readNights(runs, warn).map(describeNight);
@@ -25,8 +28,8 @@ export function buildSite({ runs, out, warn }) {
     if (hasLog) copy(join(runs, `${runId}.jsonl`), join(out, 'raw', `${runId}.jsonl`));
     if (recording) copy(join(runs, `${runId}-handover${recording}`), join(out, recordingPath(night)));
   }
-  const [newest, ...older] = nights;
-  writeAtomic(join(out, 'index.html'), newest ? nightPage(newest, older, './') : emptyPage());
+  const front = frontOf(nights);
+  writeAtomic(join(out, 'index.html'), front ? nightPage(front, nights.filter((night) => night !== front), './') : emptyPage());
   return nights.length;
 }
 

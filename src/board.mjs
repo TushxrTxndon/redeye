@@ -1,7 +1,7 @@
 import { stripVTControlCharacters } from 'node:util';
-import { groundStops } from './decisions.mjs';
+import { decide, handoverOf, isTrueOf, needsYou, plainly } from './decisions.mjs';
 
-// The words on the board, in counting order. Each key is also the CSS class of its colour.
+// The words on the board. Each key is also the CSS class of its colour.
 const STATUSES = new Map([
   ['landed', 'Landed'],
   ['cleared', 'Cleared'],
@@ -20,7 +20,6 @@ const MAX_LENGTH = 65_000; // GitHub refuses a comment of more than 65,536 chara
 
 const count = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`;
 const byName = (a, b) => a.localeCompare(b);
-const having = (flights, status) => flights.filter((flight) => flight.status === status);
 
 /** One line, without terminal codes or characters that reverse the reading direction. */
 const flatten = (text) =>
@@ -69,25 +68,6 @@ const prLink = ({ number, url }) => ({ text: `PR ${number}`, url });
 const fixLink = ({ number, url }) => ({ text: `Fix PR ${number}`, url });
 const flightMark = (flight) => ({ ...prLink(flight), flap: true });
 
-function tally(flights) {
-  return [...STATUSES]
-    .map(([status, word]) => [having(flights, status).length, word.toLowerCase()])
-    .filter(([number]) => number > 0)
-    .map(([number, word]) => `${number} ${word}`)
-    .join(', ');
-}
-
-function countHeadline(flights) {
-  if (flights.length === 0) return 'No red PRs were picked up.';
-  // A PR that got a new commit overnight flew twice, so then only flights can be counted.
-  const noun = new Set(flights.map(({ number }) => number)).size === flights.length ? 'red PR' : 'flight';
-  const landed = having(flights, 'landed').length;
-  const diverted = having(flights, 'diverted').length;
-  const needs = diverted === 1 ? '1 needs you' : `${diverted || 'None'} need you`;
-  const rest = tally(flights.filter(({ status }) => status !== 'landed' && status !== 'diverted'));
-  return sentences([`${landed} of ${count(flights.length, noun)} landed`, needs, rest]);
-}
-
 function condition({ metric, actual, threshold, comparator }) {
   const grade = (value) => (metric.endsWith('_rating') && 'ABCDE'[Number(value) - 1]) || value;
   const bound = comparator === 'LT' ? 'minimum' : 'limit';
@@ -106,17 +86,18 @@ function setback({ state, reasons }) {
   return few([CUT_OFF[state], ...said].filter(Boolean), 5, '; ');
 }
 
-function needsYou(flight) {
-  const { title, author, why, failures, repairs, gate, fix } = flight;
-  const reason = sentences([
-    clip(why),
+/** What `decide` says about a flight, then the story behind it. */
+function toDo({ label, line }, flight) {
+  const { title, author, status, failures, repairs, gate, fix } = flight;
+  const story = sentences([
     failures.length > 0 && `Broken tests: ${few(failures, 8, ', ')}`,
     repairs.length > 0 && `${count(repairs.length, 'repair')} tried`,
     repairs.length > 0 && setback(repairs.at(-1)),
     gateTrouble(gate),
   ]);
-  const lines = [[`${clip(title, 120)}, by ${clip(author ?? 'unknown', 40)}.`], [reason || 'No reason was recorded.']];
-  if (fix) lines.push(['Unfinished: ', fixLink(fix)]);
+  const lines = [[`${label}: ${clip(line, 500)}`], [`${clip(title, 120)}, by ${clip(author ?? 'unknown', 40)}.`]];
+  if (story) lines.push([story]);
+  if (fix) lines.push([status === 'landed' ? 'To review: ' : 'Unfinished: ', fixLink(fix)]);
   return { mark: flightMark(flight), lines };
 }
 
@@ -135,7 +116,7 @@ function outcome(flight) {
   const { status, why, repairs } = flight;
   if (status === 'landed' || status === 'cleared') return sentence(proof(flight));
   if (status === 'rebooked') return 'The author pushed a new commit or closed the PR.';
-  return sentences([clip(why, 160), repairs.length > 0 && `${count(repairs.length, 'repair')} tried`]);
+  return sentences([clip(plainly(clip(why, 500)), 160), repairs.length > 0 && `${count(repairs.length, 'repair')} tried`]);
 }
 
 function gateCell({ gate, fix }, project) {
@@ -161,10 +142,9 @@ function boardRow(flight, project) {
   ];
 }
 
-function boardNote(flights) {
-  if (flights.length === 0) return 'No arrivals.';
-  const merging = having(flights, 'landed').length > 0 && 'A landed fix is an open PR; merging it is up to you';
-  return sentences([`${count(flights.length, 'flight')}: ${tally(flights)}`, merging]);
+function boardNote({ flights, landed }) {
+  if (flights === 0) return 'No arrivals.';
+  return sentences([count(flights, 'flight'), landed > 0 && 'A landed fix is an open draft PR; merging it is up to you']);
 }
 
 function basesMark(bases) {
@@ -178,18 +158,18 @@ function causeLine({ cause, noun }) {
   return noun === 'check' && ['Only the names match; no cause was recorded.'];
 }
 
-function held(flights, baseBranch) {
-  const known = new Map(flights.map((flight) => [flight.number, flight]));
+/** Told in the past: nobody looked again after the night, and the base may be repaired by now. */
+function held(stops, known, baseBranch) {
   const branch = clip(baseBranch) || 'the base branch';
-  return groundStops(flights).map((stop) => {
+  return stops.map((stop) => {
     const { noun, names, bases } = stop;
-    const verb = names.length === 1 ? 'is' : 'are';
     return {
       mark: basesMark(bases),
       lines: [
-        [`${count(names.length, `broken ${noun}`)} on ${branch} ${verb} holding ${count(stop.flights.length, 'PR')}:`],
+        [`${count(names.length, `broken ${noun}`)} on ${branch} held ${count(stop.flights.length, 'PR')}:`],
         [sentence(few(names, 8, ', '))],
         causeLine(stop),
+        ['Fix it once. Nobody needs to touch ', stop.flights.length === 1 ? 'this one.' : `these ${stop.flights.length}.`],
         stop.flights.flatMap((number, index) => [index > 0 && ', ', prLink(known.get(number))].filter(Boolean)),
       ].filter(Boolean),
     };
@@ -246,19 +226,35 @@ function shiftFacts(shift, flights, now) {
   return Object.entries(facts).map(([mark, value]) => ({ mark, lines: [[clip(value ?? 'not recorded')]] }));
 }
 
-function describe(shift, flights, now) {
+/** The words of the model stand here under its own name, and only if they claim nothing that is not so. */
+function announcementOf({ headline }, decision) {
+  const said = clip(headline);
+  if (said && isTrueOf(said, decision.counts)) return { mark: 'The Announcer, a model', lines: [[said]] };
+  return { mark: 'Redeye, from the record', lines: [[clip(handoverOf(decision), 2000)]] };
+}
+
+function describe(shift, results, now) {
+  const decision = decide({ shift, results });
+  const known = new Map(results.map(toFlight).map((flight) => [flight.number, flight]));
+  const flights = results.map(toFlight).toSorted(byPickup);
+  const toDos = (actions) => actions.map((action) => toDo(action, known.get(action.number ?? undefined)));
+  const others = decision.actions.filter((action) => !needsYou(action));
+  const wrong = wentWrong(shift, flights);
   const list = (title, items, none) => ({ title, items, note: items.length > 0 ? '' : none });
   const day = when(now).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   return {
-    headline: clip(shift.headline) || countHeadline(flights),
+    headline: decision.headline,
     repo: clip(shift.repo),
     updated: [`${day} `, { text: clock(now), flap: true }],
     sections: [
-      list('Needs you', having(flights, 'diverted').map(needsYou), 'Nothing needs you: no flight was diverted.'),
-      { title: 'The board', note: boardNote(flights), rows: flights.map((flight) => boardRow(flight, shift.sonarProject)) },
-      list('Held by the same problem', held(flights, shift.baseBranch), 'No flight is holding.'),
-      list('What went wrong', wentWrong(shift, flights), 'Nothing: no repair was refused or sent back, no outage, no restart.'),
+      list('Ground stop', held(decision.stops, known, shift.baseBranch), 'No flight was held.'),
+      list('Needs you', toDos(decision.actions.filter(needsYou)), 'Nothing needs you.'),
+      ...(others.length > 0 ? [list('Good to know', toDos(others), '')] : []),
+      list(`What went wrong (${wrong.length})`, wrong, 'Nothing: no repair was refused or sent back, no outage, no restart.'),
+      { title: 'The board', note: boardNote(decision.counts), rows: flights.map((flight) => boardRow(flight, shift.sonarProject)) },
+      list('Announcement', [announcementOf(shift, decision)], ''),
       list('Shift facts', shiftFacts(shift, flights, now)),
+      list('Nothing was merged', [], 'Redeye has no code that merges or approves. That part is yours.'),
     ],
   };
 }
@@ -347,9 +343,10 @@ const CSS = `
   --ink: #f4ead8; --dim: #c2b59f; --amber: #ffb938;
 }
 * { box-sizing: border-box; margin: 0; }
+/* On html and once: on body it would be repeated down the page, in bands as high as the text. */
+html { background: radial-gradient(60rem 24rem at 50% -8rem, #33240f, transparent) no-repeat var(--hall); }
 body {
   padding: clamp(1rem, 3vw, 2.5rem);
-  background: radial-gradient(60rem 24rem at 50% -8rem, #33240f, transparent) var(--hall);
   color: var(--ink);
   font: 1rem/1.5 ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
   font-variant-numeric: tabular-nums;
@@ -395,7 +392,7 @@ tbody tr:nth-child(even) { background: var(--stripe); }
 .flap {
   --gap: .3em;
   --cell: calc(1ch + var(--gap));
-  position: relative; display: inline-block; padding: .3em 0 .3em calc(var(--gap) / 2);
+  display: inline-block; padding: .3em 0 .3em calc(var(--gap) / 2);
   background:
     repeating-linear-gradient(90deg, transparent 0 calc(var(--cell) - 2px), var(--hall) 0 var(--cell)),
     linear-gradient(var(--leaf) 50%, var(--leaf-low) 0);
@@ -404,10 +401,6 @@ tbody tr:nth-child(even) { background: var(--stripe); }
   color: var(--amber);
   font-size: .95em; font-weight: 700; line-height: 1.2; letter-spacing: var(--gap);
   text-transform: uppercase; white-space: nowrap;
-}
-.flap::after {
-  content: ""; position: absolute; top: 50%; left: 0; width: calc(100% - var(--gap) / 2); height: 1px;
-  background: var(--hall);
 }
 th .flap, dt .flap { min-width: calc(7 * var(--cell) + var(--gap) / 2); }
 td .flap { min-width: calc(10 * var(--cell) + var(--gap) / 2); }
@@ -446,12 +439,12 @@ td .flap { min-width: calc(10 * var(--cell) + var(--gap) / 2); }
     color-scheme: light;
     --hall: #fff; --board: #fff; --stripe: #fff; --rule: #999; --ink: #000; --dim: #333; --amber: #000;
   }
-  body { padding: 0; background: none; font-size: 9pt; }
+  html { background: none; }
+  body { padding: 0; font-size: 9pt; }
   h1 { margin-top: 1rem; font-size: 16pt; }
   h2 { margin-top: 1.5rem; break-after: avoid; }
   .sign { background: none; border: 2px solid; color: inherit; }
   .flap { background: none; }
-  .flap::after { content: none; }
   .flap, .tone { color: inherit; }
   tr, dl > div { break-inside: avoid; }
 }
@@ -485,7 +478,6 @@ ${sections.map(htmlSection).join('\n')}
 
 /** The morning report, as one self-contained page and as Markdown with the same facts in the same order. */
 export function renderBoard({ shift, results, now = new Date() }) {
-  const flights = results.map(toFlight).toSorted(byPickup);
-  const view = describe(shift, flights, now);
+  const view = describe(shift, results, now);
   return { html: toHtml(view), markdown: toMarkdown(view) };
 }

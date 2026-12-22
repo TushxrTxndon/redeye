@@ -108,25 +108,48 @@ test('while docker is down the flight waits at its step, however long it takes',
 const newsOf = (headline, handover) => [JSON.stringify({ headline, handover })];
 
 test('the Announcer gets the counted facts, and its words are in the report', async (t) => {
-  const { world, start, state, file } = setup(t, { news: newsOf('1 PR landed: PR 7.', 'Good morning. PR 7 is ready to merge.') });
+  const { world, start, state, file } = setup(t, { news: newsOf('1 PR landed: PR 7.', 'Good morning. PR 7 is ready for you.') });
   await start('once');
   const [{ detail }] = world.named('announce');
   assert.match(detail, /"landed": 1[^]+"number": 7[^]+"title": "Change 7"/);
   assert.equal(state().shift.headline, '1 PR landed: PR 7.');
-  assert.match(file('-report.md'), /^## 1 PR landed: PR 7\./);
-  assert.equal(file('-handover.txt'), 'Good morning. PR 7 is ready to merge.\n');
+  assert.match(file('-report.md'), /^## 1 red pull request\. 1 repaired, 1 needs you\.[^]+The Announcer, a model: 1 PR landed: PR 7\./);
+  assert.equal(file('-handover.txt'), 'Good morning. PR 7 is ready for you.\n');
 });
 
-test('without an Announcer that can be trusted the shift ends with the headline of the board', async (t) => {
-  for (const news of [newsOf('4 PRs landed.', 'Four landed.'), [new ProviderUnavailable('usage limit')], [new Error('it gave up')]]) {
-    const { root, world, start, state, file } = setup(t, { news });
+test('without an Announcer that can be trusted the handover is written from the decisions', async (t) => {
+  for (const news of [newsOf('4 PRs landed.', 'Four landed.'), newsOf('PR 7 was merged.', 'PR 7 was approved.'), [new ProviderUnavailable('usage limit')], [new Error('it gave up')]]) {
+    const { world, start, state, file } = setup(t, { news });
     await start('once');
-    const { runId, headline, finishedAt } = state().shift;
+    const { headline, finishedAt } = state().shift;
     assert.deepEqual([headline, finishedAt !== null], [null, true]);
-    assert.match(file('-report.md'), /^## 1 of 1 red PR landed\./);
-    assert.ok(!existsSync(join(root, 'runs', `${runId}-handover.txt`)));
+    assert.match(file('-report.md'), /^## 1 red pull request\. 1 repaired, 1 needs you\./);
+    assert.equal(file('-handover.txt'), 'Good morning. 1 red pull request. 1 repaired, 1 needs you. Waiting for you: PR 7.\n');
     assert.ok(world.named('announce').length <= 1);
   }
+});
+
+test('the voice and Discord get the same morning, once, after the shift is closed', async (t) => {
+  const { start, state, events } = setup(t, { flights: [flightOf(3), flightOf(9)], runs: { [HEAD]: [failing('adds'), passing(), failing('adds'), failing('adds')] } });
+  const heard = [];
+  const speak = async ({ text, out }) => { heard.push(['voice', text, out.endsWith(`${state().shift.runId}-handover.wav`), state().shift.finishedAt !== null]); return true; };
+  const post = async ({ webhook, message: { embeds: [{ title, description }] } }) => { heard.push(['discord', webhook, title, description]); return false; };
+  const config = { voice: true, discord: { webhook: 'https://discord.test/x' }, reportUrl: 'https://example.org/' };
+  await start('once', { config, run: { speak, post } });
+  const [voice, discord, ...more] = heard;
+  assert.deepEqual([voice, more], [['voice', JSON.parse(NEWS).handover, true, true], []]);
+  assert.deepEqual(discord.slice(0, 3), ['discord', 'https://discord.test/x', '2 red pull requests. 1 repaired, 1 needs you.']);
+  assert.match(discord[3], /\*\*Review\*\* \[#9\][^]+Draft #100[^]+Read the whole report/);
+  assert.doesNotMatch(discord[3], /#3/, 'nobody has to act on two runs that differed');
+  const told = events().find(({ event }) => event === 'morning-told');
+  assert.deepEqual([told.voice, told.discord], [true, false]);
+});
+
+test('nothing is spoken or posted unless it is set up', async (t) => {
+  const { start, events } = setup(t, quick);
+  const never = async () => { throw new Error('called'); };
+  await start('once', { run: { speak: never, post: never } });
+  assert.ok(!events().some(({ event }) => event === 'morning-told'));
 });
 
 test('what one shift learned is recalled in the next', async (t) => {
@@ -165,9 +188,11 @@ test('a flight that is still waiting when the hours are over needs a person', as
 });
 
 test('GitHub being down does not end the night', async (t) => {
-  const { start, state, events } = setup(t, { polls: [new Error('connect ETIMEDOUT')] });
+  const { world, start, state, events, file } = setup(t, { polls: [new Error('connect ETIMEDOUT')] });
   await start();
   assert.equal(state().shift.polls, 0);
+  assert.equal(world.named('announce').length, 0, 'a model would call it a quiet night');
+  assert.match(file('-handover.txt'), /could not see GitHub/);
   assert.equal(events().filter(({ event }) => event === 'heartbeat').length, 39);
   assert.equal(events().filter(({ event }) => event === 'poll-failed').length, 39);
 });

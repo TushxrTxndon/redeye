@@ -71,22 +71,21 @@ test('both versions carry the same facts in the same order', () => {
     flight(3, 'holding', { failures: ['db'], startedAt: '2026-12-21T17:00:00Z' }),
   ]);
   const facts = [
-    '1 of 3 red PRs landed. 1 needs you. 1 holding.', 'Needs you', 'Change 12', 'Still failing: api',
+    '3 red pull requests. 1 was never at fault.', 'Ground stop', '1 broken test on main held 1 PR',
+    'Needs you', 'Review: Draft', '57 is up for review', 'Change 9', 'Decide: Tried', 'Still failing: api', 'Change 12',
+    'What went wrong (1)', 'Repair 1',
     'The board', 'Change 3', 'Change 9', '23:41', 'Passed', 'Landed', '2 failures gone, 214 tests, 1 repair', pull(57),
-    'Held by the same problem', '1 broken test on main is holding 1 PR', 'What went wrong', 'Repair 1',
-    'Shift facts', '6 h 30 min', '39',
+    'Announcement', 'Good morning', 'Shift facts', '6 h 30 min', '39', 'Nothing was merged',
   ];
   inOrder(html.slice(html.indexOf('<h1>')), facts);
   inOrder(markdown, facts);
 });
 
-test('the headline counts exactly and agrees in number', () => {
+test('the headline is the counted one', () => {
   const cases = [
-    [['landed'], '1 of 1 red PR landed. None need you.'],
-    [['landed', 'diverted'], '1 of 2 red PRs landed. 1 needs you.'],
-    [['diverted', 'diverted', 'landed'], '1 of 3 red PRs landed. 2 need you.'],
-    [['cleared', 'holding', 'rebooked'], '0 of 3 red PRs landed. None need you. 1 cleared, 1 holding, 1 rebooked.'],
-    [['on-time', 'nonsense'], '0 of 2 red PRs landed. None need you. 1 on time, 1 unknown.'],
+    [['landed', 'diverted'], '2 red pull requests. 1 repaired, 2 need you.'],
+    [['cleared', 'holding', 'rebooked'], '3 red pull requests. 1 was never at fault.'],
+    [['nonsense'], '1 red pull request. 0 repaired, 1 needs you.'],
   ];
   for (const [statuses, headline] of cases) {
     const board = render(statuses.map((status, i) => flight(i + 1, status)));
@@ -96,14 +95,22 @@ test('the headline counts exactly and agrees in number', () => {
 });
 
 test('a PR that flew twice is not counted as two PRs', () => {
-  const { markdown } = render([flight(1, 'rebooked'), flight(1, 'landed')]);
-  assert.ok(markdown.startsWith('## 1 of 2 flights landed.'));
+  const board = render([flight(1, 'rebooked'), flight(1, 'landed')]);
+  assert.ok(board.markdown.startsWith('## 1 red pull request. 1 repaired, 1 needs you.'));
+  assert.ok(!board.markdown.includes('Good to know'), 'the older flight asks nothing of anybody');
+  assert.match(sections(board, 'The board')[1], /^2 flights\./m);
 });
 
-test('a given headline is used and escaped', () => {
-  const { html, markdown } = render([], { headline: 'All <b>quiet</b>' });
-  assert.ok(html.includes('<h1>All &lt;b&gt;quiet&lt;/b&gt;</h1>'));
-  assert.ok(markdown.startsWith('## All &lt;b>quiet'));
+test('the words of the model are the announcement and never the headline, and are escaped', () => {
+  const board = render([], { headline: 'All <b>calm</b>' });
+  assert.ok(board.html.includes('<h1>A quiet night. Nothing was red.</h1>'));
+  const [html, markdown] = sections(board, 'Announcement');
+  assert.ok(html.includes('The Announcer, a model') && html.includes('All &lt;b&gt;calm&lt;/b&gt;'));
+  assert.ok(markdown.includes('All &lt;b>calm'));
+  for (const text of sections(render([flight(1, 'diverted')], { headline: 'PR 1 is ready, all gates green.' }), 'Announcement')) {
+    assert.doesNotMatch(text, /green|Announcer/);
+    assert.match(text, /from the record.*Good morning\. 1 red pull request/s);
+  }
 });
 
 const hostile = (text) => {
@@ -156,8 +163,8 @@ test('an https URL cannot break out of its link', () => {
 
 test('an empty night is said plainly', () => {
   const board = render([]);
-  assert.ok(board.markdown.startsWith('## No red PRs were picked up.\n'));
-  for (const title of ['Needs you', 'The board', 'Held by the same problem', 'What went wrong']) {
+  assert.ok(board.markdown.startsWith('## A quiet night. Nothing was red.\n'));
+  for (const title of ['Ground stop', 'Needs you', 'The board', 'What went wrong (0)']) {
     const [html, markdown] = sections(board, title);
     assert.match(html, /<(?:p|caption)>No/);
     assert.equal(markdown.trim().split('\n').length, 3);
@@ -179,12 +186,13 @@ test('when everything was diverted, each flight has its link and its reasons', (
     flight(3, 'diverted', { repairs: [repair(1)], fix: fix(30), gate: { state: 'failed', conditions } }),
     flight(4, 'diverted', { why: null, author: null }),
   ]);
-  assert.ok(board.markdown.startsWith('## 0 of 4 red PRs landed. 4 need you.\n'));
+  assert.ok(board.markdown.startsWith('## 4 red pull requests. 0 repaired, 4 need you.\n'));
   for (const text of sections(board, 'Needs you')) {
     inOrder(text, [
-      pull(1), 'It changes AGENTS.md.', pull(2), 't1', '2 repairs tried', 'Still failing: t1',
+      pull(2), 'Decide: Tried', 'Still failing: t1', 't1', '2 repairs tried', 'Still failing: t1',
+      pull(1), 'Look: It changes AGENTS.md.',
       pull(3), 'new coverage is 50, the minimum is 80', 'new security rating is C, the limit is A', pull(30),
-      pull(4), 'unknown', 'No reason was recorded.',
+      pull(4), 'No reason was recorded.', 'unknown',
     ]);
   }
 });
@@ -200,11 +208,11 @@ test('holding flights are grouped by what fails, whatever the base, biggest grou
     holding(6, ['x', 'y']),
     holding(7, [], { failedChecks: ['lint'] }),
   ]);
-  for (const text of sections(board, 'Held by the same problem')) {
+  for (const text of sections(board, 'Ground stop')) {
     inOrder(text, [
-      'Commits cccccccc, bbbbbbbb', '2 broken tests on main are holding 3 PRs', 'x, y', pull(1), pull(5), pull(6),
-      'Commit bbbbbbbb', '1 broken test on main is holding 3 PRs', 'x', pull(2), pull(3), pull(4),
-      '1 broken check on main is holding 1 PR:', 'lint', 'Only the names match', pull(7),
+      'Commits cccccccc, bbbbbbbb', '2 broken tests on main held 3 PRs', 'x, y', 'Nobody needs to touch these 3.', pull(1), pull(5), pull(6),
+      'Commit bbbbbbbb', '1 broken test on main held 3 PRs', 'x', pull(2), pull(3), pull(4),
+      '1 broken check on main held 1 PR:', 'lint', 'Only the names match', 'touch this one.', pull(7),
     ]);
   }
 });
@@ -212,8 +220,8 @@ test('holding flights are grouped by what fails, whatever the base, biggest grou
 test('a group of held flights gives the cause once, and names the real base branch', () => {
   const notes = ['3.8 was not found for Ubuntu 26.04', '3.9 was not found for Ubuntu 26.04'];
   const board = render([1, 2, 3].map((number) => flight(number, 'holding', { notes, why: null })), { baseBranch: 'master' });
-  for (const text of sections(board, 'Held by the same problem')) {
-    inOrder(text, ['1 broken check on master is holding 3 PRs:', 'unit.', 'GitHub says: 3.8 was not found for Ubuntu 26.04.', pull(1), pull(3)]);
+  for (const text of sections(board, 'Ground stop')) {
+    inOrder(text, ['1 broken check on master held 3 PRs:', 'unit.', 'GitHub says: 3.8 was not found for Ubuntu 26.04.', pull(1), pull(3)]);
     assert.equal(text.split('GitHub says').length, 2);
     assert.doesNotMatch(text, /on main|Only the names match/);
   }
@@ -221,8 +229,8 @@ test('a group of held flights gives the cause once, and names the real base bran
 
 test('a shift that did not note its base branch or commit does not guess them', () => {
   const board = render([flight(1, 'holding', { base: null })], { baseBranch: null });
-  for (const text of sections(board, 'Held by the same problem')) {
-    inOrder(text, ['Commit unknown', '1 broken check on the base branch is holding 1 PR:']);
+  for (const text of sections(board, 'Ground stop')) {
+    inOrder(text, ['Commit unknown', '1 broken check on the base branch held 1 PR:']);
   }
 });
 
@@ -284,6 +292,13 @@ test('the page is self-contained, small and usable without colour or motion', ()
   for (const need of ['<caption>', 'lang="en"', ':focus-visible', 'prefers-reduced-motion', '@media print', '>Landed<']) {
     assert.ok(html.includes(need), need);
   }
+});
+
+test('the light at the top is painted once, and no line crosses the letters of a tile', () => {
+  const { html } = render([flight(1, 'landed')]);
+  assert.match(html, /\nhtml \{ background: [^;]+ no-repeat /);
+  assert.doesNotMatch(/\nbody \{[^}]*\}/.exec(html)[0], /background/);
+  assert.doesNotMatch(html, /\.flap::/);
 });
 
 function luminance(hex) {
