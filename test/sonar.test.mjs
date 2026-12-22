@@ -1,0 +1,130 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createSonar } from '../src/sonar.mjs';
+
+const reply = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers });
+
+function setup(handler, options = {}) {
+  const calls = [];
+  const sleeps = [];
+  let clock = 0;
+  const sonar = createSonar({
+    project: 'org_repo',
+    token: 'secret',
+    host: 'https://sonar.test',
+    fetch: async (url, init) => {
+      calls.push({ url: new URL(url), init });
+      return handler(new URL(url), calls.length);
+    },
+    sleep: async (ms) => {
+      sleeps.push(ms);
+      clock += ms;
+    },
+    now: () => clock,
+    ...options,
+  });
+  return { sonar, calls, sleeps };
+}
+
+const analysed = (sha, projectStatus) => (url) =>
+  url.pathname.endsWith('/list')
+    ? reply({ pullRequests: [{ key: '7', commit: { sha } }] })
+    : reply({ projectStatus });
+
+test('gate is pending unless the exact commit was analysed', async () => {
+  for (const [pullRequest, sha] of [[7, 'new'], [8, 'old'], [7, 'ol'], [7, undefined]]) {
+    const { sonar, calls } = setup(analysed('old', { status: 'OK' }));
+    assert.deepEqual(await sonar.gate({ pullRequest, sha }), { state: 'pending' });
+    assert.equal(calls.length, 1);
+  }
+});
+
+test('gate maps status and keeps only failed conditions', async () => {
+  for (const [status, state] of [['OK', 'passed'], ['ERROR', 'failed'], ['NONE', 'none'], ['WARN', 'none']]) {
+    const conditions = [
+      { status: 'OK', metricKey: 'a' },
+      { status: 'ERROR', metricKey: 'new_coverage', actualValue: '50', errorThreshold: '80', comparator: 'LT' },
+    ];
+    const { sonar, calls } = setup(analysed('abc', { status, conditions }));
+    assert.deepEqual(await sonar.gate({ pullRequest: 7, sha: 'abc' }), {
+      state,
+      conditions: [{ metric: 'new_coverage', actual: '50', threshold: '80', comparator: 'LT' }],
+    });
+    assert.equal(calls[0].url.search, '?project=org_repo');
+    assert.equal(calls[1].url.search, '?projectKey=org_repo&pullRequest=7');
+  }
+});
+
+test('waitForGate polls until the analysis arrives', async () => {
+  const seen = [];
+  const { sonar, sleeps } = setup((url, n) => analysed(n < 3 ? 'old' : 'abc', { status: 'OK' })(url));
+  const result = await sonar.waitForGate({ pullRequest: 7, sha: 'abc', onPoll: (r) => seen.push(r.state) });
+  assert.equal(result.state, 'passed');
+  assert.deepEqual(seen, ['pending', 'pending', 'passed']);
+  assert.deepEqual(sleeps, [15000, 15000]);
+});
+
+test('waitForGate times out without passing', async () => {
+  const { sonar, sleeps } = setup(analysed('old', { status: 'OK' }));
+  const result = await sonar.waitForGate({ pullRequest: 7, sha: 'abc', timeoutMs: 25, everyMs: 10 });
+  assert.deepEqual(result, { state: 'timeout', conditions: [] });
+  assert.deepEqual(sleeps, [10, 10, 5]);
+});
+
+test('findings reads every page, strips the project and sorts', async () => {
+  const issue = (file, line) => ({ rule: 'r', severity: 'MAJOR', message: 'm', component: `org_repo:${file}`, line });
+  const pages = [[issue('src/b.js', 2), issue('src/a.js', 9)], [issue('src/a.js', 3), issue('src/a.js')]];
+  const { sonar, calls } = setup((url) =>
+    reply({ issues: pages[url.searchParams.get('p') - 1], paging: { total: 102 } }),
+  );
+  const found = await sonar.findings({ pullRequest: 7 });
+  assert.deepEqual(found.map((f) => [f.path, f.line]), [
+    ['src/a.js', null],
+    ['src/a.js', 3],
+    ['src/a.js', 9],
+    ['src/b.js', 2],
+  ]);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url.search, '?componentKeys=org_repo&pullRequest=7&resolved=false&ps=100&p=2');
+});
+
+test('the token goes as a Bearer header only when there is one, and redirects are not followed', async () => {
+  const withToken = setup(analysed('old'));
+  await withToken.sonar.gate({ pullRequest: 7, sha: 'abc' });
+  assert.equal(withToken.calls[0].url.origin, 'https://sonar.test');
+  assert.deepEqual(withToken.calls[0].init, { headers: { Authorization: 'Bearer secret' }, redirect: 'manual' });
+
+  const without = setup(analysed('old'), { token: undefined });
+  await without.sonar.gate({ pullRequest: 7, sha: 'abc' });
+  assert.deepEqual(without.calls[0].init.headers, {});
+});
+
+test('429 and 5xx are retried with growing waits, honouring Retry-After', async () => {
+  const { sonar, sleeps } = setup((url, n) => {
+    if (n === 1) return reply({}, 429, { 'retry-after': '30' });
+    if (n === 2) return reply({}, 503);
+    return reply({ issues: [] });
+  });
+  assert.deepEqual(await sonar.findings({ pullRequest: 7 }), []);
+  assert.deepEqual(sleeps, [30000, 2000]);
+});
+
+test('retries stop after four', async () => {
+  const { sonar, calls, sleeps } = setup(() => reply({}, 500));
+  await assert.rejects(sonar.findings({ pullRequest: 7 }), /500/);
+  assert.equal(calls.length, 5);
+  assert.deepEqual(sleeps, [1000, 2000, 4000, 8000]);
+});
+
+test('other errors are not retried and leak neither token nor body', async () => {
+  for (const status of [302, 401, 404]) {
+    const { sonar, calls } = setup(() => reply({ detail: 'private-body' }, status));
+    await assert.rejects(sonar.findings({ pullRequest: 7 }), (error) => {
+      assert.ok(error.message.includes(String(status)));
+      assert.ok(error.message.includes('/api/issues/search'));
+      assert.doesNotMatch(error.message, /secret|private-body/);
+      return true;
+    });
+    assert.equal(calls.length, 1);
+  }
+});
