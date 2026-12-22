@@ -1,0 +1,123 @@
+const REPO = /^[A-Za-z0-9][A-Za-z0-9-]*\/[\w.-]+$/;
+const SHA = /^[0-9a-f]{40}$/i;
+const MARKER = /^[\w.:-]+$/;
+const RED_CONCLUSIONS = new Set(['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED']);
+const RED_STATES = new Set(['FAILURE', 'ERROR']);
+const PENDING_STATES = new Set(['PENDING', 'EXPECTED']);
+const PR_FIELDS = 'number,title,url,author,headRefName,headRefOid,isDraft,isCrossRepository,statusCheckRollup';
+
+function ensure(ok, message) {
+  if (!ok) throw new Error(message);
+}
+
+function validRepo(repo) {
+  if (typeof repo !== 'string' || !REPO.test(repo)) return false;
+  const name = repo.split('/')[1];
+  return name !== '.' && name !== '..';
+}
+
+// A check is either a CheckRun (name, status, conclusion) or a StatusContext (context, state).
+const isContext = (check) => check.context !== undefined;
+const upper = (value) => String(value ?? '').toUpperCase();
+
+function isRed(check) {
+  return isContext(check) ? RED_STATES.has(upper(check.state)) : RED_CONCLUSIONS.has(upper(check.conclusion));
+}
+
+function isPending(check) {
+  return isContext(check) ? PENDING_STATES.has(upper(check.state)) : upper(check.status) !== 'COMPLETED';
+}
+
+function redNames(checks) {
+  const names = checks.filter(isRed).map((check) => (isContext(check) ? check.context : check.name));
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+}
+
+function toFlight(pr) {
+  return {
+    id: `pr${pr.number}-${pr.headRefOid.slice(0, 8)}`,
+    number: pr.number,
+    title: pr.title,
+    url: pr.url,
+    author: pr.author?.login ?? null,
+    branch: pr.headRefName,
+    sha: pr.headRefOid,
+    failedChecks: redNames(pr.statusCheckRollup ?? []),
+  };
+}
+
+function isCandidate(pr, forks) {
+  if (pr.headRefName.startsWith('redeye/') || (pr.isCrossRepository && !forks)) return false;
+  const checks = pr.statusCheckRollup ?? [];
+  return checks.some(isRed) && !checks.some(isPending);
+}
+
+function checkState(checks) {
+  if (checks.length === 0) return 'none';
+  if (checks.some(isPending)) return 'pending';
+  return checks.some(isRed) ? 'failed' : 'passed';
+}
+
+const normalise = (text) => text.replaceAll('\r\n', '\n').trimEnd();
+
+export function createGithub({ repo, base, run }) {
+  ensure(validRepo(repo), `repo must be owner/name, got ${JSON.stringify(repo)}`);
+
+  const gh = (args, input) => run('gh', args, input === undefined ? {} : { input });
+  const ghJson = async (args, input) => JSON.parse(await gh(args, input));
+  const pages = (path) => ghJson(['api', '--paginate', '--slurp', `repos/${repo}/${path}?per_page=100`]);
+  const send = (method, path, body) =>
+    ghJson(['api', '--method', method, `repos/${repo}/${path}`, '--input', '-'], JSON.stringify({ body }));
+
+  async function listFlights({ forks = false } = {}) {
+    const prs = await ghJson([
+      'pr', 'list', '--repo', repo, '--state', 'open', '--base', base, '--limit', '100', '--json', PR_FIELDS,
+    ]);
+    return prs
+      .filter((pr) => isCandidate(pr, forks))
+      .sort((a, b) => a.number - b.number)
+      .map(toFlight);
+  }
+
+  async function openFix({ branch, title, body }) {
+    const found = await ghJson([
+      'pr', 'list', '--repo', repo, '--head', branch, '--state', 'all', '--json', 'number,url,state,isCrossRepository',
+    ]);
+    // --head matches the branch name alone, so a fork's branch of the same name shows up too.
+    const existing = found.find((pr) => !pr.isCrossRepository);
+    if (existing) return { number: existing.number, url: existing.url, state: existing.state };
+
+    const output = await gh(
+      ['pr', 'create', '--repo', repo, '--draft', '--base', base, '--head', branch, '--title', title, '--body-file', '-'],
+      body,
+    );
+    const url = output.trim().split('\n').at(-1).trim();
+    const number = Number(url.split('/').at(-1));
+    ensure(Number.isInteger(number) && number > 0, `gh pr create returned no PR URL: ${JSON.stringify(output)}`);
+    return { number, url, state: 'OPEN' };
+  }
+
+  async function commentOnce({ number, marker, body }) {
+    ensure(Number.isInteger(number) && number > 0, `number must be a positive integer, got ${number}`);
+    ensure(MARKER.test(marker), `invalid marker ${JSON.stringify(marker)}`);
+    const header = `<!-- redeye:${marker} -->`;
+    const text = `${header}\n${body}`;
+    const me = (await ghJson(['api', 'user'])).login;
+    const comments = (await pages(`issues/${number}/comments`)).flat();
+    const mine = comments.find((comment) => comment.user?.login === me && comment.body?.startsWith(header));
+
+    if (!mine) return (await send('POST', `issues/${number}/comments`, text)).html_url;
+    if (normalise(mine.body) === normalise(text)) return mine.html_url;
+    return (await send('PATCH', `issues/comments/${mine.id}`, text)).html_url;
+  }
+
+  async function checksFor(sha) {
+    ensure(SHA.test(sha), `sha must be 40 hex characters, got ${JSON.stringify(sha)}`);
+    const runs = (await pages(`commits/${sha}/check-runs`)).flatMap((page) => page.check_runs);
+    const statuses = (await pages(`commits/${sha}/status`)).flatMap((page) => page.statuses);
+    const checks = [...runs, ...statuses];
+    return { state: checkState(checks), failed: redNames(checks) };
+  }
+
+  return { listFlights, openFix, commentOnce, checksFor };
+}
