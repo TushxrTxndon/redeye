@@ -14,6 +14,7 @@ const SHIFT = {
   polls: 39,
   headline: null,
   sonarProject: 'acme_app',
+  baseBranch: 'main',
 };
 const pull = (number) => `https://github.com/acme/app/pull/${number}`;
 const fix = (number) => ({ number, url: pull(number), sha: 'f'.repeat(40) });
@@ -106,9 +107,11 @@ test('a given headline is used and escaped', () => {
 });
 
 const hostile = (text) => {
-  const all = { title: text, author: text, why: text, failures: [text], failedChecks: [text] };
+  const all = { title: text, author: text, why: text, failures: [text], failedChecks: [text], notes: [text] };
   const stuck = { repairs: [repair(1, [text])], gate: { state: 'failed', conditions: [{ metric: text, actual: text, threshold: text }] } };
-  return render([flight(1, 'diverted', { ...all, ...stuck }), flight(2, 'holding', all)], { headline: text });
+  return render([flight(1, 'diverted', { ...all, ...stuck }), flight(2, 'holding', all), flight(3, 'holding', { ...all, failures: [] })], {
+    headline: text, baseBranch: text,
+  });
 };
 
 test('hostile text cannot add markup to the page', () => {
@@ -124,7 +127,7 @@ test('hostile text is inert in Markdown', () => {
   assert.doesNotMatch(markdown, /@octocat|#12|&commat;|<b>|https:\/\/evil|www\.evil|^# big|^\| z/m);
   assert.doesNotMatch(markdown, /(?<!\\)(?:`|\[(?!PR ))/);
   const rows = markdown.split('\n').filter((line) => line.startsWith('| '));
-  assert.equal(rows.length, 4);
+  assert.equal(rows.length, 5);
   for (const row of rows) assert.equal(cells(row).length, 7, row);
 });
 
@@ -186,7 +189,7 @@ test('when everything was diverted, each flight has its link and its reasons', (
   }
 });
 
-test('holding flights are grouped by base and failures, biggest group first', () => {
+test('holding flights are grouped by what fails, whatever the base, biggest group first', () => {
   const holding = (number, failures, extra) => flight(number, 'holding', { failures, ...extra });
   const board = render([
     holding(1, ['x', 'y'], { base: 'c'.repeat(40) }),
@@ -199,11 +202,27 @@ test('holding flights are grouped by base and failures, biggest group first', ()
   ]);
   for (const text of sections(board, 'Held by the same problem')) {
     inOrder(text, [
+      'Commits cccccccc, bbbbbbbb', '2 broken tests on main are holding 3 PRs', 'x, y', pull(1), pull(5), pull(6),
       'Commit bbbbbbbb', '1 broken test on main is holding 3 PRs', 'x', pull(2), pull(3), pull(4),
-      '2 broken tests on main are holding 2 PRs', 'x, y', pull(5), pull(6),
-      '2 broken tests on main are holding 1 PR:', pull(1),
-      '1 broken check on main is holding 1 PR:', 'lint', pull(7),
+      '1 broken check on main is holding 1 PR:', 'lint', 'Only the names match', pull(7),
     ]);
+  }
+});
+
+test('a group of held flights gives the cause once, and names the real base branch', () => {
+  const notes = ['3.8 was not found for Ubuntu 26.04', '3.9 was not found for Ubuntu 26.04'];
+  const board = render([1, 2, 3].map((number) => flight(number, 'holding', { notes, why: null })), { baseBranch: 'master' });
+  for (const text of sections(board, 'Held by the same problem')) {
+    inOrder(text, ['1 broken check on master is holding 3 PRs:', 'unit.', 'GitHub says: 3.8 was not found for Ubuntu 26.04.', pull(1), pull(3)]);
+    assert.equal(text.split('GitHub says').length, 2);
+    assert.doesNotMatch(text, /on main|Only the names match/);
+  }
+});
+
+test('a shift that did not note its base branch or commit does not guess them', () => {
+  const board = render([flight(1, 'holding', { base: null })], { baseBranch: null });
+  for (const text of sections(board, 'Held by the same problem')) {
+    inOrder(text, ['Commit unknown', '1 broken check on the base branch is holding 1 PR:']);
   }
 });
 

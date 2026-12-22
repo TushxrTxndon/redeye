@@ -1,4 +1,5 @@
 import { stripVTControlCharacters } from 'node:util';
+import { groundStops } from './decisions.mjs';
 
 // The words on the board, in counting order. Each key is also the CSS class of its colour.
 const STATUSES = new Map([
@@ -166,29 +167,33 @@ function boardNote(flights) {
   return sentences([`${count(flights.length, 'flight')}: ${tally(flights)}`, merging]);
 }
 
-/** A flight is held by tests that fail on the base too or, when our own runs were clean, by red checks. */
-function problem({ failures, failedChecks }) {
-  if (failures.length > 0) return { noun: 'broken test', names: failures };
-  return { noun: 'broken check', names: failedChecks };
+function basesMark(bases) {
+  const commits = bases.map((base) => String(base).slice(0, 8));
+  return `Commit${commits.length > 1 ? 's' : ''} ${few(commits, 3, ', ') || 'unknown'}`;
 }
 
-function heldGroup(group) {
-  const { noun, names } = problem(group[0]);
-  const prs = [...new Map(group.map((flight) => [flight.number, flight])).values()];
-  const verb = names.length === 1 ? 'is' : 'are';
-  return {
-    mark: `Commit ${String(group[0].base ?? 'unknown').slice(0, 8)}`,
-    lines: [
-      [`${count(names.length, noun)} on main ${verb} holding ${count(prs.length, 'PR')}:`],
-      [sentence(few(names, 8, ', '))],
-      prs.flatMap((flight, index) => (index === 0 ? [prLink(flight)] : [', ', prLink(flight)])),
-    ],
-  };
+/** Our own runs show that a test fails on the base; a check is known by its name only, unless GitHub gives the cause. */
+function causeLine({ cause, noun }) {
+  if (cause) return [sentence(`GitHub says: ${clip(cause)}`)];
+  return noun === 'check' && ['Only the names match; no cause was recorded.'];
 }
 
-function held(flights) {
-  const groups = Map.groupBy(having(flights, 'holding'), (flight) => JSON.stringify([flight.base, problem(flight)]));
-  return [...groups.values()].toSorted((a, b) => b.length - a.length).map(heldGroup);
+function held(flights, baseBranch) {
+  const known = new Map(flights.map((flight) => [flight.number, flight]));
+  const branch = clip(baseBranch) || 'the base branch';
+  return groundStops(flights).map((stop) => {
+    const { noun, names, bases } = stop;
+    const verb = names.length === 1 ? 'is' : 'are';
+    return {
+      mark: basesMark(bases),
+      lines: [
+        [`${count(names.length, `broken ${noun}`)} on ${branch} ${verb} holding ${count(stop.flights.length, 'PR')}:`],
+        [sentence(few(names, 8, ', '))],
+        causeLine(stop),
+        stop.flights.flatMap((number, index) => [index > 0 && ', ', prLink(known.get(number))].filter(Boolean)),
+      ].filter(Boolean),
+    };
+  });
 }
 
 function flightTroubles(flight) {
@@ -251,7 +256,7 @@ function describe(shift, flights, now) {
     sections: [
       list('Needs you', having(flights, 'diverted').map(needsYou), 'Nothing needs you: no flight was diverted.'),
       { title: 'The board', note: boardNote(flights), rows: flights.map((flight) => boardRow(flight, shift.sonarProject)) },
-      list('Held by the same problem', held(flights), 'No flight is holding.'),
+      list('Held by the same problem', held(flights, shift.baseBranch), 'No flight is holding.'),
       list('What went wrong', wentWrong(shift, flights), 'Nothing: no repair was refused or sent back, no outage, no restart.'),
       list('Shift facts', shiftFacts(shift, flights, now)),
     ],
