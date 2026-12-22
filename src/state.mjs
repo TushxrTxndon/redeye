@@ -1,0 +1,91 @@
+import { randomBytes } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { readJson, writeAtomic } from './files.mjs';
+
+const HOUR_MS = 3_600_000;
+const BUSY = 5; // SQLITE_BUSY
+const PRIMARY_CODE = 0xff; // the bits above it only say which kind of busy, such as SQLITE_BUSY_RECOVERY
+
+// A database nobody refers to is closed by garbage collection, and its lock goes with it.
+const held = new Set();
+
+/**
+ * Holds the state folder for this process. The operating system drops the lock with the process, however
+ * it dies, so there is no leftover to judge by its age or by a pid that another program may have by now.
+ */
+export function lockState(dir) {
+  mkdirSync(dir, { recursive: true });
+  const database = new DatabaseSync(join(dir, 'lock.db'));
+  try {
+    database.exec('BEGIN EXCLUSIVE');
+  } catch (error) {
+    database.close();
+    if ((error.errcode & PRIMARY_CODE) !== BUSY) throw error;
+    throw new Error(`another Redeye is using ${dir}: stop it first, or set another stateDir`, { cause: error });
+  }
+  held.add(database);
+  return () => {
+    if (held.delete(database)) database.close();
+  };
+}
+
+function newShift({ config, now }) {
+  const startedAt = new Date(now).toISOString();
+  return {
+    runId: `${startedAt.slice(0, 19).replaceAll(/[-:]/g, '').replace('T', '-')}-${randomBytes(2).toString('hex')}`,
+    repo: config.target.repo,
+    startedAt,
+    endsAt: new Date(now + config.hours * HOUR_MS).toISOString(),
+    finishedAt: null,
+    polls: 0,
+    restarts: 0,
+    sonarProject: config.sonar.project,
+    headline: null,
+  };
+}
+
+/** One file with the shift and its flights. Every change is saved before the next thing happens. */
+export function createState(dir) {
+  const file = join(dir, 'shift.json');
+  const state = readJson(file, { shift: null, command: null, flights: [], published: [] });
+  const save = () => writeAtomic(file, `${JSON.stringify(state, null, 2)}\n`);
+
+  return {
+    get shift() { return state.shift; },
+    get command() { return state.command; },
+    get flights() { return state.flights; },
+    get published() { return state.published; },
+
+    get isOpen() { return state.shift !== null && state.shift.finishedAt === null; },
+    pending: () => state.flights.filter((entry) => !entry.result),
+    results: () => state.flights.flatMap((entry) => entry.result ?? []),
+
+    start({ config, command, now }) {
+      Object.assign(state, { shift: newShift({ config, now }), command, flights: [] });
+      save();
+    },
+    resume() {
+      state.shift.restarts += 1;
+      save();
+    },
+    /** Returns whether the flight is new. A flight that already has a fix PR is never flown again. */
+    book(flight) {
+      if (state.published.includes(flight.id) || state.flights.some((entry) => entry.flight.id === flight.id)) return false;
+      state.flights.push({ flight, startedAt: null, resumes: 0, failures: 0, result: null });
+      save();
+      return true;
+    },
+    finish(entry, result) {
+      entry.result = result;
+      if (result.fix) state.published.push(entry.flight.id);
+      save();
+    },
+    close(now) {
+      state.shift.finishedAt = new Date(now).toISOString();
+      save();
+    },
+    save,
+  };
+}

@@ -119,5 +119,19 @@ export function createGithub({ repo, base, run }) {
     return { state: checkState(checks), failed: redNames(checks) };
   }
 
-  return { listFlights, openFix, commentOnce, checksFor };
+  /** The commit at the tip of the base branch. */
+  async function baseTip() {
+    const { sha } = await ghJson(['api', `repos/${repo}/commits/${encodeURIComponent(base)}`]);
+    ensure(SHA.test(sha), `gh api returned no commit for ${base}`);
+    return sha;
+  }
+
+  /** Whether the PR is still open with `sha` as its head, so that a fix for `sha` is still wanted. */
+  async function isCurrent({ number, sha }) {
+    ensure(Number.isInteger(number) && number > 0, `number must be a positive integer, got ${number}`);
+    const pr = await ghJson(['pr', 'view', String(number), '--repo', repo, '--json', 'state,headRefOid']);
+    return pr.state === 'OPEN' && pr.headRefOid === sha;
+  }
+
+  return { listFlights, openFix, commentOnce, checksFor, baseTip, isCurrent };
 }

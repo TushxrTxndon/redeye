@@ -169,6 +169,32 @@ test('checksFor rejects anything but a 40 hex sha', async () => {
   assert.equal(calls.length, 0);
 });
 
+test('baseTip returns the commit of the base branch, also for a branch name with a slash', async () => {
+  const { github, calls } = fake({ sha: SHA });
+  assert.equal(await github.baseTip(), SHA);
+  assert.deepEqual(calls[0].args, ['api', 'repos/acme/app/commits/main']);
+
+  const slashed = [];
+  const run = async (command, args) => {
+    slashed.push(args.at(-1));
+    return JSON.stringify({ message: 'Not Found' });
+  };
+  await assert.rejects(createGithub({ repo: 'acme/app', base: 'release/1', run }).baseTip(), /no commit for release\/1/);
+  assert.deepEqual(slashed, ['repos/acme/app/commits/release%2F1']);
+});
+
+test('isCurrent holds only for an open PR at the same commit', async () => {
+  const other = 'b'.repeat(40);
+  const { github, calls } = fake(
+    { state: 'OPEN', headRefOid: SHA }, { state: 'OPEN', headRefOid: other }, { state: 'CLOSED', headRefOid: SHA },
+  );
+  const answers = [];
+  for (let i = 0; i < 3; i += 1) answers.push(await github.isCurrent({ number: 7, sha: SHA }));
+  assert.deepEqual(answers, [true, false, false]);
+  assert.deepEqual(calls[0].args, ['pr', 'view', '7', '--repo', 'acme/app', '--json', 'state,headRefOid']);
+  await assert.rejects(github.isCurrent({ number: '--web', sha: SHA }), /number/);
+});
+
 test('createGithub rejects a repo that is not owner/name', () => {
   for (const repo of ['app', 'a/b/c', '-a/b', 'a/..', 'a/b?x', 'a/ b', undefined]) {
     assert.throws(() => createGithub({ repo, base: 'main', run: async () => '' }), /owner\/name/);

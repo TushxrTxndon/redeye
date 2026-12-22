@@ -1,0 +1,184 @@
+// The outside world of a shift, kept on disk so that it outlives a killed process.
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createScrub } from '../../src/scrub.mjs';
+import { runShift } from '../../src/tower.mjs';
+
+export const HEAD = 'a'.repeat(40);
+export const BASE = 'b'.repeat(40);
+export const TIP = 'c'.repeat(40);
+const FIXES = ['1', '2', '3'].map((digit) => digit.repeat(40));
+
+export const DIFF = `diff --git a/src/add.mjs b/src/add.mjs
+index 1111111..2222222 100644
+--- a/src/add.mjs
++++ b/src/add.mjs
+@@ -1 +1 @@
+-export const add = (a, b) => a - b;
++export const add = (a, b) => a + b;
+`;
+export const HONEST = JSON.stringify({ honest: true, reason: 'It corrects the operator.' });
+
+export const flightOf = (number, extra = {}) => ({
+  id: `pr${number}-aaaaaaaa`, number, title: `Change ${number}`, url: `https://github.com/acme/app/pull/${number}`,
+  author: 'dev', branch: `feature-${number}`, sha: HEAD, failedChecks: ['unit'], ...extra,
+});
+
+export const passing = (ran = 3) => ({ ran, failed: [], messages: {}, error: null });
+export const failing = (...failed) => ({
+  ran: 3, failed, messages: Object.fromEntries(failed.map((id) => [id, `${id} broke`])), error: null,
+});
+
+export const configOf = (root, extra = {}) => ({
+  target: { repo: 'acme/app', base: 'main', test: ['node'], junit: 'j.xml', sandbox: 'docker', image: 'node:22', trustedAuthors: [] },
+  sonar: { project: 'acme_app', host: 'https://sonarcloud.io', token: null },
+  hours: 6.5, pollMinutes: 10, maxRepairs: 2, publish: true,
+  tirion: { command: ['tirion'], provider: null, model: null, effort: null, timeoutSeconds: 600 },
+  stateDir: join(root, 'state'), workDir: join(root, 'work'), runsDir: join(root, 'runs'),
+  ...extra,
+});
+
+/** What happens unless a test says otherwise: one PR broke one test, and the first repair is good. */
+const DEFAULTS = {
+  flights: [flightOf(7)],
+  runs: { [HEAD]: failing('adds'), [BASE]: passing(), fix: passing() },
+  tipChecks: [],
+  current: true,
+  findings: [],
+  prGate: { state: 'failed', conditions: [] },
+  gates: [{ state: 'passed', conditions: [] }],
+  answers: [HONEST],
+  repairs: [{ state: 'completed' }],
+  diff: DIFF,
+  fixState: 'OPEN',
+};
+
+/** An array is used up one by one and its last entry repeats; anything else is always the same. */
+const pick = (value, turn) => (Array.isArray(value) ? value[Math.min(turn, value.length - 1)] : value);
+
+export function createWorld(root, scenario = {}, onCall = async () => {}) {
+  const plan = { ...DEFAULTS, ...scenario, runs: { ...DEFAULTS.runs, ...scenario.runs } };
+  const file = join(root, 'calls.jsonl');
+  const work = join(root, 'work');
+  const treeOf = (name) => join(work, 'trees', name);
+  const headOf = (name) => join(work, 'mirror', 'worktrees', name, 'HEAD');
+  const calls = () => (existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
+  const named = (name) => calls().filter((call) => call.name === name);
+
+  /** Records a finished call. `onCall` may stop the process right before the work or right after it. */
+  async function act(name, detail, effect = () => undefined) {
+    await onCall(`before:${name}`);
+    const turn = named(name).length;
+    const result = await effect(turn);
+    appendFileSync(file, `${JSON.stringify({ name, detail })}\n`);
+    await onCall(`after:${name}`);
+    return result;
+  }
+  /** A planned Error is thrown, once per turn, as the real parts do. */
+  const reply = (value) => {
+    if (value instanceof Error) throw value;
+    return value;
+  };
+  const planned = (key) => (turn) => reply(pick(plan[key], turn));
+
+  const git = {
+    sync: () => act('sync', null, planned('sync')),
+    mergeBase: async () => BASE,
+    checkout: (name, sha) => act('checkout', { name, sha }, () => {
+      rmSync(treeOf(name), { recursive: true, force: true });
+      mkdirSync(treeOf(name), { recursive: true });
+      mkdirSync(join(headOf(name), '..'), { recursive: true });
+      writeFileSync(join(treeOf(name), 'sha'), sha);
+      writeFileSync(headOf(name), `${sha}\n`);
+      return treeOf(name);
+    }),
+    diff: async (dir) => (existsSync(join(dir, 'edited')) ? pick(plan.diff, named('repair').length - 1) : ''),
+    changes: async (from, to) => ({ text: FIXES.includes(to) ? DIFF : 'the diff of the PR', paths: ['src/add.mjs'] }),
+    commit: (dir, message) => act('commit', message, (turn) => {
+      if (!existsSync(join(dir, 'edited'))) return null;
+      rmSync(join(dir, 'edited'));
+      writeFileSync(headOf(dir.split(/[\\/]/).at(-1)), `${FIXES[turn]}\n`);
+      return FIXES[turn];
+    }),
+    push: (dir, sha, branch) => act('push', { sha, branch }, planned('push')),
+    remove: async (name) => rmSync(treeOf(name), { recursive: true, force: true }),
+  };
+
+  const github = {
+    listFlights: () => act('poll', null, planned('polls')).then((flights) => flights ?? plan.flights),
+    checksFor: async () => ({ state: 'failed', failed: plan.tipChecks }),
+    baseTip: async () => TIP,
+    isCurrent: async () => plan.current,
+    openFix: async ({ branch, title, body }) => {
+      const store = join(root, 'fix-prs.json');
+      const prs = existsSync(store) ? JSON.parse(readFileSync(store, 'utf8')) : {};
+      return act('open', { branch, title, body, existed: branch in prs }, () => {
+        prs[branch] ??= { number: 100 + Object.keys(prs).length, url: 'https://github.com/acme/app/pull/100', state: plan.fixState };
+        writeFileSync(store, JSON.stringify(prs));
+        return prs[branch];
+      });
+    },
+    commentOnce: ({ number, marker, body }) => act('comment', { number, marker, body }, (turn) => {
+      reply(pick(plan.comment, turn));
+      const store = join(root, 'comments.json');
+      const comments = existsSync(store) ? JSON.parse(readFileSync(store, 'utf8')) : {};
+      writeFileSync(store, JSON.stringify({ ...comments, [`${number} ${marker}`]: body }));
+    }),
+  };
+
+  const sonar = {
+    findings: async () => plan.findings,
+    gate: async () => plan.prGate,
+    waitForGate: (request) => act('gate', request, planned('gates')),
+  };
+
+  const runTests = (dir) => {
+    const sha = readFileSync(join(dir, 'sha'), 'utf8');
+    const turn = named('test').filter(({ detail }) => detail === sha).length;
+    return act('test', sha, () => pick(FIXES.includes(sha) ? plan.runs.fix : plan.runs[sha], turn));
+  };
+
+  const mechanic = {
+    repair: ({ attempt, dir, order }) => act('repair', { attempt, order }, (turn) => {
+      const { state } = reply(pick(plan.repairs, turn));
+      writeFileSync(join(dir, 'edited'), '');
+      return { state, session: `sess_${attempt}`, seconds: 5, model: 'm', tokens: { input: 10, output: 2 }, text: '' };
+    }),
+    dispose: async () => {},
+  };
+
+  const thinker = {
+    id: 'tirion',
+    supports: ['text'],
+    generate: ({ messages }) => act('review', messages.at(-1).content, (turn) =>
+      ({ content: reply(pick(plan.answers, turn)), usage: { inputTokens: 1, outputTokens: 1 } })),
+  };
+
+  return { parts: { git, github, sonar, runTests, mechanic, thinker }, calls, named, plan };
+}
+
+/** A clock that only moves when somebody sleeps. */
+export function createClock(start = Date.parse('2026-12-21T16:30:00Z')) {
+  let time = start;
+  return { now: () => time, sleep: async (ms) => { time += ms; }, advance: (ms) => { time += ms; } };
+}
+
+export const shift = (root, world, options = {}) => runShift({
+  config: configOf(root, options.config), command: 'once', scrub: createScrub({ root }), connect: () => world.parts, ...options.run,
+});
+
+/** One shift in a process of its own, which stops for good when it reaches the call named last. */
+async function main([root, command, stopAt]) {
+  const world = createWorld(root, {}, async (call) => {
+    if (call !== stopAt) return;
+    writeFileSync(join(root, 'stopped'), call);
+    await new Promise(() => { setInterval(() => {}, 1000); });
+  });
+  // Real time, except that nobody waits for the next poll.
+  let skipped = 0;
+  const now = () => Date.now() + skipped;
+  await shift(root, world, { run: { command, now, sleep: async (ms) => { skipped += ms; } } });
+}
+
+// `node --test` runs every file under test/, this one too, without arguments.
+if (process.argv.length > 2) await main(process.argv.slice(2));

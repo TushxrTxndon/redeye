@@ -1,0 +1,20 @@
+{
+  "target": {
+    "repo": "owner/name",
+    "base": "main",
+    "test": ["node", "--test", "--test-reporter=junit", "--test-reporter-destination=.redeye-junit.xml"],
+    "junit": ".redeye-junit.xml",
+    "sandbox": "docker",
+    "image": "node:22-slim",
+    "trustedAuthors": []
+  },
+  "sonar": { "project": "owner_name", "host": "https://sonarcloud.io" },
+  "hours": 6.5,
+  "pollMinutes": 10,
+  "maxRepairs": 2,
+  "publish": false,
+  "tirion": { "command": ["tirion"], "provider": null, "model": null, "effort": null, "timeoutSeconds": 600 },
+  "stateDir": ".state",
+  "workDir": ".work",
+  "runsDir": "runs"
+}

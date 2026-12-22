@@ -1,0 +1,200 @@
+import { join, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { renderBoard } from './board.mjs';
+import { createCrew, Unreachable } from './crew.mjs';
+import { writeAtomic } from './files.mjs';
+import { createLog } from './log.mjs';
+import { createState, lockState } from './state.mjs';
+import { ProviderUnavailable } from './tirion.mjs';
+
+const MINUTE_MS = 60_000;
+// A push that is refused looks like a network fault at first, so patience has an end.
+const MAX_FAILURES = 6;
+
+function toResult(entry, file, { status, why, now }) {
+  const { id, number, title, url, author, sha, failedChecks } = entry.flight;
+  const { verdict, failures, base, ran, repairs, fix, gate } = file;
+  const finishedAt = new Date(now).toISOString();
+  return {
+    id, number, title, url, author, sha, status, verdict, why, failures, failedChecks, base, ran, repairs, fix, gate,
+    startedAt: entry.startedAt ?? finishedAt, finishedAt, resumes: entry.resumes,
+  };
+}
+
+/** Writes the report from saved state, whole each time, so it is never older than the last flight. */
+export function writeReport({ config, state, scrub, now }) {
+  const { shift } = state;
+  const facts = scrub({ shift, results: state.results() });
+  const { html, markdown } = renderBoard({ ...facts, now: new Date(now) });
+  const path = (ending) => join(config.runsDir, `${shift.runId}${ending}`);
+  writeAtomic(path('-report.html'), html);
+  writeAtomic(path('-report.md'), markdown);
+  writeAtomic(path('-summary.json'), `${JSON.stringify(facts, null, 2)}\n`);
+  return path('-report.html');
+}
+
+function createTower({ config, state, crew, github, log, report, pr, now, sleep }) {
+  const { trustedAuthors, sandbox } = config.target;
+  // Without a container the PR's code runs as us.
+  const isTrusted = ({ author }) => sandbox === 'docker' || trustedAuthors.includes(author);
+  const minutesLeft = () => Math.max(0, Math.round((Date.parse(state.shift.endsAt) - now()) / MINUTE_MS));
+  const isOver = () => now() >= Date.parse(state.shift.endsAt);
+
+  async function finish(entry, status, why, file = crew.progress(entry.flight)) {
+    state.finish(entry, toResult(entry, file, { status, why, now: now() }));
+    log('tower', 'flight-done', { flight: entry.flight.id, status, why });
+    report();
+    await crew.clearTrees(entry.flight);
+  }
+
+  async function book(flights) {
+    for (const flight of flights) {
+      const outdated = state.pending().find((entry) => entry.flight.number === flight.number && entry.flight.id !== flight.id);
+      if (outdated) await finish(outdated, 'rebooked', 'The author pushed a new commit.');
+      if (state.book(flight)) log('tower', 'flight-booked', { flight: flight.id, checks: flight.failedChecks });
+    }
+  }
+
+  /** Resolves to whether GitHub answered. */
+  async function poll() {
+    let flights;
+    try {
+      flights = await github.listFlights();
+    } catch (error) {
+      log('tower', 'poll-failed', { error });
+      return false;
+    }
+    state.shift.polls += 1;
+    state.save();
+    const wanted = flights.filter(({ number }) => pr === null || number === pr);
+    await book(wanted);
+    if (pr !== null && wanted.length === 0) log('tower', 'nothing-to-do', { pr, why: 'it is not an open red PR' });
+    return true;
+  }
+
+  async function handleTrouble(entry, error) {
+    const flight = entry.flight.id;
+    if (error instanceof ProviderUnavailable) {
+      log('tower', 'flight-waits', { flight, error });
+      return;
+    }
+    if (error instanceof Unreachable && entry.failures + 1 < MAX_FAILURES) {
+      entry.failures += 1;
+      state.save();
+      log('tower', 'flight-waits', { flight, failures: entry.failures, error });
+      return;
+    }
+    log('tower', 'flight-failed', { flight, error });
+    await finish(entry, 'diverted', `Redeye could not go on: ${error.message}`);
+  }
+
+  async function handle(entry) {
+    if (!isTrusted(entry.flight)) {
+      await finish(entry, 'diverted', 'The author is not in trustedAuthors, and the tests would run outside a container.');
+      return;
+    }
+    if (entry.startedAt) entry.resumes += 1;
+    else entry.startedAt = new Date(now()).toISOString();
+    state.save();
+    log('tower', 'flight-start', { flight: entry.flight.id, resumes: entry.resumes });
+    try {
+      const file = await crew.fly(entry.flight);
+      await finish(entry, file.status, file.why, file);
+    } catch (error) {
+      await handleTrouble(entry, error);
+    }
+  }
+
+  async function round() {
+    const reached = await poll();
+    for (const entry of state.pending()) {
+      if (isOver()) break;
+      await handle(entry);
+    }
+    log('tower', 'heartbeat', {
+      polls: state.shift.polls, reached, waiting: state.pending().length, done: state.results().length, minutesLeft: minutesLeft(),
+    });
+    report();
+    return reached;
+  }
+
+  async function close() {
+    for (const entry of state.pending()) {
+      await finish(entry, 'diverted', 'The shift ended before this flight did.');
+    }
+    state.close(now());
+    report();
+    log('tower', 'shift-end', { polls: state.shift.polls, restarts: state.shift.restarts, flights: state.results().length });
+  }
+
+  async function watch() {
+    while (!isOver()) {
+      await round();
+      const left = Date.parse(state.shift.endsAt) - now();
+      if (left > 0) await sleep(Math.min(config.pollMinutes * MINUTE_MS, left));
+    }
+    await close();
+  }
+
+  /** Leaves the shift open while a flight has to wait, so that the same command goes on with it. */
+  async function once() {
+    const reached = await round();
+    if (reached && state.pending().length === 0) await close();
+    return reached;
+  }
+
+  return { watch, once, close, isOver };
+}
+
+/** A watch that was stopped is worth hours, so only `watch` itself may go on with it. */
+function refuseForeignShift(state, command, now) {
+  const foreign = state.isOpen && state.command !== command && state.command === 'watch';
+  if (foreign && now < Date.parse(state.shift.endsAt)) {
+    throw new Error(`a watch shift is open until ${state.shift.endsAt}: run "watch" to go on with it`);
+  }
+}
+
+/**
+ * Runs `watch`, `once` or `once --pr`, going on with the shift of the same command if it was cut off.
+ * `connect({ shiftDir, log })` builds the outside world: github, git, sonar, runTests, mechanic and thinker.
+ */
+export async function runShift({ config, command, pr = null, scrub, connect, echo = false, now = Date.now, sleep = delay }) {
+  const stateDir = resolve(config.stateDir);
+  const release = lockState(stateDir);
+  try {
+    const state = createState(stateDir);
+    refuseForeignShift(state, command, now());
+
+    const staff = () => {
+      const shiftDir = join(stateDir, 'shifts', state.shift.runId);
+      const write = createLog({ dir: config.runsDir, runId: state.shift.runId, now: () => new Date(now()), echo });
+      const log = (agent, event, data = {}) => write(agent, event, scrub(data));
+      const world = connect({ shiftDir, log });
+      const crew = createCrew({ config, stateDir, shiftDir, log, ...world });
+      const report = () => writeReport({ config, state, scrub, now: now() });
+      return { log, world, report, tower: createTower({ config, state, crew, github: world.github, log, report, pr, now, sleep }) };
+    };
+
+    if (state.isOpen) {
+      const old = staff();
+      if (state.command !== command || old.tower.isOver()) {
+        await old.tower.close();
+        await old.world.mechanic.dispose();
+      }
+    }
+    const resumed = state.isOpen;
+    if (resumed) state.resume();
+    else state.start({ config, command, now: now() });
+
+    const { log, world, report, tower } = staff();
+    log('tower', resumed ? 'shift-resume' : 'shift-start', { command, endsAt: state.shift.endsAt, restarts: state.shift.restarts });
+    try {
+      const reached = command === 'watch' ? await tower.watch() : await tower.once();
+      return { reached: reached ?? true, report: report() };
+    } finally {
+      await world.mechanic.dispose();
+    }
+  } finally {
+    release();
+  }
+}

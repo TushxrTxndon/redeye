@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { readEvents } from '../src/log.mjs';
+import { ProviderUnavailable } from '../src/tirion.mjs';
+import { createClock, createWorld, failing, flightOf, passing, shift, HEAD } from './fixtures/fake-world.mjs';
+
+const HOUR = 3_600_000;
+
+function setup(t, scenario) {
+  const root = mkdtempSync(join(tmpdir(), 'redeye tower '));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
+  const world = createWorld(root, scenario);
+  const clock = createClock();
+  const start = (command = 'watch', { run, config } = {}) =>
+    shift(root, world, { config, run: { command, now: clock.now, sleep: clock.sleep, ...run } });
+  const state = () => JSON.parse(readFileSync(join(root, 'state', 'shift.json'), 'utf8'));
+  const statuses = () => state().flights.map(({ result }) => result?.status);
+  const events = () => readEvents(join(root, 'runs', `${state().shift.runId}.jsonl`));
+  const file = (ending) => readFileSync(join(root, 'runs', `${state().shift.runId}${ending}`), 'utf8');
+  return { root, world, clock, start, state, statuses, events, file };
+}
+
+const quick = { runs: { [HEAD]: [failing('adds'), passing()] } };
+
+test('watch polls until the hours are over, with a heartbeat each time', async (t) => {
+  const { start, state, statuses, events, clock } = setup(t);
+  const begin = clock.now();
+  const { reached } = await start();
+  assert.equal(reached, true);
+  const { shift: done } = state();
+  assert.equal(clock.now() - begin, 6.5 * HOUR);
+  assert.deepEqual([done.polls, done.restarts, done.repo, done.sonarProject], [39, 0, 'acme/app', 'acme_app']);
+  assert.equal(Date.parse(done.endsAt) - Date.parse(done.startedAt), 6.5 * HOUR);
+  assert.equal(done.finishedAt, done.endsAt);
+  const beats = events().filter(({ event }) => event === 'heartbeat');
+  assert.equal(beats.length, 39);
+  assert.deepEqual([beats[0].minutesLeft, beats.at(-1).done], [390, 1]);
+  assert.deepEqual(statuses(), ['landed']);
+});
+
+test('flights are handled one at a time, oldest first, and reported', async (t) => {
+  const { start, state, events, file } = setup(t, { ...quick, flights: [flightOf(3), flightOf(9)] });
+  await start('once');
+  const order = events().filter(({ event }) => event === 'flight-start' || event === 'flight-done').map(({ flight }) => flight);
+  assert.deepEqual(order, ['pr3-aaaaaaaa', 'pr3-aaaaaaaa', 'pr9-aaaaaaaa', 'pr9-aaaaaaaa']);
+  const summary = JSON.parse(file('-summary.json'));
+  assert.deepEqual(summary.results.map(({ number }) => number), [3, 9]);
+  assert.deepEqual(Object.keys(summary.results[0]), [
+    'id', 'number', 'title', 'url', 'author', 'sha', 'status', 'verdict', 'why', 'failures', 'failedChecks', 'base', 'ran',
+    'repairs', 'fix', 'gate', 'startedAt', 'finishedAt', 'resumes',
+  ]);
+  assert.deepEqual(Object.keys(summary.shift), [
+    'runId', 'repo', 'startedAt', 'endsAt', 'finishedAt', 'polls', 'restarts', 'sonarProject', 'headline',
+  ]);
+  assert.match(file('-report.html'), /Change 9/);
+  assert.match(file('-report.md'), /Change 3/);
+  assert.notEqual(state().shift.finishedAt, null);
+});
+
+test('a new commit is a new flight', async (t) => {
+  const next = flightOf(7, { id: 'pr7-dddddddd' });
+  const runs = { [HEAD]: [failing('adds'), passing(), failing('adds'), passing()] };
+  const { start, state } = setup(t, { runs, polls: [[flightOf(7)], [next]] });
+  await start();
+  assert.deepEqual(state().flights.map(({ flight, result }) => [flight.id, result.status]), [
+    ['pr7-aaaaaaaa', 'turbulence'], ['pr7-dddddddd', 'turbulence'],
+  ]);
+});
+
+test('an outage keeps the flight, and a later poll goes on with it', async (t) => {
+  const { world, clock, start, state } = setup(t, { answers: [new ProviderUnavailable('usage limit')] });
+  let naps = 0;
+  const sleep = async (ms) => {
+    naps += 1;
+    if (naps === 10) world.plan.answers = ['{"honest": true, "reason": "ok"}'];
+    await clock.sleep(ms);
+  };
+  await start('watch', { run: { sleep } });
+  const [{ result }] = state().flights;
+  assert.deepEqual([result.status, result.resumes, result.repairs.length], ['landed', 10, 1]);
+  assert.equal(world.named('repair').length, 1);
+});
+
+test('a waiting flight whose PR got a new commit is rebooked', async (t) => {
+  const polls = [[flightOf(7)], [flightOf(7, { id: 'pr7-dddddddd' })]];
+  const { start, statuses } = setup(t, { polls, answers: [new ProviderUnavailable('usage limit')] });
+  await start();
+  assert.deepEqual(statuses(), ['rebooked', 'diverted']);
+});
+
+test('a flight that is still waiting when the hours are over needs a person', async (t) => {
+  const { start, state } = setup(t, { answers: [new ProviderUnavailable('usage limit')] });
+  await start();
+  const [{ result }] = state().flights;
+  assert.equal(result.status, 'diverted');
+  assert.match(result.why, /shift ended/);
+  assert.equal(result.repairs.length, 1, 'what was done is in the report');
+});
+
+test('GitHub being down does not end the night', async (t) => {
+  const { start, state, events } = setup(t, { polls: [new Error('connect ETIMEDOUT')] });
+  await start();
+  assert.equal(state().shift.polls, 0);
+  assert.equal(events().filter(({ event }) => event === 'heartbeat').length, 39);
+  assert.equal(events().filter(({ event }) => event === 'poll-failed').length, 39);
+});
+
+test('a step that never gets through ends its own flight only', async (t) => {
+  const { world, start, state } = setup(t, { flights: [flightOf(3), flightOf(9)], push: [new Error('permission denied')] });
+  await start();
+  const results = state().flights.map(({ result }) => result);
+  assert.deepEqual(results.map(({ status, resumes }) => [status, resumes]), [['diverted', 5], ['diverted', 5]]);
+  assert.match(results[0].why, /permission denied/);
+  assert.equal(world.named('repair').length, 2);
+});
+
+test('an unexpected error diverts that flight, and the next one flies', async (t) => {
+  const { world, start, statuses } = setup(t, { flights: [flightOf(3), flightOf(9)] });
+  const { mergeBase } = world.parts.git;
+  let calls = 0;
+  world.parts.git.mergeBase = async (...args) => {
+    calls += 1;
+    if (calls === 1) throw new Error('fatal: bad object');
+    return mergeBase(...args);
+  };
+  await start('once');
+  assert.deepEqual(statuses(), ['diverted', 'landed']);
+});
+
+test('on the host only trusted authors have their tests run', async (t) => {
+  const { world, start, statuses } = setup(t, { ...quick, flights: [flightOf(3), flightOf(9, { author: 'amy' })] });
+  const target = { repo: 'acme/app', base: 'main', test: ['node'], junit: 'j.xml', sandbox: 'host', image: null, trustedAuthors: ['amy'] };
+  await start('once', { config: { target } });
+  assert.deepEqual(statuses(), ['diverted', 'turbulence']);
+  assert.ok(world.named('checkout').every(({ detail }) => detail.name.startsWith('pr9')));
+});
+
+test('once --pr handles only that PR', async (t) => {
+  const { start, state, events } = setup(t, { ...quick, flights: [flightOf(3), flightOf(9)] });
+  await start('once --pr 9', { run: { pr: 9 } });
+  assert.deepEqual(state().flights.map(({ flight }) => flight.number), [9]);
+  await start('once --pr 5', { run: { pr: 5 } });
+  assert.ok(events().some(({ event }) => event === 'nothing-to-do'));
+});
+
+test('once goes on with a flight that had to wait', async (t) => {
+  const { world, start, state, statuses } = setup(t, { answers: [new ProviderUnavailable('usage limit')] });
+  await start('once');
+  assert.equal(state().shift.finishedAt, null);
+  const { runId } = state().shift;
+  world.plan.answers = ['{"honest": true, "reason": "ok"}'];
+  await start('once');
+  assert.deepEqual([state().shift.runId, state().shift.restarts, statuses()], [runId, 1, ['landed']]);
+});
+
+test('once reports that GitHub was out of reach', async (t) => {
+  const { start } = setup(t, { polls: [new Error('offline')] });
+  assert.equal((await start('once')).reached, false);
+});
+
+test('the next watch is a new shift, which leaves flights with a fix PR alone', async (t) => {
+  const { world, start, state } = setup(t);
+  await start();
+  const { runId } = state().shift;
+  await start();
+  assert.notEqual(state().shift.runId, runId);
+  assert.deepEqual(state().flights, []);
+  assert.equal(world.named('repair').length, 1);
+});
+
+test('a shift found after its hours is closed before the next one starts', async (t) => {
+  const { root, clock, start, state } = setup(t, { ...quick, answers: [] });
+  const stop = new Error('killed');
+  await assert.rejects(start('watch', { run: { sleep: async () => { throw stop; } } }), stop);
+  const { runId, finishedAt } = state().shift;
+  assert.equal(finishedAt, null);
+  clock.advance(9 * HOUR);
+  await start('once');
+  assert.notEqual(state().shift.runId, runId);
+  const old = JSON.parse(readFileSync(join(root, 'runs', `${runId}-summary.json`), 'utf8'));
+  assert.notEqual(old.shift.finishedAt, null);
+});
+
+test('once does not take over an open watch, but watch takes over an open once', async (t) => {
+  const watching = setup(t, quick);
+  await assert.rejects(watching.start('watch', { run: { sleep: async () => { throw new Error('killed'); } } }), /killed/);
+  await assert.rejects(watching.start('once'), /run "watch" to go on/);
+
+  const waiting = setup(t, { answers: [new ProviderUnavailable('usage limit')] });
+  await waiting.start('once');
+  const { runId } = waiting.state().shift;
+  await waiting.start('watch');
+  assert.notEqual(waiting.state().shift.runId, runId);
+});
+
+test('no secret and no local path gets into the run files', async (t) => {
+  const token = `ghp_${'x'.repeat(36)}`;
+  const { world, start, file } = setup(t);
+  world.parts.git.mergeBase = async () => { throw new Error(`cannot read ${join(homedir(), 'keys')} with ${token}`); };
+  await start('once');
+  for (const ending of ['.jsonl', '.log', '-report.html', '-report.md', '-summary.json']) {
+    const text = file(ending);
+    assert.ok(!text.includes(token), ending);
+    assert.ok(!text.replaceAll('\\\\', '\\').includes(homedir()), ending);
+  }
+  assert.match(file('-summary.json'), /cannot read ~/);
+});

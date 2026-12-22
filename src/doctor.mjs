@@ -1,0 +1,75 @@
+import { resolveCommand } from './tirion.mjs';
+
+const OLDEST_NODE = [22, 18];
+const TIMEOUT_MS = 30_000;
+
+function isNewEnough(version) {
+  const [major, minor] = version.replace(/^v/, '').split('.').map(Number);
+  return major > OLDEST_NODE[0] || (major === OLDEST_NODE[0] && minor >= OLDEST_NODE[1]);
+}
+
+function check(name, fix, probe) {
+  return { name, fix, probe };
+}
+
+function dockerChecks({ target }, tryRun) {
+  if (target.sandbox !== 'docker') return [];
+  return [
+    check('Docker', 'install Docker and start it', () => tryRun('docker', ['info', '--format', '{{.ServerVersion}}'])),
+    check(`Docker image ${target.image}`, `run: docker pull ${target.image} (or build it)`, () =>
+      tryRun('docker', ['image', 'inspect', '--format', '{{.Id}}', target.image])),
+  ];
+}
+
+function sonarCheck({ sonar: { project }, publish }, sonar) {
+  if (!project) {
+    return check('SonarQube', 'set sonar.project in redeye.config.json, or turn publish off', () => {
+      if (publish) throw new Error('publishing needs a quality gate, and no project is set');
+    });
+  }
+  // No such PR exists, but the answer shows that the project is there and may be read.
+  return check(`SonarQube project ${project}`, 'check sonar.project, and set SONAR_TOKEN if the project is private', () =>
+    sonar.gate({ pullRequest: '0', sha: '0' }));
+}
+
+/** Checks what a night needs. `loadConfig` and `connectSonar` are passed in, so a bad config is a finding like the others. */
+export async function examine({ loadConfig, connectSonar, run, env, version = process.version }) {
+  const tryRun = (command, args) => run(command, args, { timeoutMs: TIMEOUT_MS });
+  let config;
+  const first = [
+    check('Node.js', 'install Node.js 22.18 or later', () => {
+      if (!isNewEnough(version)) throw new Error(`this is ${version}`);
+    }),
+    check('Config', 'copy redeye.config.example.json to redeye.config.json and edit it', () => {
+      config = loadConfig();
+    }),
+    check('Git', 'install Git and add it to PATH', () => tryRun('git', ['--version'])),
+    check('GitHub sign-in', 'install the gh program, then run: gh auth login', () => tryRun('gh', ['auth', 'status'])),
+  ];
+  const findings = [];
+  const probeAll = async (checks) => {
+    for (const { name, fix, probe } of checks) {
+      const problem = await Promise.resolve().then(probe).then(() => null, (error) => error.message);
+      findings.push({ name, problem, fix: problem === null ? null : fix });
+    }
+  };
+  await probeAll(first);
+  // The rest depends on the config.
+  if (!config) return findings;
+  await probeAll([
+    ...dockerChecks(config, tryRun),
+    check('Tirion', 'install Tirion, or set tirion.command to its full path', () => {
+      const [command, ...prefix] = config.tirion.command;
+      return tryRun(resolveCommand(command, env), [...prefix, '--version']);
+    }),
+    sonarCheck(config, connectSonar(config)),
+  ]);
+  return findings;
+}
+
+export function describeFindings(findings) {
+  const lines = findings.flatMap(({ name, problem, fix }) =>
+    (problem === null ? [`ok       ${name}`] : [`problem  ${name}: ${problem.split('\n').join(' ')}`, `         fix: ${fix}`]));
+  const bad = findings.filter(({ problem }) => problem !== null).length;
+  return [...lines, bad === 0 ? 'Ready for the night.' : `${bad} to fix.`].join('\n');
+}
