@@ -34,6 +34,7 @@ test('a PR that broke a test is repaired, proven, reviewed, published and linked
   assert.deepEqual([file.status, file.verdict, file.failures, file.ran, file.base], ['landed', 'pr-fault', ['adds'], 3, BASE]);
   assert.deepEqual(file.repairs, [{
     attempt: 1, session: 'sess_1', state: 'completed', files: 1, lines: 2, seconds: 5, tokens: { input: 10, output: 2 }, reasons: [],
+    refusedBy: null, commit: null, patch: '', gate: null,
   }]);
   const commit = '1'.repeat(40);
   assert.deepEqual(file.fix, { number: 100, url: 'https://github.com/acme/app/pull/100', sha: commit });
@@ -368,6 +369,20 @@ test('with real git, a run cut off right after the commit proves that same commi
   assert.deepEqual(commits, [file.commit, null]);
   assert.equal(tested.at(-1), 'a + b\n');
   assert.doesNotMatch(file.diff, /litter/);
+});
+
+test('a flight that an older Redeye began goes on, with the defaults of the newer fields', async (t) => {
+  const { root, world, fly } = setup(t, { answers: [lost] });
+  await assert.rejects(fly(), ProviderUnavailable);
+  const path = join(root, 'shift', 'flights', 'pr7-aaaaaaaa', 'checkpoint.json');
+  const newer = new Set(['notes', 'ci', 'stillRed', 'effects', 'patch']);
+  const old = JSON.parse(readFileSync(path, 'utf8'), (key, value) => (newer.has(key) ? undefined : value));
+  writeFileSync(path, JSON.stringify(old));
+  world.plan.answers = ['{"honest": true, "reason": "ok"}'];
+  const file = await fly();
+  assert.equal(file.status, 'landed');
+  assert.deepEqual([file.notes, file.ci, file.stillRed, file.effects, file.repairs[0].patch], [[], null, [], [], '']);
+  assert.equal(world.named('repair').length, 1);
 });
 
 test('a finished flight is not flown again', async (t) => {

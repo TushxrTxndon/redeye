@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { defineWorkflow, toolStep, workflowEdge, workflowLoopEdge } from '@future-agi/omega-core';
 import { createDispatcher } from './dispatcher.mjs';
 import { answerStep, outputIn, readCheckpoint, runDurably, textAgent } from './durable.mjs';
-import { debrief, openFile } from './flight.mjs';
+import { debrief, openFile, withDefaults } from './flight.mjs';
 import { createHandoffLog } from './handoffs.mjs';
 import { createInspector } from './inspector.mjs';
 import { createNavigator } from './navigator.mjs';
@@ -58,7 +58,7 @@ const ARGUMENTS = {
   'navigator-plan': { file: '{{nodes.navigator-brief.content}}', answer: '{{nodes.navigator.content}}' },
   'reviewer-ruling': { file: '{{nodes.inspector-proof.content}}', answer: '{{nodes.reviewer.content}}' },
 };
-const fileIn = ({ again, tests, sonar, file, content }) => again ?? tests ?? sonar ?? file ?? content;
+const fileIn = ({ again, tests, sonar, file, content }) => withDefaults(again ?? tests ?? sonar ?? file ?? content);
 
 function describeFlight({ tools, answers, maxRepairs }) {
   const steps = Object.keys(DESCRIPTIONS).map((id) => toolStep(id, tools[id], ARGUMENTS[id] && { arguments: ARGUMENTS[id] }));
@@ -82,7 +82,10 @@ function describeFlight({ tools, answers, maxRepairs }) {
 }
 
 /** The newest file in a checkpoint: the output of the last crew step in it. */
-const fileOf = (checkpoint) => outputIn(checkpoint, (content) => content?.flight);
+function fileOf(checkpoint) {
+  const file = outputIn(checkpoint, (content) => content?.flight);
+  return file && withDefaults(file);
+}
 
 /**
  * Flies one PR through the crew. `recall` finds lessons of earlier flights, and `readLog` returns the events that

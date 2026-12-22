@@ -17,11 +17,11 @@ const MAX_FAILURES = 6;
 
 function toResult(entry, file, { status, why, now }) {
   const { id, number, title, url, author, sha, failedChecks } = entry.flight;
-  const { verdict, failures, base, ran, repairs, fix, gate } = file;
+  const { verdict, failures, base, ran, repairs, fix, gate, notes, ci, stillRed, effects } = file;
   const finishedAt = new Date(now).toISOString();
   return {
     id, number, title, url, author, sha, status, verdict, why, failures, failedChecks, base, ran, repairs, fix, gate,
-    startedAt: entry.startedAt ?? finishedAt, finishedAt, resumes: entry.resumes,
+    notes, ci, stillRed, effects, startedAt: entry.startedAt ?? finishedAt, finishedAt, resumes: entry.resumes,
   };
 }
 
@@ -167,9 +167,12 @@ function refuseForeignShift(state, command, now) {
 
 /**
  * Runs `watch`, `once` or `once --pr`, going on with the shift of the same command if it was cut off.
+ * `imageId` names the Docker image that the tests run in, or is null when there is none.
  * `connect({ shiftDir, log })` builds the outside world: github, git, sonar, runTests, mechanic and thinker.
  */
-export async function runShift({ config, command, pr = null, scrub, connect, echo = false, now = Date.now, sleep = delay }) {
+export async function runShift({
+  config, command, pr = null, imageId = null, scrub, connect, echo = false, now = Date.now, sleep = delay,
+}) {
   const stateDir = resolve(config.stateDir);
   const release = lockState(stateDir);
   try {
@@ -200,8 +203,8 @@ export async function runShift({ config, command, pr = null, scrub, connect, ech
 
     if (state.isOpen && (state.command !== command || isOver(state.shift, now()))) await withCrew(({ tower }) => tower.close());
     const resumed = state.isOpen;
-    if (resumed) state.resume();
-    else state.start({ config, command, now: now() });
+    if (resumed) state.resume({ imageId });
+    else state.start({ config, command, imageId, now: now() });
 
     return await withCrew(async ({ log, report, tower }) => {
       log('tower', resumed ? 'shift-resume' : 'shift-start', { command, endsAt: state.shift.endsAt, restarts: state.shift.restarts });

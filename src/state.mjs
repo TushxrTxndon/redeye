@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { readJson, writeAtomic } from './files.mjs';
+import { withDefaults } from './flight.mjs';
 
 const HOUR_MS = 3_600_000;
 const BUSY = 5; // SQLITE_BUSY
@@ -31,7 +32,10 @@ export function lockState(dir) {
   };
 }
 
-function newShift({ config, now }) {
+// What a shift that an older Redeye saved does not have.
+const NEWER_FIELDS = { command: null, baseBranch: null, imageId: null };
+
+function newShift({ config, command, imageId = null, now }) {
   const startedAt = new Date(now).toISOString();
   return {
     runId: `${startedAt.slice(0, 19).replaceAll(/[-:]/g, '').replace('T', '-')}-${randomBytes(2).toString('hex')}`,
@@ -43,13 +47,23 @@ function newShift({ config, now }) {
     restarts: 0,
     sonarProject: config.sonar.project,
     headline: null,
+    command,
+    baseBranch: config.target.base,
+    imageId,
   };
+}
+
+function readState(file) {
+  const state = readJson(file, { shift: null, command: null, flights: [], published: [] });
+  if (state.shift) state.shift = { ...NEWER_FIELDS, ...state.shift };
+  for (const entry of state.flights) entry.result &&= withDefaults(entry.result);
+  return state;
 }
 
 /** One file with the shift and its flights. Every change is saved before the next thing happens. */
 export function createState(dir) {
   const file = join(dir, 'shift.json');
-  const state = readJson(file, { shift: null, command: null, flights: [], published: [] });
+  const state = readState(file);
   const save = () => writeAtomic(file, `${JSON.stringify(state, null, 2)}\n`);
 
   return {
@@ -62,12 +76,14 @@ export function createState(dir) {
     pending: () => state.flights.filter((entry) => !entry.result),
     results: () => state.flights.flatMap((entry) => entry.result ?? []),
 
-    start({ config, command, now }) {
-      Object.assign(state, { shift: newShift({ config, now }), command, flights: [] });
+    start({ config, command, imageId, now }) {
+      Object.assign(state, { shift: newShift({ config, command, imageId, now }), command, flights: [] });
       save();
     },
-    resume() {
+    resume({ imageId = state.shift.imageId } = {}) {
       state.shift.restarts += 1;
+      // Once the image was replaced, or was not noted at first, no single id is true of the whole shift.
+      if (imageId !== state.shift.imageId) state.shift.imageId = null;
       save();
     },
     /** Returns whether the flight is new. A flight that already has a fix PR is never flown again. */

@@ -96,6 +96,36 @@ test('every change is on disk at once', (t) => {
   assert.equal(next.book(flightOf(7)), false, 'its fix PR is still there');
 });
 
+test('a shift says what was started, on which branch and in which image', (t) => {
+  const dir = folder(t);
+  const state = createState(dir);
+  const facts = ({ command, baseBranch, imageId }) => [command, baseBranch, imageId];
+  state.start({ config: configOf(dir), command: 'once --pr 7', imageId: 'sha256:1', now: 0 });
+  assert.deepEqual(facts(createState(dir).shift), ['once --pr 7', 'main', 'sha256:1']);
+  state.resume({ imageId: 'sha256:1' });
+  assert.equal(state.shift.imageId, 'sha256:1');
+  state.resume({ imageId: 'sha256:2' });
+  assert.equal(createState(dir).shift.imageId, null, 'no single image stands for the whole shift any more');
+  state.start({ config: configOf(dir), command: 'watch', now: 0 });
+  assert.deepEqual(facts(state.shift), ['watch', 'main', null]);
+});
+
+test('what an older Redeye saved reads with the defaults of the newer fields', (t) => {
+  const dir = folder(t);
+  const flight = flightOf(7);
+  const result = { status: 'landed', gate: { state: 'passed' }, repairs: [{ attempt: 1, reasons: ['x'] }] };
+  const saved = { shift: { runId: 'old', finishedAt: null, restarts: 0 }, command: 'watch', flights: [{ flight, result }, { flight, result: null }], published: [] };
+  writeFileSync(join(dir, 'shift.json'), JSON.stringify(saved));
+  const state = createState(dir);
+  state.resume({ imageId: 'sha256:1' });
+  assert.deepEqual(state.shift, { runId: 'old', finishedAt: null, restarts: 1, command: null, baseBranch: null, imageId: null });
+  assert.deepEqual(state.results(), [{
+    ...result, notes: [], ci: null, stillRed: [], effects: [],
+    repairs: [{ attempt: 1, reasons: ['x'], refusedBy: null, commit: null, patch: '', gate: null }],
+  }]);
+  assert.equal(state.pending().length, 1);
+});
+
 test('scrub hides secrets and folders at any depth', () => {
   const scrub = createScrub({ secrets: ['s3cret-value', null, 'abc'], root: 'D:\\work\\redeye', home: '/srv/amy (x)' });
   const cause = new Error('at d:/work/redeye/src');
