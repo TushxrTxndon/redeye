@@ -1,0 +1,16 @@
+# The versions in arrow's .pre-commit-config.yaml. Its two flake8 plugins have no version there.
+black==25.12.0
+isort==7.0.0
+flake8==7.3.0
+flake8-annotations==3.2.0
+flake8-bugbear==25.11.29
+
+# What arrow and its tests need.
+dateparser==1.2.2
+pytest==9.0.2
+pytest-cov==7.0.0
+pytest-mock==3.15.1
+python-dateutil==2.9.0.post0
+pytz==2025.2
+simplejson==3.20.2
+tzdata==2025.3
