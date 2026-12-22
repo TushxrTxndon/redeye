@@ -1,0 +1,14 @@
+{
+  "target": {
+    "repo": "TushxrTxndon/redeye",
+    "base": "main",
+    "test": ["node", "--test", "--test-reporter=junit", "--test-reporter-destination=.redeye-junit.xml"],
+    "junit": ".redeye-junit.xml",
+    "sandbox": "docker",
+    "image": "redeye-self"
+  },
+  "sonar": { "project": "TushxrTxndon_redeye" },
+  "tirion": { "effort": "medium" },
+  "publish": false,
+  "runsDir": "../../runs"
+}
