@@ -8,7 +8,7 @@ import {
   SubagentSupervisor,
 } from '@future-agi/omega-core';
 import { writeAtomic } from './files.mjs';
-import { effortArgs, readResult, tirionEnv } from './tirion.mjs';
+import { effortArgs, readResult, resolveCommand, tirionEnv } from './tirion.mjs';
 
 const RESUME = 'The previous run was interrupted. Check what is already changed, then finish the work order.';
 const GRACE_SECONDS = 60;
@@ -33,13 +33,13 @@ export function createMechanic({ config, stateDir, log, env }) {
   ];
 
   /** Resolves to the exit code. */
-  async function supervise({ task, dir, args }) {
+  async function supervise({ task, dir, program, args }) {
     const sandbox = new LocalSandbox({ mode: 'local', root: dir, inheritEnv: false });
     const profile = createShellSubagentProfile({
       id: 'tirion',
       name: 'Tirion',
       runtime: 'code-agent',
-      command,
+      command: program,
       args: [...prefix, ...args],
       env: tirionEnv(config, env),
       timeoutMs: (timeoutSeconds + GRACE_SECONDS) * 1000,
@@ -56,6 +56,8 @@ export function createMechanic({ config, stateDir, log, env }) {
 
   async function repair({ flight, attempt, dir, order }) {
     await swept;
+    // Before the order is written: a repair that never started must not look like an interrupted one.
+    const program = resolveCommand(command, env);
     const folder = join(root, 'flights', flight.id);
     const orderFile = join(folder, `order-${attempt}.md`);
     const resultFile = join(folder, `tirion-${attempt}.json`);
@@ -68,7 +70,7 @@ export function createMechanic({ config, stateDir, log, env }) {
     const startedAt = Date.now();
     log('mechanic', 'start', { flight: flight.id, attempt, session: alias, resumed });
     const args = tirionArgs({ dir: resolve(dir), session: alias, orderFile, resultFile });
-    const code = await supervise({ task: alias, dir, args });
+    const code = await supervise({ task: alias, dir, program, args });
     const written = await readFile(resultFile, 'utf8').catch(() => '');
     const { state, session: own, model, tokens, text, error } = readResult({ text: written, code });
     // Tirion finds the alias only from the worktree, which is removed; its own id works from anywhere.

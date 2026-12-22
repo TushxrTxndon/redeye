@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { lstat, readFile, rm } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
+import { resolveCommand } from './tirion.mjs';
 
 const TEST_TIMEOUT_MS = 600_000;
 const HOST_ENV = ['PATH', 'SystemRoot', 'TEMP', 'TMP', 'HOME'];
@@ -43,7 +44,9 @@ export function createSandbox({ target, run, parseJunit }) {
 
   function runOnHost(dir) {
     const [command, ...args] = target.test;
-    return run(command, args, { cwd: dir, env: hostEnv(), timeoutMs: TEST_TIMEOUT_MS });
+    // A path such as ./gradlew names the checkout's own program on purpose; a bare name never does.
+    const program = basename(command) === command ? resolveCommand(command, process.env) : command;
+    return run(program, args, { cwd: dir, env: hostEnv(), timeoutMs: TEST_TIMEOUT_MS });
   }
 
   // Resolves to the exit note for a suite that ran; a numeric exit code is how failing tests look.

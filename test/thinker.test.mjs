@@ -12,7 +12,7 @@ import { ProviderUnavailable } from '../src/tirion.mjs';
 const FAKE = fileURLToPath(new URL('fixtures/fake-tirion.mjs', import.meta.url));
 
 const configure = (tirion) => ({
-  tirion: { command: ['tirion'], provider: null, model: null, effort: null, timeoutSeconds: 600, ...tirion },
+  tirion: { command: [process.execPath], provider: null, model: null, effort: null, timeoutSeconds: 600, ...tirion },
 });
 
 // An Omega app whose only agent thinks through the stand-in.
@@ -73,6 +73,16 @@ test('exit code 75 is ProviderUnavailable even without a result', async () => {
   const lost = Object.assign(new Error('tirion exited with 75'), { code: 75, stdout: '' });
   const thinker = createThinker({ config: configure(), run: () => Promise.reject(lost), dir: tmpdir(), env: {} });
   await assert.rejects(thinker.generate({ messages: [] }), ProviderUnavailable);
+});
+
+test('a program that is not on PATH is a clear error, and nothing is started', async () => {
+  const thinker = createThinker({
+    config: configure({ command: ['tirion'] }),
+    run: () => assert.fail('started'),
+    dir: tmpdir(),
+    env: { PATH: '.' },
+  });
+  await assert.rejects(thinker.generate({ messages: [] }), /cannot find the program "tirion"/);
 });
 
 test('a usage limit reaches the caller as ProviderUnavailable, after one run', async (t) => {

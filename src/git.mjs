@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, rename, rm } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 
 const NAME = /^[a-z0-9-]+$/;
@@ -20,6 +20,9 @@ const CONFIG = [
   'diff.noprefix=false',
   'diff.mnemonicprefix=false',
   'commit.gpgsign=false',
+  // Upkeep left running in the background would hold locks that sync() takes for stale.
+  'gc.autoDetach=false',
+  'maintenance.autoDetach=false',
   'user.name=redeye',
   'user.email=redeye@redeye.invalid',
 ].flatMap((setting) => ['-c', setting]);
@@ -60,6 +63,14 @@ export function createGit({ repo, workDir, run }) {
     await rename(partial, mirror);
   }
 
+  // Only one Redeye uses this mirror, so a lock found before a fetch was left by a git that was killed.
+  async function clearLocks() {
+    const top = await readdir(mirror, { withFileTypes: true });
+    const refs = await readdir(join(mirror, 'refs'), { withFileTypes: true, recursive: true });
+    const locks = [...top, ...refs].filter((entry) => entry.isFile() && entry.name.endsWith('.lock'));
+    await Promise.all(locks.map(({ parentPath, name }) => rm(join(parentPath, name), { force: true })));
+  }
+
   // `worktree prune` skips a worktree that was locked when its creation was cut off, so its records go by hand.
   async function remove(name) {
     const records = adminDir(name);
@@ -70,6 +81,7 @@ export function createGit({ repo, workDir, run }) {
   return {
     async sync() {
       if (!existsSync(mirror)) await clone();
+      await clearLocks();
       await inMirror(['fetch', '--prune', 'origin']);
     },
 

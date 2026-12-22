@@ -1,10 +1,70 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join, relative } from 'node:path';
 import { test } from 'node:test';
-import { readResult, tirionEnv } from '../src/tirion.mjs';
+import { readResult, resolveCommand, tirionEnv } from '../src/tirion.mjs';
+
+const WINDOWS = process.platform === 'win32';
+const EXE = WINDOWS ? '.exe' : '';
 
 const configure = (tirion) => ({ tirion: { provider: null, model: null, ...tirion } });
 const read = (result, code = 1) => readResult({ text: JSON.stringify(result), code });
 const failure = (error, kind = 'failure') => ({ outcome: { status: 'failed' }, exit_classification: kind, error });
+
+// Two folders with programs, and a checkout as the working directory.
+function folders(t) {
+  const root = mkdtempSync(join(tmpdir(), 'redeye tirion '));
+  const home = process.cwd();
+  t.after(() => {
+    process.chdir(home);
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+  });
+  const [checkout, first, second] = ['checkout', 'first', 'second'].map((name) => join(root, name));
+  [checkout, first, second].forEach((dir) => mkdirSync(dir));
+  process.chdir(checkout);
+  const plant = (dir, name) => {
+    writeFileSync(join(dir, name), '', { mode: 0o755 });
+    return join(dir, name);
+  };
+  return { checkout, first, second, plant };
+}
+
+const pathOf = (...entries) => ({ Path: entries.join(delimiter), PATHEXT: '.exe;.cmd' });
+
+test('resolveCommand finds the first program on PATH, never one in the checkout', (t) => {
+  const { checkout, first, second, plant } = folders(t);
+  plant(checkout, `tool${EXE}`);
+  const relatives = ['', '.', relative(checkout, first), '..'];
+  plant(first, `tool${EXE}`);
+  assert.throws(() => resolveCommand('tool', pathOf(...relatives)), /cannot find the program "tool"/);
+  const wanted = plant(second, `tool${EXE}`);
+  assert.equal(resolveCommand('tool', pathOf(...relatives, second, first)), wanted);
+});
+
+test('resolveCommand keeps an absolute path and refuses a relative one', (t) => {
+  const { checkout, first, plant } = folders(t);
+  assert.equal(resolveCommand(join(first, 'gone'), {}), join(first, 'gone'));
+  plant(checkout, `tool${EXE}`);
+  assert.throws(() => resolveCommand('./tool', pathOf(checkout)), /cannot find the program/);
+});
+
+test('resolveCommand skips folders and says so when nothing is found', (t) => {
+  const { first } = folders(t);
+  mkdirSync(join(first, `tool${EXE}`));
+  for (const env of [pathOf(first), {}]) assert.throws(() => resolveCommand('tool', env), /cannot find the program "tool"/);
+});
+
+test('resolveCommand follows the Windows rules for names', { skip: !WINDOWS }, (t) => {
+  const { first, second, plant } = folders(t);
+  const script = plant(first, 'tool.cmd');
+  // The shell script that npm puts next to tool.cmd is no Windows program.
+  plant(first, 'tool');
+  assert.equal(resolveCommand('tool', pathOf(first)), script);
+  const program = plant(second, 'tool.exe');
+  assert.equal(resolveCommand('tool', pathOf(first, `"${second}"`)), program);
+  assert.equal(resolveCommand('tool.exe', { PATH: second }), program);
+});
 
 test('tirionEnv passes what Tirion needs, however it is spelled, and nothing else', () => {
   const env = {

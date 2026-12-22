@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, delimiter, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -94,6 +94,20 @@ test('Tirion gets the chosen provider, model and effort, but no token', async (t
   assert.equal(call.env.TIRION_BUILD_PROVIDER_PROFILE, 'claude-plan');
   assert.equal(call.env.TIRION_BUILD_BASE_MODEL, 'opus');
   assert.equal(valueOf(call, '--reasoning-effort'), 'high');
+});
+
+test('a program planted in the checkout is never started', async (t) => {
+  const { dir, stateDir, work, configure, repair, calls, events } = setup(t);
+  writeFileSync(join(dir, basename(process.execPath)), 'planted', { mode: 0o755 });
+  const [, ...rest] = configure('work').tirion.command;
+  const command = ['node', ...rest];
+  const env = { ...process.env, PATH: '.' };
+  await assert.rejects(repair('work', { env, command }), /cannot find the program "node"/);
+  assert.deepEqual([calls(), events], [[], []]);
+  assert.equal(existsSync(join(stateDir, 'flights', work.flight.id)), false);
+
+  env.PATH = ['.', dirname(process.execPath)].join(delimiter);
+  assert.equal((await repair('work', { env, command })).state, 'completed');
 });
 
 test('a usage limit is unavailable and any other failure is failed', async (t) => {

@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, delimiter, dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { run as realRun } from '../src/exec.mjs';
 import { createSandbox } from '../src/sandbox.mjs';
+import { resolveCommand } from '../src/tirion.mjs';
 
 const HOST = { sandbox: 'host', test: ['node', '--test'], junit: 'junit.xml', image: null };
 const DOCKER = { ...HOST, sandbox: 'docker', image: 'img' };
@@ -40,11 +42,32 @@ test('host mode runs in the checkout without tokens and reads a fresh report', a
 
   assert.equal(result.xml, 'new');
   const [{ command, args, options, stale }] = calls;
-  assert.deepEqual([command, args, options.cwd, stale], ['node', ['--test'], dir, false]);
+  assert.deepEqual([command, args, options.cwd, stale], [resolveCommand('node', process.env), ['--test'], dir, false]);
   assert.equal(options.env.CI, '1');
   const allowed = new Set(['PATH', 'SystemRoot', 'TEMP', 'TMP', 'HOME', 'CI']);
   assert.deepEqual(Object.keys(options.env).filter((key) => !allowed.has(key)), []);
   assert.equal(existsSync(join(dir, 'junit.xml')), false);
+});
+
+test('host mode never starts a program planted in the checkout by its bare name', async (t) => {
+  const dir = await workTree(t);
+  await writeFile(join(dir, basename(process.execPath)), 'planted', { mode: 0o755 });
+  const { PATH } = process.env;
+  t.after(() => { process.env.PATH = PATH; });
+  const script = 'require("node:fs").writeFileSync("junit.xml", "real")';
+  const runTests = createSandbox({ target: { ...HOST, test: ['node', '-e', script] }, run: realRun, parseJunit });
+
+  process.env.PATH = ['.', dirname(process.execPath)].join(delimiter);
+  assert.equal((await runTests(dir)).xml, 'real');
+  process.env.PATH = '.';
+  assert.match((await runTests(dir)).error, /cannot find the program "node"/);
+});
+
+test('host mode still starts a program of the checkout that is named by its path', async (t) => {
+  const dir = await workTree(t);
+  const { calls, run } = fake(dir, { report: 'ok' });
+  await createSandbox({ target: { ...HOST, test: ['./gradlew', 'test'] }, run, parseJunit })(dir);
+  assert.equal(calls[0].command, './gradlew');
 });
 
 test('a missing report is an error, not a result left from before', async (t) => {

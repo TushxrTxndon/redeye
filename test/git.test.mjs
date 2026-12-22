@@ -50,6 +50,33 @@ test('sync clones once, then fetches new and pruned refs including pull heads', 
   assert.equal(await git(mirror, 'remote', 'get-url', 'origin'), origin.replaceAll('\\', '\\'));
 });
 
+test('sync clears the locks of a fetch that was killed, and deletes nothing else', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'redeye-git-'));
+  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+  const seed = join(root, 'seed');
+  const origin = join(root, 'origin.bundle');
+  await git(root, 'init', '-b', 'main', seed);
+  await commitFile(seed, 'a.txt', 'one\n');
+  await git(seed, 'branch', 'gone');
+  await git(seed, 'bundle', 'create', origin, '--all');
+  const repo = createGit({ repo: origin, workDir: join(root, 'work'), run });
+  await repo.sync();
+
+  const head = await commitFile(seed, 'b.txt', 'two\n');
+  await git(seed, 'branch', '-D', 'gone');
+  await git(seed, 'bundle', 'create', origin, '--all');
+  const mirror = join(root, 'work', 'mirror');
+  const stale = ['packed-refs.lock', 'HEAD.lock', 'refs/heads/main.lock'].map((name) => join(mirror, name));
+  const kept = ['objects/info/x.lock', 'worktrees/pr1/index.lock', 'notes.txt'].map((name) => join(mirror, name));
+  await mkdir(join(mirror, 'worktrees', 'pr1'), { recursive: true });
+  for (const file of [...stale, ...kept]) await writeFile(file, '');
+
+  await repo.sync();
+  assert.equal(await git(mirror, 'rev-parse', 'refs/heads/main'), head);
+  await assert.rejects(git(mirror, 'rev-parse', '--verify', 'refs/heads/gone'));
+  assert.deepEqual([...stale, ...kept].filter((file) => existsSync(file)), kept);
+});
+
 test('mergeBase finds where the PR left the base branch', async (t) => {
   const { repo, fork, head } = await fixture(t);
   assert.equal(await repo.mergeBase(head, 'main'), fork);
