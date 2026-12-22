@@ -84,7 +84,7 @@ test('an outage keeps the flight, and a later poll goes on with it', async (t) =
   };
   await start('watch', { run: { sleep } });
   const [{ result }] = state().flights;
-  assert.deepEqual([result.status, result.resumes, result.repairs.length], ['landed', 10, 1]);
+  assert.deepEqual([result.status, result.resumes, result.repairs.length, result.proofs], ['landed', 10, 1, 2]);
   assert.equal(world.named('repair').length, 1);
 });
 

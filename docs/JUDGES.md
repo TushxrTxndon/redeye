@@ -5,6 +5,15 @@ repair as a draft pull request that a person has to merge.
 
 The proof for each claim, and what we have not shown yet, is in [EVIDENCE.md](EVIDENCE.md).
 
+## Where to look for what
+
+| You judge | Look at |
+| --- | --- |
+| Tirion and SonarQube in our own work | [Tirion's commits](https://github.com/TushxrTxndon/redeye/search?q=%22Tirion-Session%22&type=commits), each with its session. [Pull request 1](https://github.com/TushxrTxndon/redeye/pull/1), where the gate refused our code first. [The project on SonarQube Cloud](https://sonarcloud.io/project/overview?id=TushxrTxndon_redeye) |
+| Omega | [Which part does what](../README.md#what-omega-does), [who hands what to whom](#who-hands-what-to-whom), and [the crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) |
+| All three together | [One repair from start to end](https://github.com/TushxrTxndon/arrow-mirror/pull/28): Omega ran it, Tirion wrote it, SonarQube had to pass it before the author heard of it |
+| Would a team leave it running? | [What it may not do, with the test for each rule](TRUST.md), and [a morning report](https://tushxrtxndon.github.io/redeye/) |
+
 ## Pull the plug yourself
 
 You need git and Node 22.18 or later. You need no account and no key. Only the first two commands use the network.
@@ -31,8 +40,8 @@ known edit and one known review. More in [drill/README.md](../drill/README.md).
 
 ## Check our night
 
-The night will be recorded on 23 December 2026. **It is not there yet.** Until then `npm run blackbox` only says that there is
-no night to read. Afterwards it compares our log with the public records of GitHub and SonarQube, and gives each claim one word:
+The night will be recorded on 23 December 2026. **It is not there yet.** Until then [runs/](../runs) holds two trials of a few
+minutes. `npm run blackbox` compares a log with the public records of GitHub and SonarQube, and gives each claim one word:
 
 - **confirmed**: what it read agrees with the claim.
 - **contradicted**: what it read disagrees with the claim.
