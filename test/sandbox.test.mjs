@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { createSandbox } from '../src/sandbox.mjs';
+
+const HOST = { sandbox: 'host', test: ['node', '--test'], junit: 'junit.xml', image: null };
+const DOCKER = { ...HOST, sandbox: 'docker', image: 'img' };
+const parseJunit = (xml) => ({ ran: 1, failed: [], error: null, xml });
+const failWith = (code) => Object.assign(new Error(`failed with ${code}`), { code, stderr: 'boom' });
+
+async function workTree(t) {
+  const dir = await mkdtemp(join(tmpdir(), 'redeye-sandbox-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+// A fake `run` that records calls, then writes a report and/or throws.
+function fake(dir, { report, error } = {}) {
+  const calls = [];
+  const run = async (command, args, options) => {
+    calls.push({ command, args, options, stale: existsSync(join(dir, 'junit.xml')) });
+    if (args[0] === 'rm') return '';
+    if (report) await writeFile(join(dir, 'junit.xml'), report);
+    if (error) throw error;
+    return '';
+  };
+  return { calls, run };
+}
+
+test('host mode runs in the checkout without tokens and reads a fresh report', async (t) => {
+  const dir = await workTree(t);
+  await writeFile(join(dir, 'junit.xml'), 'old');
+  process.env.GH_TOKEN_REDEYE_TEST = 'secret';
+  t.after(() => delete process.env.GH_TOKEN_REDEYE_TEST);
+  const { calls, run } = fake(dir, { report: 'new', error: failWith(1) });
+  const result = await createSandbox({ target: HOST, run, parseJunit })(dir);
+
+  assert.equal(result.xml, 'new');
+  const [{ command, args, options, stale }] = calls;
+  assert.deepEqual([command, args, options.cwd, stale], ['node', ['--test'], dir, false]);
+  assert.equal(options.env.CI, '1');
+  const allowed = new Set(['PATH', 'SystemRoot', 'TEMP', 'TMP', 'HOME', 'CI']);
+  assert.deepEqual(Object.keys(options.env).filter((key) => !allowed.has(key)), []);
+  assert.equal(existsSync(join(dir, 'junit.xml')), false);
+});
+
+test('a missing report is an error, not a result left from before', async (t) => {
+  const dir = await workTree(t);
+  await writeFile(join(dir, 'junit.xml'), 'old');
+  for (const error of [undefined, failWith(2)]) {
+    const { run } = fake(dir, { error });
+    const result = await createSandbox({ target: HOST, run, parseJunit })(dir);
+    assert.deepEqual([result.ran, result.failed], [0, []]);
+    assert.match(result.error, /no junit file/);
+  }
+});
+
+test('a timeout or a program that cannot start is an error even with a report', async (t) => {
+  const dir = await workTree(t);
+  for (const code of ['ETIMEDOUT', 'ENOENT', 'SIGKILL']) {
+    const { calls, run } = fake(dir, { report: 'partial', error: failWith(code) });
+    const result = await createSandbox({ target: HOST, run, parseJunit })(dir);
+    assert.equal(result.error, `failed with ${code}`);
+    assert.equal(calls.length, 1);
+  }
+});
+
+test('a red exit without a failed test in the report is not green', async (t) => {
+  const dir = await workTree(t);
+  const { run } = fake(dir, { report: 'x', error: failWith(1) });
+  const result = await createSandbox({ target: HOST, run, parseJunit })(dir);
+  assert.match(result.error, /exit 1: boom/);
+  const named = () => ({ ran: 1, failed: ['a'], messages: { a: 'why' }, error: null });
+  assert.deepEqual(await createSandbox({ target: HOST, run, parseJunit: named })(dir), named());
+});
+
+test('docker mode isolates the run and names each container', async (t) => {
+  const dir = await workTree(t);
+  const { calls, run } = fake(dir, { report: 'ok' });
+  const runTests = createSandbox({ target: DOCKER, run, parseJunit });
+  await runTests(dir);
+  await runTests(dir);
+
+  const [first, second] = calls.map((call) => call.args);
+  const name = first[first.indexOf('--name') + 1];
+  assert.match(name, /^redeye-[0-9a-f]+$/);
+  assert.notEqual(name, second[second.indexOf('--name') + 1]);
+  assert.equal(calls[0].command, 'docker');
+  assert.deepEqual(first, [
+    'run', '--rm', '--init', '--network', 'none', '--memory', '2g', '--cpus', '2', '--pids-limit', '512',
+    '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--name', name,
+    '-v', `${dir}:/deps/work`, '-w', '/deps/work', 'img', 'node', '--test',
+  ]);
+});
+
+test('docker mode removes the container whenever its client was cut off', async (t) => {
+  const dir = await workTree(t);
+  for (const code of ['ETIMEDOUT', 'ENOBUFS', 'SIGKILL']) {
+    const { calls, run } = fake(dir, { error: failWith(code) });
+    const result = await createSandbox({ target: DOCKER, run, parseJunit })(dir);
+    const name = calls[0].args[calls[0].args.indexOf('--name') + 1];
+    assert.deepEqual(calls[1].args, ['rm', '-f', name]);
+    assert.ok(result.error.includes(code));
+  }
+});

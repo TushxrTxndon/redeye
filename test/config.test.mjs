@@ -19,7 +19,7 @@ test('defaults are merged under the file, section by section', (t) => {
   const config = load(t, { target: TARGET, tirion: { model: 'm' } });
   assert.deepEqual(config.target.test, ['node', '--test']);
   assert.equal(config.target.base, 'main');
-  assert.deepEqual(config.tirion, { provider: null, model: 'm', timeoutSeconds: 600 });
+  assert.deepEqual(config.tirion, { command: ['tirion'], provider: null, model: 'm', effort: null, timeoutSeconds: 600 });
   assert.deepEqual(config.sonar, { project: null, host: 'https://sonarcloud.io', token: null });
   assert.deepEqual([config.hours, config.pollMinutes, config.maxRepairs, config.publish], [6.5, 10, 2, false]);
 });
@@ -75,6 +75,17 @@ test('host mode needs trusted authors and no image', (t) => {
   assert.throws(() => load(t, { target: { ...host, trustedAuthors: 'me' } }), /trustedAuthors/);
   assert.deepEqual(load(t, { target: { ...host, trustedAuthors: ['me'] } }).target.trustedAuthors, ['me']);
   assert.throws(() => load(t, { target: { ...TARGET, sandbox: 'none' } }), /target\.sandbox/);
+});
+
+test('tirion command, effort and timeoutSeconds are validated', (t) => {
+  const tirion = { command: ['node', 'fake.mjs'], effort: 'high', timeoutSeconds: 1.5 };
+  assert.deepEqual(load(t, { target: TARGET, tirion }).tirion, { provider: null, model: null, ...tirion });
+  const bad = { command: ['tirion', [], [''], null], effort: ['', 3], timeoutSeconds: [0, -1, '600', null] };
+  for (const [key, values] of Object.entries(bad)) {
+    for (const value of values) {
+      assert.throws(() => load(t, { target: TARGET, tirion: { [key]: value } }), new RegExp(`tirion\\.${key}`));
+    }
+  }
 });
 
 test('maxRepairs accepts only integers from 0 to 3', (t) => {

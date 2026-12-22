@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { run } from '../src/exec.mjs';
+import { createGit } from '../src/git.mjs';
+
+const IDENTITY = ['-c', 'user.name=t', '-c', 'user.email=t@t.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false'];
+const git = async (cwd, ...args) => (await run('git', [...IDENTITY, ...args], { cwd })).trim();
+
+async function commitFile(seed, name, content) {
+  await writeFile(join(seed, name), content);
+  await git(seed, 'add', '-A');
+  await git(seed, 'commit', '-m', name);
+  return git(seed, 'rev-parse', 'HEAD');
+}
+
+// An origin with `main` one commit ahead of where PR 1 branched off.
+async function fixture(t) {
+  const root = await mkdtemp(join(tmpdir(), 'redeye-git-'));
+  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+  const origin = join(root, 'origin.git');
+  const seed = join(root, 'seed');
+  await git(root, 'init', '--bare', '-b', 'main', origin);
+  await git(root, 'init', '-b', 'main', seed);
+  await git(seed, 'remote', 'add', 'origin', origin);
+  const fork = await commitFile(seed, 'a.txt', 'one\n');
+  await git(seed, 'checkout', '-b', 'feature');
+  const head = await commitFile(seed, 'b.txt', 'two\n');
+  await git(seed, 'checkout', 'main');
+  await commitFile(seed, 'c.txt', 'three\n');
+  await git(seed, 'push', 'origin', 'main', 'feature', `${head}:refs/pull/1/head`);
+  const workDir = join(root, 'work');
+  const repo = createGit({ repo: origin, workDir, run });
+  await repo.sync();
+  return { root, origin, seed, workDir, repo, fork, head };
+}
+
+test('sync clones once, then fetches new and pruned refs including pull heads', async (t) => {
+  const { origin, seed, workDir, repo, head } = await fixture(t);
+  const mirror = join(workDir, 'mirror');
+  assert.equal(await git(mirror, 'rev-parse', 'refs/pull/1/head'), head);
+
+  await git(seed, 'push', 'origin', `${head}:refs/pull/2/head`, ':feature');
+  await repo.sync();
+  assert.equal(await git(mirror, 'rev-parse', 'refs/pull/2/head'), head);
+  await assert.rejects(git(mirror, 'rev-parse', '--verify', 'refs/heads/feature'));
+  assert.equal(await git(mirror, 'remote', 'get-url', 'origin'), origin.replaceAll('\\', '\\'));
+});
+
+test('mergeBase finds where the PR left the base branch', async (t) => {
+  const { repo, fork, head } = await fixture(t);
+  assert.equal(await repo.mergeBase(head, 'main'), fork);
+  await assert.rejects(repo.mergeBase('--all', 'main'), /invalid sha/);
+});
+
+test('checkout gives a fresh detached worktree and replaces a leftover one', async (t) => {
+  const { repo, head, fork } = await fixture(t);
+  const dir = await repo.checkout('pr1', head);
+  assert.equal(await readFile(join(dir, 'b.txt'), 'utf8'), 'two\n');
+  assert.equal(await git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'HEAD');
+  await writeFile(join(dir, 'junk'), 'x');
+
+  assert.equal(await repo.checkout('pr1', fork), dir);
+  assert.equal(existsSync(join(dir, 'junk')), false);
+  assert.equal(existsSync(join(dir, 'b.txt')), false);
+});
+
+test('worktree names are restricted', async (t) => {
+  const { repo, head } = await fixture(t);
+  for (const name of ['', '..', 'a/b', 'a\\b', 'A']) {
+    await assert.rejects(repo.checkout(name, head), /invalid worktree name/);
+    await assert.rejects(repo.remove(name), /invalid worktree name/);
+  }
+});
+
+test('diff covers new, changed and deleted files', async (t) => {
+  const { repo, head } = await fixture(t);
+  const dir = await repo.checkout('pr1', head);
+  assert.equal(await repo.diff(dir), '');
+  await writeFile(join(dir, 'new.txt'), 'fresh\n');
+  await writeFile(join(dir, 'a.txt'), 'changed\n');
+  await rm(join(dir, 'b.txt'));
+  const diff = await repo.diff(dir);
+  assert.match(diff, /^\+fresh$/m);
+  assert.match(diff, /^-one\n\+changed$/m);
+  assert.match(diff, /^deleted file mode/m);
+});
+
+test('commit returns null without changes, else a redeye commit that skips hooks', async (t) => {
+  const { workDir, repo, head } = await fixture(t);
+  const hooks = join(workDir, 'mirror', 'hooks');
+  await mkdir(hooks, { recursive: true });
+  await writeFile(join(hooks, 'pre-commit'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  const dir = await repo.checkout('pr1', head);
+  assert.equal(await repo.commit(dir, 'nothing'), null);
+
+  await writeFile(join(dir, 'a.txt'), 'fixed\r\n');
+  const sha = await repo.commit(dir, 'fix it');
+  assert.equal(await git(dir, 'log', '-1', '--format=%H %P %an %cn %s'), `${sha} ${head} redeye redeye fix it`);
+  assert.equal(await git(dir, 'cat-file', '-s', `${sha}:a.txt`), '7');
+});
+
+test('a rewritten .git file in the worktree is ignored', async (t) => {
+  const { root, repo, head } = await fixture(t);
+  const dir = await repo.checkout('pr1', head);
+  await git(root, 'init', '--bare', 'evil.git');
+  // Git hides `.git` on Windows, and a hidden file cannot be written over.
+  await rm(join(dir, '.git'));
+  await writeFile(join(dir, '.git'), `gitdir: ${join(root, 'evil.git')}\n`);
+  await writeFile(join(dir, 'a.txt'), 'fixed\n');
+  assert.match(await repo.diff(dir), /^\+fixed$/m);
+  assert.ok(await repo.commit(dir, 'fix'));
+});
+
+test('changes gives a diff with context and both paths of a rename', async (t) => {
+  const { seed, repo, fork } = await fixture(t);
+  await git(seed, 'checkout', '-b', 'more', fork);
+  const from = await commitFile(seed, 'old name.txt', '1\n2\n3\n4\n5\n6\n7\n8\n9\n');
+  await git(seed, 'mv', 'old name.txt', 'new é.txt');
+  const to = await commitFile(seed, 'new é.txt', '1\n2\n3\n4\nfive\n6\n7\n8\n9\n');
+  await git(seed, 'push', 'origin', 'more');
+  await repo.sync();
+  const { text, paths } = await repo.changes(from, to);
+  assert.match(text, /^@@ -2,7 \+2,7 @@/m);
+  assert.deepEqual(paths.sort(), ['new é.txt', 'old name.txt']);
+  assert.deepEqual(await repo.changes(to, to), { text: '', paths: [] });
+  await assert.rejects(repo.changes('--all', to), /invalid sha/);
+});
+
+test('reset discards edits, staged and ignored files, even after a git that was killed', async (t) => {
+  const { workDir, repo, head } = await fixture(t);
+  const dir = await repo.checkout('pr1', head);
+  await writeFile(join(dir, 'a.txt'), 'edited\n');
+  await writeFile(join(dir, '.gitignore'), 'ignored\n');
+  await repo.diff(dir);
+  await writeFile(join(dir, 'ignored'), 'x');
+  await writeFile(join(workDir, 'mirror', 'worktrees', 'pr1', 'index.lock'), '');
+  await repo.reset(dir);
+  assert.equal(await readFile(join(dir, 'a.txt'), 'utf8'), 'one\n');
+  assert.deepEqual(['.gitignore', 'ignored'].filter((name) => existsSync(join(dir, name))), []);
+  assert.equal(await repo.diff(dir), '');
+});
+
+test('a worktree left locked by a killed checkout is replaced', async (t) => {
+  const { workDir, repo, head } = await fixture(t);
+  await repo.checkout('pr1', head);
+  await writeFile(join(workDir, 'mirror', 'worktrees', 'pr1', 'locked'), 'initializing');
+  assert.ok(existsSync(join(await repo.checkout('pr1', head), 'a.txt')));
+});
+
+test('push only creates redeye branches, is repeatable and never forces', async (t) => {
+  const { origin, repo, head } = await fixture(t);
+  const dir = await repo.checkout('pr1', head);
+  await writeFile(join(dir, 'a.txt'), 'first\n');
+  const first = await repo.commit(dir, 'first');
+
+  for (const branch of ['main', 'redeye/', 'x/redeye/a', 'redeye/a:main']) {
+    await assert.rejects(repo.push(dir, first, branch), /invalid branch/);
+  }
+  await repo.push(dir, first, 'redeye/pr1');
+  await repo.push(dir, first, 'redeye/pr1');
+  await repo.sync();
+  await repo.push(dir, first, 'redeye/pr1');
+  assert.equal(await git(origin, 'rev-parse', 'redeye/pr1'), first);
+
+  const other = await repo.checkout('other', head);
+  await writeFile(join(other, 'a.txt'), 'second\n');
+  const second = await repo.commit(other, 'second');
+  await assert.rejects(repo.push(other, second, 'redeye/pr1'));
+  assert.equal(await git(origin, 'rev-parse', 'redeye/pr1'), first);
+});
+
+test('remove deletes the worktree and tolerates a missing one', async (t) => {
+  const { workDir, repo, head } = await fixture(t);
+  const dir = await repo.checkout('pr1', head);
+  await repo.remove('pr1');
+  await repo.remove('pr1');
+  assert.equal(existsSync(dir), false);
+  assert.equal(existsSync(join(workDir, 'mirror', 'worktrees', 'pr1')), false);
+});

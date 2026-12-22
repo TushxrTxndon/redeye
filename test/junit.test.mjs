@@ -33,6 +33,10 @@ test('reads pytest output, leaving out the outer pytest suite', () => {
   assert.deepEqual(parseJunit(pytest), {
     ran: 3,
     failed: ['tests.test_broken', 'tests.test_math > test_sub[a>b]'],
+    messages: {
+      'tests.test_broken': 'collection failure\n<boom> </testcase>',
+      'tests.test_math > test_sub[a>b]': 'assert 1 > 2\ndef test(): assert a < b',
+    },
     error: null,
   });
 });
@@ -41,6 +45,7 @@ test('reads nested Node output and decodes entities in ids', () => {
   assert.deepEqual(parseJunit(node), {
     ran: 3,
     failed: ['outer > inner "x" > fails & <reports>'],
+    messages: { 'outer > inner "x" > fails & <reports>': "boom\n[Error: boom] { code: 'ERR_TEST_FAILURE' }" },
     error: null,
   });
 });
@@ -54,6 +59,16 @@ test('returns failed ids sorted and unique', () => {
   const failing = (name) => `<testcase name="${name}"><failure/></testcase>`;
   const xml = `<testsuites>${failing('b')}${failing('a')}${failing('b')}</testsuites>`;
   assert.deepEqual(parseJunit(xml).failed, ['a', 'b']);
+});
+
+test('every failed id has a message, bounded and joined when an id repeats', () => {
+  const failing = (name, body) => `<testcase name="${name}"><failure>${body}</failure></testcase>`;
+  const cdata = '<![CDATA[&lt;raw&gt;]]>';
+  const xml = `<testsuites>${failing('a', `1 &lt; 2 ${cdata}`)}${failing('a', 'again')}${failing('long', 'x'.repeat(9000))}${failing('__proto__', '')}</testsuites>`;
+  const { failed, messages } = parseJunit(xml);
+  assert.deepEqual(Object.keys(messages).sort(), failed);
+  assert.equal(messages.a, '1 < 2 &lt;raw&gt;\nagain');
+  assert.equal(messages.long.length, 1500);
 });
 
 test('reports an error for input that proves nothing', () => {
@@ -75,6 +90,6 @@ test('reports an error for input that proves nothing', () => {
   for (const input of inputs) {
     const run = parseJunit(input);
     assert.ok(run.error, `expected an error for ${input}`);
-    assert.deepEqual([run.ran, run.failed], [0, []]);
+    assert.deepEqual([run.ran, run.failed, run.messages], [0, [], {}]);
   }
 });

@@ -15,7 +15,7 @@ const DEFAULTS = {
   pollMinutes: 10,
   maxRepairs: 2,
   publish: false,
-  tirion: { provider: null, model: null, timeoutSeconds: 600 },
+  tirion: { command: ['tirion'], provider: null, model: null, effort: null, timeoutSeconds: 600 },
   stateDir: '.state',
   workDir: '.work',
   runsDir: 'runs',
@@ -66,13 +66,22 @@ function runProblems({ hours, pollMinutes, maxRepairs, publish }) {
   return checks.filter(([ok]) => !ok).map(([, problem]) => problem);
 }
 
+function tirionProblems({ command, effort, timeoutSeconds }) {
+  const checks = [
+    [isTextList(command) && command.length > 0, 'tirion.command must be a non-empty array of strings'],
+    [effort === null || isText(effort), 'tirion.effort must be null or a non-empty string'],
+    [isPositive(timeoutSeconds), 'tirion.timeoutSeconds must be a positive number'],
+  ];
+  return checks.filter(([ok]) => !ok).map(([, problem]) => problem);
+}
+
 export function loadConfig({ env = process.env, file = 'redeye.config.json' } = {}) {
   const raw = readJson(file, {});
   if (!isObject(raw)) throw new Error(`invalid config ${file}: it must hold a JSON object`);
   const problems = [];
   const config = merge(raw, problems);
   applyEnv(config, env);
-  problems.push(...targetProblems(config.target), ...runProblems(config));
+  problems.push(...targetProblems(config.target), ...runProblems(config), ...tirionProblems(config.tirion));
   if (problems.length > 0) throw new Error(`invalid config ${file}:\n- ${problems.join('\n- ')}`);
   return config;
 }

@@ -3,6 +3,7 @@ const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const IGNORED = [['<!--', '-->'], ['<![CDATA[', ']]>'], ['<?', '?>'], ['<!', '>']];
 const OUTCOMES = { failure: 'failed', error: 'failed', skipped: 'skipped' };
 const ROOTS = new Set(['testsuites', 'testsuite']);
+const MESSAGE_LIMIT = 1500;
 
 function malformed() {
   throw new Error('malformed junit XML');
@@ -53,7 +54,7 @@ function parseTag(body) {
   const closing = slash === '/';
   const rest = body.slice(head.length);
   if (closing && rest.trim()) malformed();
-  return { name, closing, selfClosing: body.endsWith('/'), attributes: parseAttributes(rest) };
+  return { name, closing, selfClosing: body.endsWith('/'), attributes: parseAttributes(rest), content: '', messages: [] };
 }
 
 function* scan(xml) {
@@ -61,12 +62,13 @@ function* scan(xml) {
   while (at < xml.length) {
     const start = xml.indexOf('<', at);
     if (start === -1) break;
-    yield { text: xml.slice(at, start) };
+    yield { text: decode(xml.slice(at, start)) };
     const ignored = IGNORED.find(([open]) => xml.startsWith(open, start));
     if (ignored) {
       const [open, close] = ignored;
       const end = xml.indexOf(close, start + open.length);
       if (end === -1) malformed();
+      if (open === '<![CDATA[') yield { text: xml.slice(start + open.length, end) };
       at = end + close.length;
     } else {
       const end = tagEnd(xml, start);
@@ -103,13 +105,17 @@ function collectCases(xml) {
   const close = (name) => {
     const node = stack.pop();
     if (node?.name !== name) malformed();
+    const parent = stack.at(-1);
+    if (OUTCOMES[name] === 'failed') parent?.messages.push(node.attributes.message, node.content.trim());
     if (name !== 'testcase') return;
-    cases.push({ id: testId(stack, node.attributes), failed: node.failed, skipped: node.skipped });
+    const message = node.messages.filter(Boolean).join('\n');
+    cases.push({ id: testId(stack, node.attributes), failed: node.failed, skipped: node.skipped, message });
   };
 
   for (const token of scan(xml)) {
     if (token.text !== undefined) {
-      if (!stack.length && token.text.trim()) malformed();
+      if (stack.length) stack.at(-1).content += token.text;
+      else if (token.text.trim()) malformed();
       continue;
     }
     if (!token.closing) open(token);
@@ -119,7 +125,16 @@ function collectCases(xml) {
   return cases;
 }
 
-const unusable = (error) => ({ ran: 0, failed: [], error });
+const unusable = (error) => ({ ran: 0, failed: [], messages: {}, error });
+
+// Tests can share an id, and pytest reports a failed teardown as a second case.
+function failureTexts(failures) {
+  const texts = new Map();
+  for (const { id, message } of failures) {
+    texts.set(id, [texts.get(id), message].filter(Boolean).join('\n').slice(0, MESSAGE_LIMIT));
+  }
+  return texts;
+}
 
 export function parseJunit(xml) {
   let cases;
@@ -130,6 +145,6 @@ export function parseJunit(xml) {
   }
   if (!cases.length) return unusable('no tests reported');
   const ran = cases.filter((test) => !test.skipped);
-  const failed = ran.filter((test) => test.failed).map((test) => test.id);
-  return { ran: ran.length, failed: [...new Set(failed)].sort(), error: null };
+  const texts = failureTexts(ran.filter((test) => test.failed));
+  return { ran: ran.length, failed: [...texts.keys()].sort(), messages: Object.fromEntries(texts), error: null };
 }
