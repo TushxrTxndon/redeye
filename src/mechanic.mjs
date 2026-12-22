@@ -16,6 +16,8 @@ import { effortArgs, readResult, resolveCommand, tirionEnv } from './tirion.mjs'
 
 const RESUME = 'The previous run was interrupted. Check what is already changed, then finish the work order.';
 const GRACE_SECONDS = 60;
+// A repair that needs more than this goes round in circles.
+const MAX_MODEL_REQUESTS = 60;
 const ALIAS = 'redeye-';
 const REAP_ATTEMPTS = 10;
 const REAP_PAUSE_MS = 200;
@@ -70,6 +72,13 @@ export function createReaper({ trees, run = runProgram, platform = process.platf
   };
 }
 
+/** Tirion exits with 1 when it is stopped at the limit of requests, so a run counts as completed only when it exits with 0. */
+function readRun(run) {
+  const result = readResult(run);
+  if (result.state !== 'completed' || run.code === 0) return result;
+  return { ...result, state: 'failed', error: `Tirion says completed, but exited with ${run.code}` };
+}
+
 export function createMechanic({ config, stateDir, log, env, reap = createReaper({ trees: join(config.workDir, 'trees') }) }) {
   const root = resolve(stateDir);
   const { command: [command, ...prefix], timeoutSeconds } = config.tirion;
@@ -105,6 +114,7 @@ export function createMechanic({ config, stateDir, log, env, reap = createReaper
     '--deny-tool', 'shell', '--no-subagents', '--no-memory-auto-save',
     '--session-id', session, '--resume-existing',
     '--format', 'result-json', '--result-file', resultFile, '--timeout', String(timeoutSeconds),
+    '--max-model-requests', String(MAX_MODEL_REQUESTS),
     ...effortArgs(config), '--prompt', `@${orderFile}`,
   ];
 
@@ -150,7 +160,7 @@ export function createMechanic({ config, stateDir, log, env, reap = createReaper
     const args = tirionArgs({ dir: resolve(dir), session: alias, orderFile, resultFile });
     const code = await supervise({ task: alias, dir, program, args });
     const written = await readFile(resultFile, 'utf8').catch(() => '');
-    const { state, session: own, model, tokens, text, error } = readResult({ text: written, code });
+    const { state, session: own, model, tokens, text, error } = readRun({ text: written, code });
     // Tirion finds the alias only from the worktree, which is removed; its own id works from anywhere.
     const session = own ?? alias;
     const seconds = Math.round((Date.now() - startedAt) / 1000);

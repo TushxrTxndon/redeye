@@ -23,11 +23,11 @@ const MAX_FAILURES = 6;
 
 function toResult(entry, file, { status, why, now, effects }) {
   const { id, number, title, url, author, sha, failedChecks } = entry.flight;
-  const { verdict, failures, base, ran, repairs, fix, gate, notes, ci, stillRed } = file;
+  const { verdict, failures, base, ran, repairs, fix, gate, notes, ci, stillRed, proofs } = file;
   const finishedAt = new Date(now).toISOString();
   return {
     id, number, title, url, author, sha, status, verdict, why, failures, failedChecks, base, ran, repairs, fix, gate,
-    notes, ci, stillRed, effects, startedAt: entry.startedAt ?? finishedAt, finishedAt, resumes: entry.resumes,
+    notes, ci, stillRed, proofs, effects, startedAt: entry.startedAt ?? finishedAt, finishedAt, resumes: entry.resumes,
   };
 }
 

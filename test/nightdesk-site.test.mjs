@@ -172,11 +172,21 @@ test('the same nights give the same bytes', () => {
 test('the sections come in the order a reader needs them', () => {
   const page = read(site, 'index.html');
   const ids = [...page.matchAll(/<h2 id="([a-z]+)"/g)].map(([, id]) => id);
-  assert.deepEqual(ids, ['stop', 'needs', 'wrong', 'replay', 'handover', 'record']);
+  assert.deepEqual(ids, ['stop', 'needs', 'checked', 'wrong', 'replay', 'handover', 'record']);
   assert.deepEqual([...page.matchAll(/data-needs="(\w+)"/g)].map(([, label]) => label), ['Review', 'Decide', 'Look']);
   const wrong = sectionOf(page, 'wrong');
   assert.equal(Number(/What went wrong: (\d+)</.exec(wrong)[1]), wrong.match(/<li>/g).length);
   for (const [start, end] of [['<time', '<h1>'], ['<h1>', 'id="stop"'], ['id="record"', 'Nothing was merged']]) assert.ok(page.indexOf(start) < page.indexOf(end));
+});
+
+test('each published repair says how it was checked, and a missing value is no pass', (t) => {
+  const sha = 'f'.repeat(40);
+  const checkedOf = (extra) => sectionOf(siteOf(t, {
+    summary: { shift: { polls: 1 }, results: [{ id: 'pr1-a', number: 1, status: 'landed', repairs: [{ commit: sha, secretsScan: 'clean' }], ...extra }] }, log: '',
+  }).page, 'checked');
+  const checked = checkedOf({ fix: { number: 2, sha }, ran: 1904, proofs: 2, stillRed: [] });
+  assert.match(checked, /How each repair was checked.*PR 1.*Limits: not checked\..*scan: clean\..*1,904 tests passed twice.*called the change honest\..*SonarQube: not checked\..*GitHub: not checked\./s);
+  assert.equal(checkedOf({ fix: null }), '');
 });
 
 test('the page is complete without JavaScript', () => {

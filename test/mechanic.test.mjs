@@ -73,7 +73,7 @@ test('Tirion works on the worktree within the limits, and the result comes from 
   assert.deepEqual(call.args, [
     '-C', dir, '--mode', 'build', '--access', 'workspace', '--prompt-permission-mode', 'fail-on-ask',
     '--deny-tool', 'shell', '--no-subagents', '--no-memory-auto-save', '--session-id', ALIAS, '--resume-existing',
-    '--format', 'result-json', '--result-file', join(folder, 'tirion-1.json'), '--timeout', '600',
+    '--format', 'result-json', '--result-file', join(folder, 'tirion-1.json'), '--timeout', '600', '--max-model-requests', '60',
     '--prompt', `@${join(folder, 'order-1.md')}`,
   ]);
   assert.deepEqual([call.order, call.stdin], ['Fix add().', '']);
@@ -120,6 +120,26 @@ test('a usage limit is unavailable and any other failure is failed', async (t) =
   assert.equal((await repair('limit')).state, 'unavailable');
   assert.match(events.at(-1)[2].error, /limit is reached/);
   assert.equal((await repair('fail')).state, 'failed');
+});
+
+test('a run that ends at the limit of requests is failed, whatever it says about itself', async (t) => {
+  const { stateDir, repair, events } = setup(t);
+  const script = join(dirname(stateDir), 'stopped.mjs');
+  writeFileSync(script, `
+    import { writeFileSync } from 'node:fs';
+    const [result, ...args] = process.argv.slice(2);
+    writeFileSync(args[args.indexOf('--result-file') + 1], result);
+    process.exitCode = 1;
+  `);
+  const endings = [
+    { outcome: { status: 'incomplete', reason: 'step_limit' }, exit_classification: 'incomplete', error: null },
+    { outcome: { status: 'completed' }, exit_classification: 'success', error: null },
+  ];
+  for (const ending of endings) {
+    const { state } = await repair('work', { command: [process.execPath, script, JSON.stringify(ending)] });
+    assert.equal(state, 'failed', ending.outcome.status);
+    assert.ok(events.at(-1)[2].error);
+  }
 });
 
 test('a run without a result does not get the one an earlier run left', async (t) => {

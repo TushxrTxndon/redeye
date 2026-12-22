@@ -246,6 +246,99 @@ test('fixed flights say what was proven, and an unpublished one never lands', ()
   assert.doesNotMatch(cleared.markdown, /\| Landed/);
 });
 
+const CHECKED = 'How each repair was checked';
+const COMMIT = 'f'.repeat(40);
+const patchOf = (path) => `diff --git a/${path} b/${path}\nindex 1111111..2222222 100644\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-old\n+new\n`;
+const published = (extra = {}) => repair(1, [], {
+  files: 1, lines: 2, commit: COMMIT, patch: patchOf('src/a.mjs'), secretsScan: 'clean', gate: { ...passed, sha: COMMIT }, ...extra,
+});
+const checked = (extra = {}, last = {}) => flight(1, 'landed', {
+  fix: fix(2), repairs: [published(last)], ran: 1904, proofs: 2, stillRed: [], ci: { sha: COMMIT, alsoRedOnBase: [] }, ...extra,
+});
+const checksOf = (result) => sections(render([result]), CHECKED);
+
+test('each published repair says how it was checked, after what needs a person', () => {
+  const board = render([checked(), flight(3, 'cleared', { repairs: [repair(1)] })]);
+  for (const text of [board.html, board.markdown]) inOrder(text, ['Needs you', CHECKED, 'Good to know', 'What went wrong']);
+  for (const text of sections(board, CHECKED)) {
+    inOrder(text, [
+      pull(1), 'Limits: Changed 2 lines in 1 file, no tests and no settings.', 'scan: clean.',
+      'Tests: 1,904 tests passed twice on the commit that was published.',
+      'Review: A separate Tirion session that cannot edit called the change honest.',
+      'SonarQube: Quality gate passed on ffffffff.', 'GitHub: No check is red that is green on the base.',
+    ]);
+    assert.doesNotMatch(text, /not checked|PR 3/);
+  }
+  assert.ok(!render([flight(1, 'diverted', { repairs: [repair(1)] })]).markdown.includes(CHECKED), 'nothing was published');
+});
+
+test('a check without a saved value of its own reads not checked', () => {
+  const other = 'e'.repeat(40);
+  const cases = [
+    ['Limits', checked({}, { lines: undefined })],
+    ['Secrets', checked({}, { secretsScan: undefined })],
+    ['Secrets', checked({}, { secretsScan: 'not checked' })],
+    ['Tests', checked({ proofs: null })],
+    ['Tests', checked({ ran: null })],
+    ['Tests', checked({ stillRed: undefined })],
+    ['Review', checked({ status: 'diverted' })],
+    ['SonarQube', checked({}, { gate: null })],
+    ['SonarQube', checked({}, { gate: passed })],
+    ['SonarQube', checked({}, { gate: { ...passed, sha: other } })],
+    ['GitHub', checked({ ci: null })],
+    ['GitHub', checked({ ci: { sha: other, alsoRedOnBase: [] } })],
+  ];
+  for (const [name, result] of cases) {
+    for (const text of checksOf(result)) {
+      assert.ok(text.includes(`${name}: not checked.`), name);
+      assert.equal(text.split('not checked').length, 2, `only ${name} is not checked`);
+    }
+  }
+});
+
+test('a result that an older Redeye saved claims no check but the review', () => {
+  for (const extra of [{}, { fix: { number: 2, url: pull(2) } }]) {
+    const old = flight(1, 'landed', { fix: fix(2), repairs: [repair(1)], ran: 12, gate: passed, ...extra });
+    for (const text of checksOf(old)) assert.equal(text.split('not checked').length, 6);
+  }
+});
+
+test('the limits claim only what the saved patch shows', () => {
+  const limits = (last) => /Limits: [^.]*\./.exec(checksOf(checked({}, last))[1])[0];
+  assert.equal(limits({ patch: patchOf('test/a.test.mjs') }), 'Limits: Changed 2 lines in 1 file, with tests and no settings.');
+  assert.equal(limits({ patch: patchOf('package.json') }), 'Limits: Changed 2 lines in 1 file, no tests and with settings.');
+  for (const patch of ['', undefined, patchOf('src/a.mjs').slice(0, -6)]) {
+    assert.equal(limits({ patch }), 'Limits: Changed 2 lines in 1 file; tests and settings: not checked.');
+  }
+});
+
+test('tests that are red on the base too are counted, and not all are said to have passed', () => {
+  for (const text of checksOf(checked({ proofs: 1, stillRed: ['db', 'net'] }))) {
+    assert.ok(text.includes('Tests: 1,904 tests ran once on the commit that was published; 2 are red on the base too, and no other test failed.'));
+    assert.doesNotMatch(text, /tests passed/);
+  }
+});
+
+test('a gate that did not pass is told in words', () => {
+  for (const [state, word] of [['failed', 'failed'], ['timeout', 'timed out']]) {
+    for (const text of checksOf(checked({ status: 'diverted' }, { gate: { state, conditions: [], sha: COMMIT } }))) {
+      assert.ok(text.includes(`SonarQube: The quality gate ${word}.`), state);
+    }
+  }
+});
+
+test('a later repair that was not published lends nothing to the one that was', () => {
+  const first = published({ refusedBy: 'Dispatcher', gate: { state: 'failed', conditions: [], sha: COMMIT } });
+  const second = published({ attempt: 2, commit: 'e'.repeat(40), lines: 9, refusedBy: 'Reviewer', gate: null });
+  for (const text of checksOf(checked({ status: 'diverted', repairs: [first, second], ci: null }))) {
+    inOrder(text, ['Changed 2 lines', 'Tests: not checked', 'Review: not checked', 'The quality gate failed']);
+  }
+  const onTop = published({ attempt: 2 });
+  for (const text of checksOf(checked({ repairs: [{ ...first, commit: 'e'.repeat(40) }, onTop] }))) {
+    assert.ok(text.includes('Changed 2 lines in 1 file on top of an earlier repair, no tests and no settings.'));
+  }
+});
+
 test('what went wrong lists setbacks, outages and restarts, even when the flight landed', () => {
   const board = render([
     flight(1, 'landed', {

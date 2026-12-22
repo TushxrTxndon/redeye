@@ -51,10 +51,10 @@ test('flights are handled one at a time, oldest first, and reported', async (t) 
   assert.deepEqual(summary.results.map(({ number }) => number), [3, 9]);
   assert.deepEqual(Object.keys(summary.results[0]), [
     'id', 'number', 'title', 'url', 'author', 'sha', 'status', 'verdict', 'why', 'failures', 'failedChecks', 'base', 'ran',
-    'repairs', 'fix', 'gate', 'notes', 'ci', 'stillRed', 'effects', 'startedAt', 'finishedAt', 'resumes',
+    'repairs', 'fix', 'gate', 'notes', 'ci', 'stillRed', 'proofs', 'effects', 'startedAt', 'finishedAt', 'resumes',
   ]);
-  const [{ notes, ci, stillRed, effects }] = summary.results;
-  assert.deepEqual({ notes, ci, stillRed, effects }, { notes: [], ci: null, stillRed: [], effects: [] });
+  const [{ notes, ci, stillRed, proofs, effects }] = summary.results;
+  assert.deepEqual({ notes, ci, stillRed, proofs, effects }, { notes: [], ci: null, stillRed: [], proofs: null, effects: [] });
   assert.deepEqual(Object.keys(summary.shift), [
     'runId', 'repo', 'startedAt', 'endsAt', 'finishedAt', 'polls', 'restarts', 'sonarProject', 'headline',
     'command', 'baseBranch', 'imageId', 'budget', 'spend',

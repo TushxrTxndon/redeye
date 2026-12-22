@@ -1,5 +1,5 @@
 import { clock, heldBy, lengthOf } from './replay.mjs';
-import { count, dataBlock, html, verbatim } from './text.mjs';
+import { count, dataBlock, html, sentence, verbatim } from './text.mjs';
 
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'";
 const SPEEDS = [['0.5', 'Half'], ['1', 'Normal'], ['2', '2 times'], ['4', '4 times'], ['8', '8 times']];
@@ -99,6 +99,12 @@ function needsSection({ needs, others }) {
   const rest = others.map(({ label, line, flight }) => html`<strong>${label}</strong> ${link(flight.pr)}: ${line} <a href="#${flight.anchor}">How we know, ${flight.pr.text}</a>`);
   return section('needs', 'Needs you', html`${items}
 ${rest.length > 0 && html`<h3>Good to know</h3>\n${list(rest)}`}`);
+}
+
+function checkedSection({ flights }) {
+  const items = flights.filter(({ checks }) => checks.length > 0)
+    .map(({ pr, checks }) => html`<strong>${link(pr)}</strong>${list(checks.map(([name, found]) => html`${name}: ${sentence(found)}`))}`);
+  return items.length > 0 && section('checked', 'How each repair was checked', list(items));
 }
 
 // The roles keep it a table for a screen reader when the phone layout turns rows into blocks.
@@ -232,7 +238,7 @@ ${nights.length > 0 ? list(nights) : html`<p>There is no other night yet.</p>`}`
 
 /** The page of one night. `night` and `others` come from `describeNight`. */
 export function nightPage(night, others, root) {
-  const body = html`${topOf(night)}${night.stops.map(stopSection)}${needsSection(night)}${wrongSection(night)}${replaySection(night)}${announcementSection(night, root)}${recordSection(night, others, root)}<p class="last"><strong>Nothing was merged.</strong> Redeye has no code that merges or approves. That part is yours.</p>
+  const body = html`${topOf(night)}${night.stops.map(stopSection)}${needsSection(night)}${checkedSection(night)}${wrongSection(night)}${replaySection(night)}${announcementSection(night, root)}${recordSection(night, others, root)}<p class="last"><strong>Nothing was merged.</strong> Redeye has no code that merges or approves. That part is yours.</p>
 </main>`;
   return frame({ title: `${night.headline} Redeye, ${night.repo}, ${night.time.day}`, root, sample: night.sample, script: night.moments.length > 0, body });
 }

@@ -18,6 +18,13 @@ export function wordFor(result) {
   return { status: clip(result, LONGEST) || 'Unknown', tone: 'unknown' };
 }
 
+const GATES = new Map([
+  ['passed', 'passed'], ['failed', 'failed'], ['timeout', 'timed out'], ['none', 'gave no result'], ['pending', 'still pending'],
+]);
+
+/** The state of a SonarQube gate, to stand after "The gate". A state that is new here is shown by its name. */
+export const gateWord = (state) => GATES.get(state) ?? (clip(state, 60) || 'unknown');
+
 // What a flight is doing during a step and after it. A step that is new here is shown by its name.
 const STEPS = new Map([
   ['inspector-head', { during: 'Boarding', after: 'Inspected', doing: 'Running the tests of the pull request' }],

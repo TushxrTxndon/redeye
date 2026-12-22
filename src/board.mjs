@@ -1,4 +1,5 @@
 import { stripVTControlCharacters } from 'node:util';
+import { repairChecks } from '../nightdesk/checks.mjs';
 import { describeSpend } from './budget.mjs';
 import { decide, handoverOf, isTrueOf, needsYou, plainly } from './decisions.mjs';
 import { describeEffects } from './effects.mjs';
@@ -102,6 +103,10 @@ function toDo({ label, line }, flight) {
   if (fix) lines.push([status === 'landed' ? 'To review: ' : 'Unfinished: ', fixLink(fix)]);
   return { mark: flightMark(flight), lines };
 }
+
+const howChecked = (flight) => ({
+  mark: flightMark(flight), lines: repairChecks(flight).map(([check, found]) => [sentence(`${check}: ${clip(found)}`)]),
+});
 
 function proof({ status, verdict, failures, ran, repairs }) {
   const facts = [
@@ -243,6 +248,7 @@ function describe(shift, results, now) {
   const flights = results.map(toFlight).toSorted(byPickup);
   const toDos = (actions) => actions.map((action) => toDo(action, known.get(action.number ?? undefined)));
   const others = decision.actions.filter((action) => !needsYou(action));
+  const published = flights.filter(({ fix }) => fix);
   const wrong = wentWrong(shift, flights);
   const list = (title, items, none) => ({ title, items, note: items.length > 0 ? '' : none });
   const day = when(now).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -253,6 +259,7 @@ function describe(shift, results, now) {
     sections: [
       list('Ground stop', held(decision.stops, known, shift.baseBranch), 'No flight was held.'),
       list('Needs you', toDos(decision.actions.filter(needsYou)), 'Nothing needs you.'),
+      ...(published.length > 0 ? [list('How each repair was checked', published.map(howChecked), '')] : []),
       ...(others.length > 0 ? [list('Good to know', toDos(others), '')] : []),
       list(`What went wrong (${wrong.length})`, wrong, 'Nothing: no repair was refused or sent back, no outage, no restart.'),
       { title: 'The board', note: boardNote(decision.counts), rows: flights.map((flight) => boardRow(flight, shift.sonarProject)) },

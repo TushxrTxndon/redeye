@@ -1,15 +1,13 @@
 import { decide, explainRefusal, handoverOf, isTrueOf, needsYou, plainly, refusalOf } from '../src/decisions.mjs';
+import { repairChecks } from './checks.mjs';
 import { tellMoments } from './moments.mjs';
 import { boardAt, clock, lengthOf, span } from './replay.mjs';
 import { fourRuns } from './runs.mjs';
 import { clip, count, flatten, httpsUrl, isRecord, listOf, sentence } from './text.mjs';
-import { wordFor } from './words.mjs';
+import { gateWord, wordFor } from './words.mjs';
 
 const PATCH_KEPT = 6000; // src/repairs.mjs keeps no more of a patch than that
 const PLACE = { timeZone: 'Asia/Kolkata' };
-const GATES = new Map([
-  ['passed', 'passed'], ['failed', 'failed'], ['timeout', 'timed out'], ['none', 'gave no result'], ['pending', 'still pending'],
-]);
 const CUT_OFF = new Map([
   ['unavailable', 'Tirion could not reach its model'], ['failed', 'Tirion stopped before it was done'],
 ]);
@@ -39,9 +37,8 @@ function conditionText({ metric, actual, threshold, comparator }) {
 
 function gateOf(gate) {
   if (!isRecord(gate)) return { passed: false, ran: false, text: 'It was not asked: no fix PR got that far.' };
-  const word = GATES.get(gate.state) ?? (clip(gate.state, 60) || 'unknown');
   const conditions = listOf(gate.conditions).filter(isRecord).map(conditionText);
-  return { passed: gate.state === 'passed', ran: true, text: sentence([`The gate ${word}`, ...conditions].join('; ')) };
+  return { passed: gate.state === 'passed', ran: true, text: sentence([`The gate ${gateWord(gate.state)}`, ...conditions].join('; ')) };
 }
 
 function patchNote(patch, reasons) {
@@ -117,6 +114,7 @@ function toFlight(result, project) {
     base: flatten(result.base).slice(0, 8),
     repairs: repairs.map((repair, index) => repairOf(repair, index, repairs, ['landed', 'cleared'].includes(status))),
     gate: gateOf(result.gate),
+    checks: fix ? repairChecks({ ...result, fix }) : [],
   };
 }
 
