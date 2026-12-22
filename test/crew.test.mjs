@@ -32,11 +32,11 @@ test('a PR that broke a test is repaired, proven, reviewed, published and linked
   const { root, world, names, fly } = setup(t);
   const file = await fly();
   assert.deepEqual([file.status, file.verdict, file.failures, file.ran, file.base], ['landed', 'pr-fault', ['adds'], 3, BASE]);
+  const commit = '1'.repeat(40);
   assert.deepEqual(file.repairs, [{
     attempt: 1, session: 'sess_1', state: 'completed', files: 1, lines: 2, seconds: 5, tokens: { input: 10, output: 2 }, reasons: [],
-    refusedBy: null, commit: null, patch: '', gate: null,
+    refusedBy: null, commit, patch: DIFF, gate: null,
   }]);
-  const commit = '1'.repeat(40);
   assert.deepEqual(file.fix, { number: 100, url: 'https://github.com/acme/app/pull/100', sha: commit });
   assert.deepEqual(file.gate, { state: 'passed', conditions: [] });
 
@@ -52,12 +52,13 @@ test('a PR that broke a test is repaired, proven, reviewed, published and linked
   assert.deepEqual(readdirSync(join(root, 'work', 'trees')), []);
 });
 
-test('the Reviewer sees the failure and the whole diff', async (t) => {
+test('the Reviewer sees the failure, the diff of the pull request and the whole repair', async (t) => {
   const { world, fly } = setup(t);
   await fly();
   const request = world.named('review')[0].detail;
   assert.ok(request.includes(DIFF));
   assert.match(request, /adds broke/);
+  assert.match(request, /BEGIN DIFF OF THE PULL REQUEST \w+\nthe diff of the PR\n/);
 });
 
 for (const [title, runs, status, verdict] of [
@@ -140,6 +141,44 @@ test('an attempt the guards refuse is thrown away, and the next order says why',
   assert.match(second, /test\/add\.test\.mjs: protected path/);
   const treeResets = world.named('checkout').filter(({ detail }) => detail.name === 'pr7-aaaaaaaa');
   assert.equal(treeResets.length, 4, 'head, rerun and one per attempt');
+});
+
+test('a repair that only undoes the pull request is refused twice, then a person decides', async (t) => {
+  const { world, fly } = setup(t, { kept: [] });
+  const file = await fly();
+  assert.equal(file.status, 'diverted');
+  assert.match(file.why, /takes the pull request back/);
+  assert.equal(world.named('repair').length, 2);
+  assert.match(world.named('repair')[1].detail.order, /takes the pull request back instead of repairing it/);
+  assert.equal(world.named('push').length + world.named('review').length, 0);
+  assert.equal(file.repairs[0].refusedBy, 'Mechanic');
+  assert.ok(file.repairs[0].patch.includes('src/add.mjs'));
+  assert.deepEqual(file.repairs.map(({ commit }) => commit), ['1'.repeat(40), '2'.repeat(40)]);
+});
+
+test('each repair keeps who refused it, its commit if it got one, and its patch', async (t) => {
+  const answers = ['{"honest": false, "reason": "It special-cases 2."}'];
+  const { repairs } = await setup(t, { diff: [cheat, DIFF], answers }).fly();
+  assert.deepEqual(repairs.map(({ refusedBy, commit, patch }) => [refusedBy, commit, patch]), [
+    ['Mechanic', null, cheat], ['Reviewer', '1'.repeat(40), DIFF],
+  ]);
+});
+
+test('a kept patch is short, never holds a credential, and is not sent to a model', async (t) => {
+  const long = DIFF.replace('a + b;', `a + b; // ${'x'.repeat(10_000)}`);
+  // Assembled at run time so secret scanners do not flag this file.
+  const secret = DIFF.replace('a + b;', `a + b; // ghp_${'a'.repeat(36)}`);
+  const { world, fly } = setup(t, { diff: [long, secret], kept: [] });
+  const { repairs } = await fly();
+  assert.deepEqual(repairs.map(({ patch }) => patch), [long.slice(0, 6000), '']);
+  for (const { detail } of [world.named('navigate')[1], { detail: world.named('repair')[1].detail.order }]) assert.doesNotMatch(detail, /xxx/);
+});
+
+test('the last refusal says why, also when Tirion never finished', async (t) => {
+  const refused = await setup(t, { diff: cheat }).fly();
+  assert.match(refused.why, / No repair was good enough: test\/add\.test\.mjs: protected path$/);
+  const unfinished = await setup(t, { repairs: [{ state: 'failed' }] }).fly();
+  assert.match(unfinished.why, / No repair was good enough: Tirion did not finish it\.$/);
 });
 
 test('when every attempt is refused, a person must look', async (t) => {
@@ -350,7 +389,8 @@ test('with real git, a run cut off right after the commit proves that same commi
     },
   };
   world.parts.mechanic.repair = async ({ dir }) => {
-    writeFileSync(join(dir, 'add.mjs'), 'a + b\n');
+    // Not the text of the base, or the repair would take the pull request back.
+    writeFileSync(join(dir, 'add.mjs'), 'b + a\n');
     return { state: 'completed', session: 's', seconds: 1, tokens: { input: 1, output: 1 } };
   };
   const tested = [];
@@ -359,7 +399,7 @@ test('with real git, a run cut off right after the commit proves that same commi
     tested.push(text);
     // A suite that litters must not get its litter into the fix.
     writeFileSync(join(dir, 'litter.txt'), 'x');
-    return text === 'a + b\n' ? passing() : failing('adds');
+    return text === 'a - b\n' ? failing('adds') : passing();
   };
 
   const flight = { ...flightOf(7), sha };
@@ -367,7 +407,7 @@ test('with real git, a run cut off right after the commit proves that same commi
   const file = await newCrew().fly(flight);
   assert.equal(file.status, 'cleared');
   assert.deepEqual(commits, [file.commit, null]);
-  assert.equal(tested.at(-1), 'a + b\n');
+  assert.equal(tested.at(-1), 'b + a\n');
   assert.doesNotMatch(file.diff, /litter/);
 });
 

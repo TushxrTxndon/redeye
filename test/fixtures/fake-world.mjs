@@ -54,6 +54,7 @@ const DEFAULTS = {
   news: [NEWS],
   repairs: [{ state: 'completed' }],
   diff: DIFF,
+  kept: ['src/add.mjs'],
   fixState: 'OPEN',
 };
 
@@ -97,7 +98,10 @@ export function createWorld(root, scenario = {}, onCall = async () => {}) {
       return treeOf(name);
     }),
     diff: async (dir) => (existsSync(join(dir, 'edited')) ? pick(plan.diff, named('repair').length - 1) : ''),
-    changes: async (from, to) => ({ text: FIXES.includes(to) ? DIFF : 'the diff of the PR', paths: ['src/add.mjs'] }),
+    changes: async (from, to) => ({
+      text: FIXES.includes(to) ? DIFF : 'the diff of the PR',
+      paths: from === BASE && FIXES.includes(to) ? plan.kept : ['src/add.mjs'],
+    }),
     commit: (dir, message) => act('commit', message, (turn) => {
       if (!existsSync(join(dir, 'edited'))) return null;
       rmSync(join(dir, 'edited'));

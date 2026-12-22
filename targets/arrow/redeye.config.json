@@ -8,6 +8,7 @@
     "image": "redeye-arrow"
   },
   "sonar": { "project": "TushxrTxndon_arrow-mirror" },
+  "tirion": { "effort": "medium" },
   "publish": false,
   "runsDir": "../../runs"
 }

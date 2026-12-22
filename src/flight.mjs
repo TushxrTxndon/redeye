@@ -30,17 +30,20 @@ export function openFile(flight) {
   });
 }
 
+/** The file with more known about its newest repair. */
+export const noteRepair = (file, change) => ({ ...file, repairs: file.repairs.with(-1, { ...file.repairs.at(-1), ...change }) });
+
 /** This attempt does not count. The debrief decides whether there is another one. */
-export function refuse(file, refusedBy, reasons) {
-  const repairs = file.repairs.with(-1, { ...file.repairs.at(-1), reasons });
-  return go(file, 'debrief', { refusedBy, reasons, repairs });
-}
+export const refuse = (file, refusedBy, reasons) =>
+  go(noteRepair(file, { refusedBy, reasons }), 'debrief', { refusedBy, reasons });
 
 /** Ends the flight, or sends it round again. */
 export function debrief({ maxRepairs }) {
   return (file) => {
     if (file.status) return go(file, 'done');
     if (file.repairs.length < maxRepairs) return go(file, 'brief');
-    return go(file, 'done', { status: 'diverted', why: `${file.why} No repair was good enough.` });
+    // Only a repair that was cut off is refused without a reason.
+    const [reason = 'Tirion did not finish it.'] = file.reasons;
+    return go(file, 'done', { status: 'diverted', why: `${file.why} No repair was good enough: ${reason}` });
   };
 }

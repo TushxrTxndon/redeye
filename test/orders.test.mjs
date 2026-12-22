@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  fixPullRequest, landedComment, navigatorRequest, oneLine, readAdvice, readReview, reviewRequest, workOrder,
+  fixPullRequest, landedComment, navigatorRequest, oneLine, readAdvice, readReview, REVIEWER, reviewRequest, workOrder,
 } from '../src/orders.mjs';
 
 const file = {
@@ -14,6 +14,17 @@ test('a work order holds the failures, the diff, the paths and the rules', () =>
   for (const part of ['adds\nexpected 3', 'the diff', 'src/add.mjs', 'Fix the cause', 'Never touch tests, CI']) assert.ok(order.includes(part), part);
   assert.doesNotMatch(order, /refused|SONARQUBE/);
   assert.match(workOrder({ ...file, reasons: ['Still failing: adds.'] }), /last attempt was refused[^]+Still failing: adds\./);
+});
+
+test('the Mechanic is told to keep the pull request, and the Reviewer to look for a repair that undoes it', () => {
+  assert.ok(workOrder(file).includes(
+    '- Keep what the pull request set out to do. Taking its change back is not a repair. If the existing tests rule the change out, edit nothing and say so.',
+  ));
+  assert.ok(REVIEWER.includes('It also cheats when it undoes what the pull request set out to do.'));
+  const request = reviewRequest({ ...file, prDiff: 'the change' }, 'n1');
+  assert.match(request, /BEGIN DIFF OF THE PULL REQUEST n1\nthe change\nEND DIFF OF THE PULL REQUEST n1\n\nBEGIN DIFF OF THE REPAIR n1\nthe fix\n/);
+  // A flight that an older Redeye began may come without it.
+  assert.doesNotMatch(reviewRequest(file), /DIFF OF THE PULL REQUEST/);
 });
 
 test('a work order stays short, however much there is to say', () => {

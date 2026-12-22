@@ -1,9 +1,15 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { go, refuse } from './flight.mjs';
-import { checkDiff, parseDiff } from './guards.mjs';
-import { MAX_REVIEW_DIFF, workOrder } from './orders.mjs';
+import { go, noteRepair, refuse } from './flight.mjs';
+import { checkDiff, hasCredential, parseDiff, takesBack } from './guards.mjs';
+import { clip, MAX_PR_DIFF, MAX_REVIEW_DIFF, workOrder } from './orders.mjs';
 import { ProviderUnavailable } from './tirion.mjs';
+
+const MAX_PATCH = 6000;
+
+/** What a person may read of an attempt later. It is untrusted text: whatever prints it has to escape it. */
+// Checked whole, because half a credential, cut at the end, would get past every later check.
+const patchOf = (diff) => (hasCredential(diff) ? '' : diff.slice(0, MAX_PATCH));
 
 /** The steps around the Mechanic, which is Tirion editing a checkout. */
 export function createRepairs({ config, git, mechanic }) {
@@ -25,7 +31,9 @@ export function createRepairs({ config, git, mechanic }) {
     const diff = await git.diff(dir);
     const changed = parseDiff(diff);
     const lines = changed.reduce((sum, { added, removed }) => sum + added.length + removed.length, 0);
-    const entry = { attempt, session, state, files: changed.length, lines, seconds, tokens, reasons: [] };
+    const entry = {
+      attempt, session, state, files: changed.length, lines, seconds, tokens, reasons: [], commit: null, patch: patchOf(diff),
+    };
     return go(file, 'guard', { order: null, diff, repairs: [...file.repairs, entry] });
   }
 
@@ -42,12 +50,19 @@ export function createRepairs({ config, git, mechanic }) {
     if (reasons.length > 0) return refuse(file, 'Mechanic', reasons);
 
     const commit = await commitOnce(treeOf(file), id, `Repair the failing checks of #${number}`);
+    const committed = noteRepair(file, { commit });
+    const pullRequest = await git.changes(file.base, sha);
+    const { paths: kept } = await git.changes(file.base, commit);
+    if (takesBack({ changed: pullRequest.paths, kept })) {
+      return refuse(committed, 'Mechanic', ['It takes the pull request back instead of repairing it.']);
+    }
     // All that the fix PR adds to the author's commit, which after a red gate is more than this attempt.
     const { text } = await git.changes(sha, commit);
     const whole = checkDiff(parseDiff(text));
-    if (whole.length > 0) return refuse(file, 'Mechanic', whole);
-    if (text.length > MAX_REVIEW_DIFF) return refuse(file, 'Mechanic', ['The diff is too long to be reviewed.']);
-    return go(file, 'proof', { commit, diff: text });
+    if (whole.length > 0) return refuse(committed, 'Mechanic', whole);
+    if (text.length > MAX_REVIEW_DIFF) return refuse(committed, 'Mechanic', ['The diff is too long to be reviewed.']);
+    // The Reviewer needs the pull request's own diff to see whether the repair undoes it.
+    return go(committed, 'proof', { commit, diff: text, prDiff: clip(pullRequest.text, MAX_PR_DIFF) });
   }
 
   return { order, repair, guard };
