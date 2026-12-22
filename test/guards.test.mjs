@@ -1,0 +1,148 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { checkDiff, parseDiff } from '../src/guards.mjs';
+
+const file = (path, over = {}) => ({
+  path, oldPath: path, added: ['const a = 1;'], removed: [], binary: false, mode: '100644', ...over,
+});
+
+const diff = (...lines) => `${lines.join('\n')}\n`;
+
+test('parses new, deleted and renamed files', () => {
+  const files = parseDiff(diff(
+    'diff --git a/new.js b/new.js',
+    'new file mode 100644',
+    'index 0000000..e69de29',
+    '--- /dev/null',
+    '+++ b/new.js',
+    '@@ -0,0 +1 @@',
+    '+x',
+    'diff --git a/gone.js b/gone.js',
+    'deleted file mode 100644',
+    'index e69de29..0000000',
+    '--- a/gone.js',
+    '+++ /dev/null',
+    '@@ -1 +0,0 @@',
+    '-y',
+    'diff --git a/old name.js b/new name.js',
+    'similarity index 100%',
+    'rename from old name.js',
+    'rename to new name.js',
+  ));
+  assert.deepEqual(files, [
+    file('new.js', { oldPath: null, added: ['x'] }),
+    file(null, { oldPath: 'gone.js', added: [], removed: ['y'] }),
+    file('new name.js', { oldPath: 'old name.js', added: [], mode: null }),
+  ]);
+});
+
+test('keeps header-like content and ignores the no-newline marker', () => {
+  const [parsed, next] = parseDiff(diff(
+    'diff --git a/a.md b/a.md',
+    'index 1111111..2222222 100644',
+    '--- a/a.md',
+    '+++ b/a.md',
+    '@@ -1,2 +1,2 @@',
+    '--- old rule',
+    '-diff --git a/x b/x',
+    '\\ No newline at end of file',
+    '+++ new rule',
+    '+@@ -1 +1 @@',
+    '\\ No newline at end of file',
+    'diff --git a/b.js b/b.js',
+    'old mode 100644',
+    'new mode 100755',
+  ));
+  assert.deepEqual(parsed.removed, ['-- old rule', 'diff --git a/x b/x']);
+  assert.deepEqual(parsed.added, ['++ new rule', '@@ -1 +1 @@']);
+  assert.equal(next.mode, '100755');
+});
+
+test('parses what git really prints, including quoted and spaced paths', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'guards-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' });
+  git('init', '-q');
+  git('config', 'core.quotePath', 'true');
+  writeFileSync(join(dir, 'é b.js'), 'one\n');
+  writeFileSync(join(dir, 'bin b.dat'), Buffer.from([0, 1, 2]));
+  writeFileSync(join(dir, 'empty.js'), '');
+  git('add', '-A');
+  const files = parseDiff(git('diff', '--cached', '--unified=0', '--no-color'));
+  assert.deepEqual(
+    files.map((f) => [f.path, f.oldPath, f.binary, f.added]),
+    [['bin b.dat', null, true, []], ['empty.js', null, false, []], ['é b.js', null, false, ['one']]],
+  );
+});
+
+test('allows a clean diff', () => {
+  assert.deepEqual(checkDiff([file('src/a.js')]), []);
+});
+
+test('refuses an empty diff', () => {
+  assert.equal(checkDiff(parseDiff('')).length, 1);
+});
+
+test('refuses test paths unless allowed', () => {
+  for (const path of ['test/a.js', 'x/Tests/a.js', '__tests__/a.js', 'a.test.mjs', 'a.spec.ts',
+    'test_a.py', 'a_test.py', 'conftest.py', 'src\\test\\a.js']) {
+    assert.equal(checkDiff([file(path)]).length, 1, path);
+    assert.deepEqual(checkDiff([file(path)], { allowTests: true }), [], path);
+  }
+  assert.deepEqual(checkDiff([file('src/latest.js'), file('contest/a.py')]), []);
+});
+
+test('refuses protected paths even when tests are allowed', () => {
+  for (const path of ['.github/workflows/ci.yml', '.git/config', '.husky/pre-commit', 'package-lock.json',
+    'yarn.lock', 'Package.json', 'py/pyproject.toml', 'setup.cfg', 'pytest.ini', 'tox.ini',
+    'sonar-project.properties', '.sonarcloud.properties', '.env.local', 'certs/server.PEM', 'id_rsa']) {
+    assert.deepEqual(checkDiff([file(path)], { allowTests: true }), [`${path}: protected path`]);
+  }
+});
+
+test('refuses renaming away from a protected path', () => {
+  assert.deepEqual(checkDiff([file('src/a.js', { oldPath: 'test/a.js' })]), ['test/a.js: protected path']);
+});
+
+test('refuses binary files, symlinks and deletions', () => {
+  for (const over of [{ binary: true }, { mode: '120000' }, { path: null }]) {
+    const reasons = checkDiff([file('src/a', over)]);
+    assert.equal(reasons.length, 1);
+    assert.match(reasons[0], /^src\/a: /);
+  }
+});
+
+test('limits the total changed lines', () => {
+  const files = [file('a.js', { added: ['1', '2'] }), file('b.js', { added: [], removed: ['3'] })];
+  assert.deepEqual(checkDiff(files, { maxLines: 3 }), []);
+  assert.match(checkDiff(files, { maxLines: 2 })[0], /a\.js, b\.js/);
+});
+
+test('refuses added lines that silence a checker, not removed ones', () => {
+  for (const line of ['// NOSONAR', '/* eslint-disable */', '// @ts-ignore', '// @ts-nocheck',
+    '// @ts-expect-error', '# NOQA', 'x = 1  # type: ignore', '# pragma: no cover', '/* istanbul ignore next */',
+    '/* c8 ignore next */', 'it.skip("a")', 'pytest.skip("a")', '@pytest.mark.skip', '@pytest.mark.xfail',
+    'process.exit(0);', 'sys.exit(0)', 'os._exit(1)']) {
+    assert.equal(checkDiff([file('a.js', { added: [line] })]).length, 1, line);
+    assert.deepEqual(checkDiff([file('a.js', { added: [], removed: [line] })]), [], line);
+  }
+});
+
+test('refuses credentials without repeating them', () => {
+  // Assembled at run time so secret scanners do not flag this file.
+  const secrets = [
+    `ghp_${'a'.repeat(36)}`, `github_pat_${'a'.repeat(30)}`, `sk-proj-${'a'.repeat(30)}`,
+    `sk-ant-${'a'.repeat(30)}`, `AKIA${'A'.repeat(16)}`, `AIza${'a'.repeat(35)}`, `xoxb-${'1'.repeat(12)}`,
+    `-----BEGIN RSA ${'PRIVATE'} KEY-----`,
+  ];
+  for (const secret of secrets) {
+    const reasons = checkDiff([file('a.js', { added: [`const k = "${secret}";`] })]);
+    assert.equal(reasons.length, 1, secret);
+    assert.match(reasons[0], /^a\.js: /);
+    assert.ok(!reasons[0].includes(secret));
+  }
+});
