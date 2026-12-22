@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>1 red pull request. 1 repaired, 1 needs you. Redeye, TushxrTxndon/arrow-mirror</title>
+<style>
+@page { size: landscape; margin: 12mm; }
+:root {
+  color-scheme: dark;
+  --hall: #0c0a08; --board: #15120e; --stripe: #1b1712; --leaf: #2b251d; --leaf-low: #221d17; --rule: #3b3329;
+  --ink: #f4ead8; --dim: #c2b59f; --amber: #ffb938;
+}
+* { box-sizing: border-box; margin: 0; }
+/* On html and once: on body it would be repeated down the page, in bands as high as the text. */
+html { background: radial-gradient(60rem 24rem at 50% -8rem, #33240f, transparent) no-repeat var(--hall); }
+body {
+  padding: clamp(1rem, 3vw, 2.5rem);
+  color: var(--ink);
+  font: 1rem/1.5 ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+header, main { max-width: 90rem; margin-inline: auto; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; }
+.sign {
+  padding: .3em .7em; background: var(--amber); color: var(--hall);
+  font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+}
+.now { margin-left: auto; color: var(--dim); }
+.now .flap { font-size: 1.5em; vertical-align: middle; }
+h1 { margin-top: 2.5rem; font-size: clamp(1.5rem, 4vw, 2.75rem); line-height: 1.25; text-wrap: balance; }
+h2 {
+  margin-top: 3.5rem; padding-bottom: .6rem; border-bottom: 2px solid var(--amber); color: var(--amber);
+  font-size: 1em; letter-spacing: .14em; text-transform: uppercase;
+}
+a { color: inherit; text-decoration-color: var(--amber); text-underline-offset: .25em; }
+a:hover { color: var(--amber); }
+a:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+a .flap { border-bottom: 2px solid; }
+section > p { padding: 1.1rem 0; }
+dl > div {
+  display: grid; grid-template-columns: 12em 1fr; gap: .4rem 1.5rem;
+  padding: 1.1rem 0; border-bottom: 1px solid var(--rule);
+}
+dt { color: var(--dim); }
+dd p:first-child:not(:only-child) { font-weight: 700; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; background: var(--board); font-size: .95em; }
+caption { padding: 1.1rem 0; color: var(--dim); text-align: left; }
+th, td {
+  padding: 1.15rem .75rem; border-bottom: 1px solid var(--rule);
+  font-weight: 400; text-align: left; vertical-align: top;
+}
+thead th { color: var(--amber); font-size: .8em; letter-spacing: .1em; text-transform: uppercase; overflow-wrap: normal; }
+thead th:nth-child(1) { width: 12em; }
+thead th:nth-child(2) { width: 10em; }
+thead th:nth-child(4) { width: 7.5em; }
+thead th:nth-child(5) { width: 9em; }
+thead th:nth-child(6) { width: 13.5em; }
+tbody tr:nth-child(even) { background: var(--stripe); }
+.flap {
+  --gap: .3em;
+  --cell: calc(1ch + var(--gap));
+  display: inline-block; padding: .3em 0 .3em calc(var(--gap) / 2);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(var(--cell) - 2px), var(--hall) 0 var(--cell)),
+    linear-gradient(var(--leaf) 50%, var(--leaf-low) 0);
+  background-repeat: no-repeat;
+  background-size: calc(100% - var(--gap) / 2) 100%;
+  color: var(--amber);
+  font-size: .95em; font-weight: 700; line-height: 1.2; letter-spacing: var(--gap);
+  text-transform: uppercase; white-space: nowrap;
+}
+th .flap, dt .flap { min-width: calc(7 * var(--cell) + var(--gap) / 2); }
+td .flap { min-width: calc(10 * var(--cell) + var(--gap) / 2); }
+.tone { color: var(--tone); }
+.landed { --tone: #86e08f; }
+.cleared { --tone: #7fd6e8; }
+.holding { --tone: #ffe066; }
+.turbulence { --tone: #d3b0ff; }
+.diverted { --tone: #ff9680; }
+.on-time { --tone: #f4ead8; }
+.rebooked { --tone: #a9c4ff; }
+.unknown { --tone: #c2b59f; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .flap { animation: flap .45s ease-out both; animation-delay: calc(min(var(--i, 0), 14) * 55ms); }
+  @keyframes flap {
+    from { transform: perspective(12em) rotateX(-90deg); }
+    60% { transform: perspective(12em) rotateX(20deg); }
+  }
+}
+@media screen and (max-width: 70rem) {
+  table, caption, tbody { display: block; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  tbody tr {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .2rem 2rem;
+    padding: 1.1rem 1rem; border-bottom: 1px solid var(--rule);
+  }
+  tbody th, tbody td { display: flex; align-items: baseline; gap: 1rem; padding: .3rem 0; border: 0; }
+  tbody th::before, tbody td::before { content: attr(data-label); flex: 0 0 5.5rem; color: var(--dim); font-size: .8em; }
+  tbody th > div, tbody td > div { flex: 1; min-width: 0; }
+}
+@media screen and (max-width: 40rem) {
+  dl > div { grid-template-columns: 1fr; }
+}
+@media print {
+  :root {
+    color-scheme: light;
+    --hall: #fff; --board: #fff; --stripe: #fff; --rule: #999; --ink: #000; --dim: #333; --amber: #000;
+  }
+  html { background: none; }
+  body { padding: 0; font-size: 9pt; }
+  h1 { margin-top: 1rem; font-size: 16pt; }
+  h2 { margin-top: 1.5rem; break-after: avoid; }
+  .sign { background: none; border: 2px solid; color: inherit; }
+  .flap { background: none; }
+  .flap, .tone { color: inherit; }
+  tr, dl > div { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<header>
+<p class="sign">Arrivals</p>
+<p>TushxrTxndon/arrow-mirror</p>
+<p class="now">Wed, 23 Dec 2026 <span class="flap">03:00</span></p>
+</header>
+<main>
+<h1>1 red pull request. 1 repaired, 1 needs you.</h1>
+<section><h2>Ground stop</h2><p>No flight was held.</p></section>
+<section><h2>Needs you</h2><dl><div><dt><a href="https://github.com/TushxrTxndon/arrow-mirror/pull/4"><span class="flap">PR 4</span></a></dt><dd><p>Review: Draft #28 is up for review: 2 changed lines in arrow/parser.py. Tests passed (1904 ran). SonarQube gate passed.</p><p>Fix _TIMESTAMP_RE to match single-digit timestamps, by Krishiv1611.</p><p>Broken tests: tests.test_parser.TestDateTimeParserParse &gt; test_parse_timestamp, tests.test_parser.TestDateTimeParserRegex &gt; test_timestamp. 1 repair tried.</p><p>To review: <a href="https://github.com/TushxrTxndon/arrow-mirror/pull/28">Fix PR 28</a></p></dd></div></dl></section>
+<section><h2>What went wrong (0)</h2><p>Nothing: no repair was refused or sent back, no outage, no restart.</p></section>
+<section><h2>The board</h2><table><caption>1 flight. A landed fix is an open draft PR; merging it is up to you.</caption><thead><tr><th scope="col">Flight</th><th scope="col">From</th><th scope="col">Title</th><th scope="col">Picked up</th><th scope="col">Gate</th><th scope="col">Status</th><th scope="col">Remarks</th></tr></thead><tbody><tr style="--i:0"><th scope="row" data-label="Flight"><div><a href="https://github.com/TushxrTxndon/arrow-mirror/pull/4"><span class="flap">PR 4</span></a></div></th><td data-label="From"><div>Krishiv1611</div></td><td data-label="Title"><div>Fix _TIMESTAMP_RE to match single-digit timestamps</div></td><td data-label="Picked up"><div>02:55</div></td><td data-label="Gate"><div><a href="https://sonarcloud.io/dashboard?id=TushxrTxndon_arrow-mirror&amp;pullRequest=28"><span class="tone landed">Passed</span></a></div></td><td data-label="Status"><div><span class="flap tone landed">Landed</span></div></td><td data-label="Remarks"><div>2 failures gone, 1904 tests, 1 repair. <a href="https://github.com/TushxrTxndon/arrow-mirror/pull/28">Fix PR 28</a></div></td></tr></tbody></table></section>
+<section><h2>Announcement</h2><dl><div><dt>The Announcer, a model</dt><dd><p>Good morning. 1 flight has landed. Its draft waits for a person&#39;s review.</p></dd></div></dl></section>
+<section><h2>Shift facts</h2><dl><div><dt>On duty</dt><dd><p>0 h 4 min, 02:55 to 03:00 GMT+5:30, planned until 09:25</p></dd></div>
+<div><dt>Polls</dt><dd><p>1</p></dd></div>
+<div><dt>Restarts survived</dt><dd><p>0</p></dd></div>
+<div><dt>Written to GitHub</dt><dd><p>1 branch, 1 draft, 1 comment. Repeated after a restart: 0.</p></dd></div>
+<div><dt>Tirion repair runs</dt><dd><p>1</p></dd></div>
+<div><dt>Tokens</dt><dd><p>58,150 in, 832 out</p></dd></div>
+<div><dt>SonarQube project</dt><dd><p>TushxrTxndon_arrow-mirror</p></dd></div>
+<div><dt>Run</dt><dd><p>20261222-212554-3c49</p></dd></div></dl></section>
+<section><h2>Nothing was merged</h2><p>Redeye has no code that merges or approves. That part is yours.</p></section>
+</main>
+</body>
+</html>

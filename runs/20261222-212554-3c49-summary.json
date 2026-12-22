@@ -1,0 +1,99 @@
+{
+  "shift": {
+    "runId": "20261222-212554-3c49",
+    "repo": "TushxrTxndon/arrow-mirror",
+    "startedAt": "2026-12-22T21:25:54.488Z",
+    "endsAt": "2026-12-23T03:55:54.488Z",
+    "finishedAt": "2026-12-22T21:30:01.832Z",
+    "polls": 1,
+    "restarts": 0,
+    "sonarProject": "TushxrTxndon_arrow-mirror",
+    "headline": "Good morning. 1 flight has landed. Its draft waits for a person's review.",
+    "command": "once --pr 4",
+    "baseBranch": "master",
+    "imageId": "sha256:825b7e4d0f58e55191a36574598fba2776799c7a737964ec56a957e11be2b940"
+  },
+  "results": [
+    {
+      "id": "pr4-0359c362",
+      "number": 4,
+      "title": "Fix _TIMESTAMP_RE to match single-digit timestamps",
+      "url": "https://github.com/TushxrTxndon/arrow-mirror/pull/4",
+      "author": "Krishiv1611",
+      "sha": "0359c36271cf74afd081571d32a44ef467eedfea",
+      "status": "landed",
+      "verdict": "pr-fault",
+      "why": "tests.test_parser.TestDateTimeParserParse > test_parse_timestamp and 1 more pass on the base and failed twice here.",
+      "failures": [
+        "tests.test_parser.TestDateTimeParserParse > test_parse_timestamp",
+        "tests.test_parser.TestDateTimeParserRegex > test_timestamp"
+      ],
+      "failedChecks": [
+        "ubuntu-latest (3.12)",
+        "ubuntu-latest (3.14)",
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "base": "c30403950621413c7289b01c23298d92d6ccbef6",
+      "ran": 1904,
+      "repairs": [
+        {
+          "refusedBy": null,
+          "commit": "ac5129c25c3377c265de209ba0e24aa19f6f6024",
+          "patch": "diff --git a/arrow/parser.py b/arrow/parser.py\nindex 96f0404..6df2981 100644\n--- a/arrow/parser.py\n+++ b/arrow/parser.py\n@@ -169 +169 @@ class DateTimeParser:\n-    _TIMESTAMP_RE: ClassVar[Pattern[str]] = re.compile(r\"^\\-?\\d+\\.?\\d*$\")\n+    _TIMESTAMP_RE: ClassVar[Pattern[str]] = re.compile(r\"^\\-?\\d+(?:\\.\\d+)?$\")\n",
+          "gate": {
+            "state": "passed",
+            "conditions": [],
+            "sha": "ac5129c25c3377c265de209ba0e24aa19f6f6024"
+          },
+          "attempt": 1,
+          "session": "sess_745cface86887afd",
+          "state": "completed",
+          "files": 1,
+          "lines": 2,
+          "seconds": 15,
+          "tokens": {
+            "input": 58150,
+            "output": 832
+          },
+          "reasons": []
+        }
+      ],
+      "fix": {
+        "number": 28,
+        "url": "https://github.com/TushxrTxndon/arrow-mirror/pull/28",
+        "sha": "ac5129c25c3377c265de209ba0e24aa19f6f6024"
+      },
+      "gate": {
+        "state": "passed",
+        "conditions": []
+      },
+      "notes": [],
+      "ci": {
+        "sha": "ac5129c25c3377c265de209ba0e24aa19f6f6024",
+        "alsoRedOnBase": [
+          "ubuntu-latest (3.8)",
+          "ubuntu-latest (3.9)"
+        ]
+      },
+      "stillRed": [],
+      "effects": [
+        {
+          "stage": "push",
+          "at": "2026-12-22T21:27:40.046Z"
+        },
+        {
+          "stage": "draft",
+          "at": "2026-12-22T21:27:43.016Z"
+        },
+        {
+          "stage": "comment",
+          "at": "2026-12-22T21:29:54.195Z"
+        }
+      ],
+      "startedAt": "2026-12-22T21:25:56.384Z",
+      "finishedAt": "2026-12-22T21:29:54.378Z",
+      "resumes": 0
+    }
+  ]
+}

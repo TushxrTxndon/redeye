@@ -1,0 +1,13 @@
+[2026-12-22T21:46:58.614Z] tower shift-start command="once --pr 5" endsAt=2026-12-23T04:16:57.803Z restarts=0
+[2026-12-22T21:46:59.422Z] tower flight-booked flight=pr5-e719fb93 checks=["SonarCloud Code Analysis","test"]
+[2026-12-22T21:46:59.425Z] tower flight-start flight=pr5-e719fb93 resumes=0
+[2026-12-22T21:46:59.458Z] inspector-head step-start flight=pr5-e719fb93
+[2026-12-22T21:48:55.242Z] inspector-head step-done flight=pr5-e719fb93 next=checks
+[2026-12-22T21:48:55.255Z] inspector-checks step-start flight=pr5-e719fb93
+[2026-12-22T21:48:58.384Z] inspector-checks step-done flight=pr5-e719fb93 next=debrief
+[2026-12-22T21:48:58.390Z] tower-debrief step-start flight=pr5-e719fb93
+[2026-12-22T21:48:58.423Z] tower-debrief step-done flight=pr5-e719fb93 next=done
+[2026-12-22T21:48:58.608Z] tower flight-done flight=pr5-e719fb93 status=diverted why="The tests pass here, so the failure of test could not be reproduced. The SonarQube gate fails too: new_security_rating is 5, the threshold is 1, new_coverage is 0.0, the threshold is 80, recipes/arrow/Dockerfile:9 docker:S8541: Omitting \"--only-binary :all:\" can lead to the execution of setup scripts. Make sure it is safe here. and 4 more"
+[2026-12-22T21:48:58.632Z] tower heartbeat polls=1 reached=true waiting=0 done=1 minutesLeft=388
+[2026-12-22T21:49:06.860Z] announcer announced headline=true handover=false
+[2026-12-22T21:49:06.887Z] tower shift-end polls=1 restarts=0 flights=1 headline="1 red pull request. 0 repaired, 1 needs you."

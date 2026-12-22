@@ -1,0 +1,57 @@
+{
+  "shift": {
+    "runId": "20261222-214657-5832",
+    "repo": "TushxrTxndon/redeye",
+    "startedAt": "2026-12-22T21:46:57.803Z",
+    "endsAt": "2026-12-23T04:16:57.803Z",
+    "finishedAt": "2026-12-22T21:49:06.878Z",
+    "polls": 1,
+    "restarts": 0,
+    "sonarProject": "TushxrTxndon_redeye",
+    "headline": "1 flight on the board, and it is diverted. Pull request 5 needs a person to look.",
+    "command": "once --pr 5",
+    "baseBranch": "main",
+    "imageId": "sha256:8c5cf85876814315a3cd9a85f242e6a29fe5226191ab480cb22fa340d629b45f",
+    "budget": {
+      "flightUsd": 5,
+      "nightUsd": 30
+    },
+    "spend": [
+      {
+        "flight": null,
+        "run": null,
+        "usdMicros": 61470
+      }
+    ]
+  },
+  "results": [
+    {
+      "id": "pr5-e719fb93",
+      "number": 5,
+      "title": "recipes: let Redeye see lint and formatting failures",
+      "url": "https://github.com/TushxrTxndon/redeye/pull/5",
+      "author": "AmoghShukla06",
+      "sha": "e719fb93f51d8cac0b5f51c196384bd2557818c5",
+      "status": "diverted",
+      "verdict": "green",
+      "why": "The tests pass here, so the failure of test could not be reproduced. The SonarQube gate fails too: new_security_rating is 5, the threshold is 1, new_coverage is 0.0, the threshold is 80, recipes/arrow/Dockerfile:9 docker:S8541: Omitting \"--only-binary :all:\" can lead to the execution of setup scripts. Make sure it is safe here. and 4 more",
+      "failures": [],
+      "failedChecks": [
+        "SonarCloud Code Analysis",
+        "test"
+      ],
+      "base": "21801a927879776bf6e59a085b61b24ef2ca304a",
+      "ran": 296,
+      "repairs": [],
+      "fix": null,
+      "gate": null,
+      "notes": [],
+      "ci": null,
+      "stillRed": [],
+      "effects": [],
+      "startedAt": "2026-12-22T21:46:59.424Z",
+      "finishedAt": "2026-12-22T21:48:58.588Z",
+      "resumes": 0
+    }
+  ]
+}

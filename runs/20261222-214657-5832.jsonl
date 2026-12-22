@@ -1,0 +1,13 @@
+{"at":"2026-12-22T21:46:58.614Z","runId":"20261222-214657-5832","agent":"tower","event":"shift-start","command":"once --pr 5","endsAt":"2026-12-23T04:16:57.803Z","restarts":0}
+{"at":"2026-12-22T21:46:59.422Z","runId":"20261222-214657-5832","agent":"tower","event":"flight-booked","flight":"pr5-e719fb93","checks":["SonarCloud Code Analysis","test"]}
+{"at":"2026-12-22T21:46:59.425Z","runId":"20261222-214657-5832","agent":"tower","event":"flight-start","flight":"pr5-e719fb93","resumes":0}
+{"at":"2026-12-22T21:46:59.458Z","runId":"20261222-214657-5832","agent":"inspector-head","event":"step-start","flight":"pr5-e719fb93"}
+{"at":"2026-12-22T21:48:55.242Z","runId":"20261222-214657-5832","agent":"inspector-head","event":"step-done","flight":"pr5-e719fb93","next":"checks"}
+{"at":"2026-12-22T21:48:55.255Z","runId":"20261222-214657-5832","agent":"inspector-checks","event":"step-start","flight":"pr5-e719fb93"}
+{"at":"2026-12-22T21:48:58.384Z","runId":"20261222-214657-5832","agent":"inspector-checks","event":"step-done","flight":"pr5-e719fb93","next":"debrief"}
+{"at":"2026-12-22T21:48:58.390Z","runId":"20261222-214657-5832","agent":"tower-debrief","event":"step-start","flight":"pr5-e719fb93"}
+{"at":"2026-12-22T21:48:58.423Z","runId":"20261222-214657-5832","agent":"tower-debrief","event":"step-done","flight":"pr5-e719fb93","next":"done"}
+{"at":"2026-12-22T21:48:58.608Z","runId":"20261222-214657-5832","agent":"tower","event":"flight-done","flight":"pr5-e719fb93","status":"diverted","why":"The tests pass here, so the failure of test could not be reproduced. The SonarQube gate fails too: new_security_rating is 5, the threshold is 1, new_coverage is 0.0, the threshold is 80, recipes/arrow/Dockerfile:9 docker:S8541: Omitting \"--only-binary :all:\" can lead to the execution of setup scripts. Make sure it is safe here. and 4 more"}
+{"at":"2026-12-22T21:48:58.632Z","runId":"20261222-214657-5832","agent":"tower","event":"heartbeat","polls":1,"reached":true,"waiting":0,"done":1,"minutesLeft":388}
+{"at":"2026-12-22T21:49:06.860Z","runId":"20261222-214657-5832","agent":"announcer","event":"announced","headline":true,"handover":false}
+{"at":"2026-12-22T21:49:06.887Z","runId":"20261222-214657-5832","agent":"tower","event":"shift-end","polls":1,"restarts":0,"flights":1,"headline":"1 red pull request. 0 repaired, 1 needs you."}
