@@ -47,10 +47,12 @@ test('the GitHub on disk answers everything the real client asks', async (t) => 
   const [flight, ...others] = await github.listFlights();
   assert.deepEqual([flight.id, flight.failedChecks, others], ['pr7-aaaaaaaa', ['unit tests'], []]);
   assert.equal(await github.isCurrent(flight), true);
-  assert.deepEqual(await github.checksFor(SHA), { state: 'none', failed: [] });
+  assert.deepEqual(await github.checksFor(SHA), { state: 'failed', failed: ['unit tests'], names: ['unit tests'] });
+  assert.deepEqual(await github.waitForChecks({ sha: 'f'.repeat(40), expected: ['unit tests'] }), { state: 'passed', failed: [] });
 
   const fix = { branch: 'redeye/pr7', title: 'Repair', body: 'Done.' };
   const first = await github.openFix(fix);
+  assert.deepEqual([first.isDraft, first.base], [true, 'main']);
   assert.deepEqual(await github.openFix(fix), first);
   await github.commentOnce({ number: 7, marker: 'm', body: 'one' });
   await github.commentOnce({ number: 7, marker: 'm', body: 'two' });

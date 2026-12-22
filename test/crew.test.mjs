@@ -7,6 +7,7 @@ import { createCrew } from '../src/crew.mjs';
 import { run } from '../src/exec.mjs';
 import { Unreachable } from '../src/flight.mjs';
 import { createGit } from '../src/git.mjs';
+import { createScrub } from '../src/scrub.mjs';
 import { ProviderUnavailable } from '../src/tirion.mjs';
 import { ADVICE, BASE, configOf, createWorld, DIFF, failing, flightOf, HEAD, passing, TIP } from './fixtures/fake-world.mjs';
 
@@ -18,7 +19,7 @@ function setup(t, scenario, change = {}) {
   const config = configOf(root, change);
   const events = [];
   const newCrew = (options) => createCrew({
-    ...options, config, stateDir: config.stateDir, shiftDir: join(root, 'shift'), log: (...event) => events.push(event), ...world.parts,
+    ...options, config, scrub: createScrub({ root }), stateDir: config.stateDir, shiftDir: join(root, 'shift'), log: (...event) => events.push(event), ...world.parts,
     recall: async (clues) => (scenario?.lessons ? [...scenario.lessons, clues.join(' ')] : []),
     readLog: () => events.map(([agent, event, data]) => ({ agent, event, ...data })),
   });
@@ -42,11 +43,13 @@ test('a PR that broke a test is repaired, proven, reviewed, published and linked
   assert.deepEqual(file.gate, { state: 'passed', conditions: [] });
 
   assert.deepEqual(names().filter((name) => name !== 'checkout'), [
-    'sync', 'test', 'test', 'test', 'navigate', 'repair', 'commit', 'test', 'review', 'push', 'open', 'gate', 'comment',
+    'sync', 'test', 'test', 'test', 'navigate', 'repair', 'commit', 'test', 'review', 'push', 'open', 'gate', 'checks', 'comment',
   ]);
   assert.deepEqual(world.named('test').map(({ detail }) => detail), [HEAD, HEAD, BASE, commit]);
   assert.deepEqual(world.named('push')[0].detail, { sha: commit, branch: 'redeye/pr7-aaaaaaaa' });
   assert.deepEqual(world.named('gate')[0].detail, { pullRequest: 100, sha: commit });
+  assert.deepEqual(world.named('checks')[0].detail, { sha: commit, expected: ['lint', 'unit'] });
+  assert.deepEqual(file.ci, { sha: commit, alsoRedOnBase: [] });
   const { number, marker, body } = world.named('comment')[0].detail;
   assert.deepEqual([number, marker], [7, 'pr7-aaaaaaaa']);
   assert.match(body, /pull\/100/);
@@ -361,7 +364,7 @@ test('without publishing the flight is cleared, and nothing leaves this machine'
   const { world, fly } = setup(t, {}, { publish: false });
   const file = await fly();
   assert.deepEqual([file.status, file.fix, file.gate], ['cleared', null, null]);
-  for (const name of ['push', 'open', 'gate', 'comment']) assert.equal(world.named(name).length, 0, name);
+  for (const name of ['push', 'open', 'gate', 'checks', 'comment']) assert.equal(world.named(name).length, 0, name);
 });
 
 test('a PR that moved on before publishing is rebooked', async (t) => {
@@ -416,6 +419,77 @@ test('a fix PR that somebody closed is left alone', async (t) => {
   assert.match(file.why, /closed the fix PR/);
 });
 
+for (const [title, change] of [['is no longer a draft', { fixIsDraft: false }], ['has another base', { fixBase: 'release' }]]) {
+  test(`a fix PR that ${title} is left alone`, async (t) => {
+    const { world, fly } = setup(t, change);
+    const file = await fly();
+    assert.deepEqual([file.status, file.why], ['diverted', 'Somebody changed the fix PR, so Redeye leaves it alone.']);
+    assert.equal(file.fix.number, 100);
+    assert.equal(world.named('gate').length + world.named('comment').length, 0);
+  });
+}
+
+const redOn = (...failed) => ({ state: 'failed', failed });
+
+test('a check that is red on the fix and on the base too does not stop the landing, and the comment names it', async (t) => {
+  const { world, fly } = setup(t, { fixChecks: [redOn('3.8')], tipChecks: ['3.8', 'other'] });
+  const file = await fly();
+  assert.deepEqual([file.status, file.ci], ['landed', { sha: '1'.repeat(40), alsoRedOnBase: ['3.8'] }]);
+  assert.match(world.named('comment')[0].detail.body, /red on the fix are red on the base too: `3\.8`\./);
+});
+
+test('a check that is red on the fix alone refuses the repair, and the next order names it', async (t) => {
+  const { world, fly } = setup(t, { fixChecks: [redOn('3.8', 'lint'), { state: 'passed', failed: [] }], tipChecks: ['3.8'] });
+  const file = await fly();
+  assert.equal(file.status, 'landed');
+  const [first] = file.repairs;
+  assert.deepEqual([first.refusedBy, first.reasons], ['Dispatcher', ["GitHub's checks are red on the fix, but not on the base: lint."]]);
+  assert.match(world.named('repair')[1].detail.order, /not on the base: lint\./);
+  assert.deepEqual(file.ci, { sha: '2'.repeat(40), alsoRedOnBase: [] });
+  assert.equal(world.named('comment').length, 1);
+});
+
+test('checks that stay red on the fix, or never finish, never land', async (t) => {
+  const stubborn = setup(t, { fixChecks: [redOn('lint')] });
+  const refused = await stubborn.fly();
+  assert.deepEqual([refused.status, refused.ci, refused.repairs.length], ['diverted', null, 2]);
+  assert.match(refused.why, /lint/);
+  const silent = setup(t, { fixChecks: [{ state: 'timeout', failed: [] }] });
+  const file = await silent.fly();
+  assert.deepEqual([file.status, file.why, file.ci], ['diverted', "GitHub's checks gave no verdict in time.", null]);
+  for (const { world } of [stubborn, silent]) assert.equal(world.named('comment').length, 0);
+});
+
+test('a PR that moved on while the gate ran is rebooked without a comment', async (t) => {
+  const { world, fly } = setup(t, { current: [true, false] });
+  assert.equal((await fly()).status, 'rebooked');
+  assert.deepEqual([world.named('gate').length, world.named('comment').length], [1, 0]);
+});
+
+// Assembled at run time so secret scanners do not flag this file. The second name is cut inside its token.
+const TOKEN = `ghp_${'a'.repeat(36)}`;
+const LEAKS = [`reads C:\\Users\\amy\\app with ${TOKEN}`, `${'x'.repeat(185)} ${TOKEN}`];
+
+test('neither a token nor a local path gets into the fix PR or the comment', async (t) => {
+  const inherited = LEAKS.map((name) => `old ${name}`);
+  const withLeaks = (run) => ({ ...run, passed: [...run.passed, ...LEAKS] });
+  const runs = { [HEAD]: failing(...LEAKS, ...inherited), [BASE]: withLeaks(failing(...inherited)), fix: withLeaks(failing(...inherited)) };
+  const { world, fly } = setup(t, { runs, fixChecks: [redOn(...LEAKS)], tipChecks: LEAKS });
+  assert.equal((await fly()).status, 'landed');
+  for (const call of ['open', 'comment']) {
+    const { body } = world.named(call)[0].detail;
+    assert.match(body, /reads ~\\app with \*\*\*/, call);
+    assert.doesNotMatch(body, /ghp_|amy/, call);
+  }
+});
+
+test('what the Reviewer and the checks say is scrubbed before it is cut short', async (t) => {
+  const reason = `${'x'.repeat(490)} ${TOKEN}`;
+  const refused = await setup(t, { answers: [JSON.stringify({ honest: false, reason })] }).fly();
+  const red = await setup(t, { fixChecks: [redOn(...LEAKS)] }).fly();
+  for (const { repairs } of [refused, red]) assert.doesNotMatch(repairs[0].reasons.join(' '), /ghp_/);
+});
+
 const lost = new ProviderUnavailable('usage limit');
 const down = new Error('connect ETIMEDOUT');
 
@@ -426,6 +500,7 @@ for (const [title, scenario, kind, repeated] of [
   ['a failed fetch', { sync: [down, null] }, Unreachable, 'sync'],
   ['a failed push', { push: [down, null] }, Unreachable, 'push'],
   ['a failed gate request', { gates: [down, { state: 'passed', conditions: [] }] }, Unreachable, 'gate'],
+  ['a failed look at the checks', { fixChecks: [down, { state: 'passed', failed: [] }] }, Unreachable, 'checks'],
   ['a failed comment', { comment: [down, null] }, Unreachable, 'comment'],
 ]) {
   test(`${title} stops the flight, and a new crew goes on with that step`, async (t) => {
@@ -575,7 +650,7 @@ test('a flight that an older Redeye began goes on, with the defaults of the newe
   world.plan.answers = ['{"honest": true, "reason": "ok"}'];
   const file = await fly();
   assert.equal(file.status, 'landed');
-  assert.deepEqual([file.notes, file.ci, file.stillRed, file.effects, file.repairs[0].patch], [[], null, [], [], '']);
+  assert.deepEqual([file.notes, file.stillRed, file.effects, file.repairs[0].patch], [[], [], [], '']);
   assert.equal(world.named('repair').length, 1);
 });
 

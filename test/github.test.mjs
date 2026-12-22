@@ -87,9 +87,10 @@ test('listFlights includes forks only when asked', async () => {
 const fix = { flight: { id: 'pr1-a1b2c3d4' }, branch: 'redeye/pr1', title: 'Fix', body: 'why\n"quoted"' };
 
 test('openFix returns an existing PR in any state without creating', async () => {
-  const existing = { number: 5, url: 'u', state: 'CLOSED', isCrossRepository: false };
+  const existing = { number: 5, url: 'u', state: 'CLOSED', isDraft: false, baseRefName: 'old', isCrossRepository: false };
   const { github, calls } = fake([existing]);
-  assert.deepEqual(await github.openFix(fix), { number: 5, url: 'u', state: 'CLOSED' });
+  assert.deepEqual(await github.openFix(fix), { number: 5, url: 'u', state: 'CLOSED', isDraft: false, base: 'old' });
+  assert.equal(calls[0].args.at(-1), 'number,url,state,isDraft,baseRefName,isCrossRepository');
   assert.equal(calls.length, 1);
   assert.ok(calls[0].args.includes('all'));
 });
@@ -97,7 +98,8 @@ test('openFix returns an existing PR in any state without creating', async () =>
 test('openFix creates a draft with the body on stdin, ignoring a fork branch of the same name', async () => {
   const fork = { number: 4, url: 'u', state: 'OPEN', isCrossRepository: true };
   const { github, calls } = fake([fork], 'https://github.com/acme/app/pull/12\n');
-  assert.deepEqual(await github.openFix(fix), { number: 12, url: 'https://github.com/acme/app/pull/12', state: 'OPEN' });
+  const opened = { number: 12, url: 'https://github.com/acme/app/pull/12', state: 'OPEN', isDraft: true, base: 'main' };
+  assert.deepEqual(await github.openFix(fix), opened);
   const { args, input } = calls[1];
   assert.ok(args.includes('--draft'));
   assert.equal(args[args.indexOf('--body-file') + 1], '-');
@@ -149,11 +151,11 @@ const statuses = (...list) => [{ statuses: list }];
 const rest = (name, conclusion, status = 'completed') => ({ name, status, conclusion });
 
 for (const [title, checkRuns, commitStatuses, expected] of [
-  ['none', runs(), statuses(), { state: 'none', failed: [] }],
-  ['passed', runs(rest('a', 'success')), statuses({ context: 's', state: 'success' }), { state: 'passed', failed: [] }],
-  ['failed', runs(rest('b', 'failure')), statuses({ context: 'a', state: 'error' }), { state: 'failed', failed: ['a', 'b'] }],
-  ['pending run', runs(rest('b', 'failure'), rest('c', null, 'in_progress')), statuses(), { state: 'pending', failed: ['b'] }],
-  ['pending status', runs(), statuses({ context: 's', state: 'pending' }), { state: 'pending', failed: [] }],
+  ['none', runs(), statuses(), { state: 'none', failed: [], names: [] }],
+  ['passed', runs(rest('a', 'success')), statuses({ context: 's', state: 'success' }), { state: 'passed', failed: [], names: ['a', 's'] }],
+  ['failed', runs(rest('b', 'failure')), statuses({ context: 'a', state: 'error' }), { state: 'failed', failed: ['a', 'b'], names: ['a', 'b'] }],
+  ['pending run', runs(rest('b', 'failure'), rest('c', null, 'in_progress')), statuses(), { state: 'pending', failed: ['b'], names: ['b', 'c'] }],
+  ['pending status', runs(), statuses({ context: 's', state: 'pending' }), { state: 'pending', failed: [], names: ['s'] }],
 ]) {
   test(`checksFor reports ${title}`, async () => {
     const { github } = fake(checkRuns, commitStatuses);
@@ -167,6 +169,43 @@ test('checksFor rejects anything but a 40 hex sha', async () => {
     await assert.rejects(github.checksFor(sha), /sha/);
   }
   assert.equal(calls.length, 0);
+});
+
+/** A GitHub whose checks are at the next of `polls` each time it is asked, and a clock that only moves in a sleep. */
+function waiting(...polls) {
+  const naps = [];
+  let time = 0;
+  const run = async (_, args) => {
+    if (args.at(-1).includes('/status?')) return JSON.stringify(statuses());
+    return JSON.stringify(runs(...(polls.length > 1 ? polls.shift() : polls[0])));
+  };
+  const sleep = async (ms) => {
+    naps.push(ms);
+    time += ms;
+  };
+  return { naps, github: createGithub({ repo: 'acme/app', base: 'main', run, sleep, now: () => time }) };
+}
+
+test('waitForChecks waits until every expected check has finished', async () => {
+  const { naps, github } = waiting(
+    [], [rest('lint', 'success')], [rest('lint', 'success'), rest('unit', null, 'in_progress')], [rest('lint', 'success'), rest('unit', 'failure')],
+  );
+  assert.deepEqual(await github.waitForChecks({ sha: SHA, expected: ['lint', 'unit'] }), { state: 'failed', failed: ['unit'] });
+  assert.deepEqual(naps, [15_000, 15_000, 15_000]);
+});
+
+test('waitForChecks takes no silence for a pass, and gives up in the end', async () => {
+  for (const [poll, expected] of [[[], []], [[], ['unit']], [[rest('lint', 'success')], ['unit']], [[rest('unit', null, 'queued')], ['unit']]]) {
+    const { naps, github } = waiting(poll);
+    assert.deepEqual(await github.waitForChecks({ sha: SHA, expected, timeoutMs: 40_000 }), { state: 'timeout', failed: [] });
+    assert.deepEqual(naps, [15_000, 15_000, 10_000]);
+  }
+});
+
+test('waitForChecks passes at once when all is green, also with a check that the PR did not have', async () => {
+  const { naps, github } = waiting([rest('lint', 'success'), rest('new', 'skipped')]);
+  assert.deepEqual(await github.waitForChecks({ sha: SHA, expected: ['lint'] }), { state: 'passed', failed: [] });
+  assert.deepEqual(naps, []);
 });
 
 const job = (id, name, conclusion = 'failure') => ({ id, ...rest(name, conclusion) });

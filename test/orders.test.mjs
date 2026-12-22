@@ -4,6 +4,10 @@ import {
   fixPullRequest, landedComment, navigatorRequest, oneLine, readAdvice, readReview, REVIEWER, reviewRequest, workOrder,
 } from '../src/orders.mjs';
 
+const flight = { number: 7, url: 'https://github.com/acme/app/pull/7', sha: 'a'.repeat(40) };
+const commit = 'f'.repeat(40);
+const fix = { number: 9, url: 'https://github.com/acme/app/pull/9', sha: commit };
+
 const file = {
   title: 'Change', failures: ['adds'], messages: { adds: 'expected 3' }, issues: [], reasons: [],
   changes: { text: 'the diff', paths: ['src/add.mjs'] }, diff: 'the fix',
@@ -73,17 +77,17 @@ test('advice and lessons are fenced in as data, and lessons are cut', () => {
 });
 
 test('a test name cannot mention anybody or leave its code span in the fix PR', () => {
-  const { title, body } = fixPullRequest({ number: 7, failures: ['`@amy`\n# hi'], issues: [], ran: 3, session: 's1' });
+  const { title, body } = fixPullRequest({ flight, commit, failures: ['`@amy`\n# hi'], issues: [], ran: 3, session: 's1' });
   assert.equal(title, 'Repair the failing tests of #7');
   assert.ok(body.includes('- ` @amy # hi`'));
-  const gate = fixPullRequest({ number: 7, failures: [], issues: ['a.mjs:1 S1: x'], ran: 3, session: 's1' });
+  const gate = fixPullRequest({ flight, commit, failures: [], issues: ['a.mjs:1 S1: x'], ran: 3, session: 's1' });
   assert.match(gate.title + gate.body, /SonarQube findings[^]+a\.mjs:1 S1: x/);
 });
 
 test('the fix PR and the comment name what is still red on the base too', () => {
-  const fix = { number: 9, url: 'https://github.com/acme/app/pull/9', sha: 'f'.repeat(40) };
   const textsWith = (stillRed) => [
-    fixPullRequest({ number: 7, failures: ['A'], issues: [], ran: 3, session: 's1', stillRed }).body, landedComment({ fix, repairs: [1], stillRed }),
+    fixPullRequest({ flight, commit, failures: ['A'], issues: [], ran: 3, session: 's1', stillRed }).body,
+    landedComment({ flight, fix, repairs: [1], stillRed }),
   ];
   for (const text of textsWith(['B'])) assert.match(text, /^Still red, and red on the base too: `B`\.$/m);
   for (const text of textsWith(['`@amy`'])) assert.ok(text.includes('too: ` @amy `.'), text);
@@ -93,7 +97,22 @@ test('the fix PR and the comment name what is still red on the base too', () => 
 });
 
 test('the comment links the fix and counts the attempts', () => {
-  const fix = { number: 9, url: 'https://github.com/acme/app/pull/9', sha: 'f'.repeat(40) };
-  assert.match(landedComment({ fix, repairs: [1] }), /#9: https:[^]+1 attempt\./);
-  assert.match(landedComment({ fix, repairs: [1, 2] }), /2 attempts\./);
+  assert.match(landedComment({ flight, fix, repairs: [1] }), /#9: https:[^]+1 attempt\./);
+  assert.match(landedComment({ flight, fix, repairs: [1, 2] }), /2 attempts\./);
+});
+
+test('the fix PR and the comment link the repair alone, and say whose changes the draft holds too', () => {
+  const { body } = fixPullRequest({ flight, commit, failures: ['A'], issues: [], ran: 3, session: 's1' });
+  const comment = landedComment({ flight, fix, repairs: [1] });
+  for (const text of [body, comment]) assert.ok(text.includes(`https://github.com/acme/app/compare/${flight.sha}...${commit}\n`), text);
+  assert.match(body, /draft also contains the author's own changes/);
+  assert.match(comment, /draft also contains your own changes/);
+  assert.ok(body.includes('A separate Tirion session, which could not edit anything, read the diff and called it honest.'));
+});
+
+test('the comment says what is known about the checks of GitHub', () => {
+  const commentWith = (ci) => landedComment({ flight, fix, repairs: [1], ci });
+  assert.match(commentWith({ sha: commit, alsoRedOnBase: ['3.8'] }), /^GitHub's checks that are red on the fix are red on the base too: `3\.8`\.$/m);
+  assert.match(commentWith({ sha: commit, alsoRedOnBase: [] }), /^None of GitHub's checks is red on the fix\.$/m);
+  assert.match(commentWith(null), /^GitHub's checks on the fix: not checked\.$/m);
 });

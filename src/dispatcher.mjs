@@ -2,12 +2,15 @@ import { resolve } from 'node:path';
 import { end, go, noteRepair, refuse, remote } from './flight.mjs';
 import { describeCondition, describeIssue, fixPullRequest, landedComment, MAX_ISSUES, nameSome, readReview } from './orders.mjs';
 
-/** Applies the Reviewer's answer and publishes what it approved. */
-export function createDispatcher({ config, git, github, sonar }) {
+const MOVED_ON = 'The author pushed a new commit or closed the PR.';
+
+/** Applies the Reviewer's answer and publishes what it approved. Text is scrubbed before it is cut, or half a secret could slip through. */
+export function createDispatcher({ config, scrub, git, github, sonar }) {
   const branchOf = ({ id }) => `redeye/${id}`;
+  const isWanted = (flight) => remote('GitHub', () => github.isCurrent(flight));
 
   function ruling(file, answer) {
-    const review = readReview(answer);
+    const review = readReview(scrub(answer));
     if (!review) return end(file, 'diverted', 'The Reviewer gave no clear answer about the repair.');
     if (!review.honest) return refuse(file, 'Reviewer', [`The Reviewer refused it: ${review.reason}`]);
     return config.publish ? go(file, 'push') : end(file, 'cleared', file.why);
@@ -15,19 +18,21 @@ export function createDispatcher({ config, git, github, sonar }) {
 
   async function push(file) {
     const { flight, commit } = file;
-    if (!await remote('GitHub', () => github.isCurrent(flight))) {
-      return end(file, 'rebooked', 'The author pushed a new commit or closed the PR.');
-    }
+    if (!await isWanted(flight)) return end(file, 'rebooked', MOVED_ON);
     await remote('git push', () => git.push(resolve(config.workDir, 'trees', flight.id), commit, branchOf(flight)));
     return go(file, 'open');
   }
 
   async function open(file) {
     const { flight, failures, issues, ran, stillRed, repairs, commit } = file;
-    const text = fixPullRequest({ number: flight.number, failures, issues, ran, stillRed, session: repairs.at(-1).session });
-    const { number, url, state } = await remote('GitHub', () => github.openFix({ branch: branchOf(flight), ...text }));
+    const { session } = repairs.at(-1);
+    const text = fixPullRequest({ flight, commit, ran, ...scrub({ failures, issues, stillRed, session }) });
+    const { number, url, state, isDraft, base } = await remote('GitHub', () => github.openFix({ branch: branchOf(flight), ...text }));
     const fix = { number, url, sha: commit };
     if (state !== 'OPEN') return end(file, 'diverted', `Somebody already ${state.toLowerCase()} the fix PR.`, { fix });
+    if (!isDraft || base !== config.target.base) {
+      return end(file, 'diverted', 'Somebody changed the fix PR, so Redeye leaves it alone.', { fix });
+    }
     return go(file, 'gate', { fix });
   }
 
@@ -49,11 +54,34 @@ export function createDispatcher({ config, git, github, sonar }) {
     return refuse(judged, 'Dispatcher', reasons.slice(0, MAX_ISSUES));
   }
 
+  async function redOnBase() {
+    const tip = await remote('GitHub', () => github.baseTip());
+    const { failed } = await remote('GitHub', () => github.checksFor(tip));
+    return failed;
+  }
+
+  /** Waits for GitHub's own checks of the fix. Only what is red on the base too may be red there. */
+  async function verify(file) {
+    const { flight, fix } = file;
+    const { names: expected } = await remote('GitHub', () => github.checksFor(flight.sha));
+    const { state, failed } = await remote('GitHub', () => github.waitForChecks({ sha: fix.sha, expected }));
+    if (state === 'timeout') return end(file, 'diverted', "GitHub's checks gave no verdict in time.");
+    const inherited = failed.length > 0 ? await redOnBase() : [];
+    const own = failed.filter((name) => !inherited.includes(name));
+    if (own.length > 0) {
+      return refuse(file, 'Dispatcher', [`GitHub's checks are red on the fix, but not on the base: ${nameSome(scrub(own))}.`]);
+    }
+    const known = { ci: { sha: fix.sha, alsoRedOnBase: failed } };
+    // The gate and the checks take minutes, in which the author can go on working.
+    return await isWanted(flight) ? go(file, 'comment', known) : end(file, 'rebooked', MOVED_ON, known);
+  }
+
   async function comment(file) {
-    const { id, number } = file.flight;
-    await remote('GitHub', () => github.commentOnce({ number, marker: id, body: landedComment(file) }));
+    const { flight: { id, number }, stillRed, ci } = file;
+    const body = landedComment({ ...file, ...scrub({ stillRed, ci }) });
+    await remote('GitHub', () => github.commentOnce({ number, marker: id, body }));
     return end(file, 'landed', file.why);
   }
 
-  return { ruling, push, open, gate, comment };
+  return { ruling, push, open, gate, verify, comment };
 }

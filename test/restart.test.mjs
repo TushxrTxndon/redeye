@@ -41,8 +41,8 @@ for (const [command, stops, repeated] of [
   ],
   [
     'watch',
-    ['before:test', 'after:navigate', 'before:commit', 'after:review', 'before:push', 'before:comment', 'before:announce'],
-    ['navigate', 'review'],
+    ['before:test', 'after:navigate', 'before:commit', 'after:review', 'before:push', 'after:checks', 'before:announce'],
+    ['navigate', 'review', 'checks'],
   ],
 ]) {
   test(`${command}, killed ${stops.length} times in one flight, finishes it once`, async (t) => {
@@ -62,7 +62,7 @@ for (const [command, stops, repeated] of [
     assert.deepEqual([flights.length, result.status, result.repairs.length, result.resumes], [1, 'landed', 1, resumes]);
 
     const world = createWorld(root);
-    for (const name of ['navigate', 'repair', 'commit', 'review', 'push', 'open', 'gate', 'comment', 'announce']) {
+    for (const name of ['navigate', 'repair', 'commit', 'review', 'push', 'open', 'gate', 'checks', 'comment', 'announce']) {
       assert.equal(world.named(name).length, repeated.includes(name) ? 2 : 1, name);
     }
     assert.deepEqual(world.named('test').map(({ detail }) => detail), [HEAD, HEAD, BASE, '1'.repeat(40)]);

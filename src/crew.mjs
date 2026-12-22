@@ -24,6 +24,7 @@ const DESCRIPTIONS = {
   'dispatcher-push': 'Pushes the fix to its own branch',
   'dispatcher-open': 'Opens the draft PR',
   'dispatcher-gate': 'Waits for the SonarQube gate',
+  'dispatcher-verify': 'Waits for the checks of GitHub on the fix',
   'dispatcher-comment': 'Links the fix on the original PR',
   'tower-debrief': 'Ends the flight or orders another repair',
 };
@@ -43,11 +44,12 @@ const ROUTES = [
   ['reviewer-ruling', 'push', 'dispatcher-push'],
   ['dispatcher-push', 'open', 'dispatcher-open'],
   ['dispatcher-open', 'gate', 'dispatcher-gate'],
-  ['dispatcher-gate', 'comment', 'dispatcher-comment'],
+  ['dispatcher-gate', 'comment', 'dispatcher-verify'],
+  ['dispatcher-verify', 'comment', 'dispatcher-comment'],
 ];
 const DEBRIEFED = [
   'inspector-head', 'inspector-rerun', 'inspector-base', 'inspector-checks', 'navigator-plan', 'mechanic-guard', 'inspector-proof',
-  'reviewer-ruling', 'dispatcher-push', 'dispatcher-open', 'dispatcher-gate', 'dispatcher-comment',
+  'reviewer-ruling', 'dispatcher-push', 'dispatcher-open', 'dispatcher-gate', 'dispatcher-verify', 'dispatcher-comment',
 ];
 // A step gets the output of the one before it. These need more than that.
 const ARGUMENTS = {
@@ -92,9 +94,10 @@ function fileOf(checkpoint) {
  * are in the log already.
  */
 export function createCrew({
-  config, stateDir, shiftDir, imageId = null, log, git, github, sonar, runTests, mechanic, thinker, recall = async () => [], readLog = () => [],
+  config, scrub, stateDir, shiftDir, imageId = null, log, git, github, sonar, runTests, mechanic, thinker,
+  recall = async () => [], readLog = () => [],
 }) {
-  const parts = { config, stateDir, imageId, log, git, github, sonar, runTests, mechanic, recall };
+  const parts = { config, scrub, stateDir, imageId, log, git, github, sonar, runTests, mechanic, recall };
   const inspector = createInspector(parts);
   const navigator = createNavigator(parts);
   const repairs = createRepairs(parts);
@@ -114,6 +117,7 @@ export function createCrew({
     'dispatcher-push': dispatcher.push,
     'dispatcher-open': dispatcher.open,
     'dispatcher-gate': dispatcher.gate,
+    'dispatcher-verify': dispatcher.verify,
     'dispatcher-comment': dispatcher.comment,
     'tower-debrief': debrief(config),
   };

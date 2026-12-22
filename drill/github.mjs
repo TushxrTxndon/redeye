@@ -16,7 +16,7 @@ const describeComment = ({ id, pr, author, body }) => ({ id, body, user: { login
 function describePr(pr) {
   return {
     number: pr.number, title: pr.title, url: urlOf(pr), author: { login: pr.author }, state: pr.state, headRefName: pr.headRefName,
-    headRefOid: pr.headRefOid, isDraft: Boolean(pr.draft), isCrossRepository: false, statusCheckRollup: pr.checks ?? [],
+    headRefOid: pr.headRefOid, isDraft: Boolean(pr.draft), baseRefName: pr.baseRefName, isCrossRepository: false, statusCheckRollup: pr.checks ?? [],
   };
 }
 
@@ -62,12 +62,19 @@ const listComments = (root, pr) =>
 const tipOf = async (root, branch) =>
   JSON.stringify({ sha: await git([`--git-dir=${pathsOf(root).origin}`, 'rev-parse', `refs/heads/${branch}`]) });
 
+/** The checks of a pull request are as its file says. On any other commit the same checks have run, and are green. */
+function listChecks(root, sha) {
+  const { prs } = readGithub(root);
+  const green = prs.flatMap(({ checks = [] }) => checks).map((check) => ({ ...check, conclusion: 'SUCCESS' }));
+  return JSON.stringify([{ check_runs: prs.find(({ headRefOid }) => headRefOid === sha)?.checks ?? green }]);
+}
+
 // [method, path below the repository, answer]
 const API = [
   ['GET', /^issues\/(\d+)\/comments$/, listComments],
   ['POST', /^issues\/(\d+)\/comments$/, addComment],
   ['PATCH', /^issues\/comments\/(\d+)$/, editComment],
-  ['GET', /^commits\/[0-9a-f]{40}\/check-runs$/, () => JSON.stringify([{ check_runs: [] }])],
+  ['GET', /^commits\/([0-9a-f]{40})\/check-runs$/, listChecks],
   ['GET', /^commits\/[0-9a-f]{40}\/status$/, () => JSON.stringify([{ statuses: [] }])],
   ['GET', /^commits\/([\w.-]+)$/, tipOf],
 ];

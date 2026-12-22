@@ -215,7 +215,7 @@ export async function runShift({
         await world.mechanic.ready;
         const lessons = createLessons({ stateDir, repo: config.target.repo, scrub, log });
         const readLog = () => readEvents(join(config.runsDir, `${state.shift.runId}.jsonl`));
-        const crew = createCrew({ config, stateDir, shiftDir, imageId, log, readLog, recall: lessons.recall, ...world });
+        const crew = createCrew({ config, scrub, stateDir, shiftDir, imageId, log, readLog, recall: lessons.recall, ...world });
         const say = createAnnouncer({ shiftDir, thinker: world.thinker, log });
         const announce = async (results) => scrub(await say(scrub(results)));
         const report = () => writeReport({ config, state, scrub, now: now() });

@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { oneLine } from './orders.mjs';
 
 const REPO = /^[A-Za-z0-9][A-Za-z0-9-]*\/[\w.-]+$/;
@@ -32,10 +33,12 @@ function isPending(check) {
   return isContext(check) ? PENDING_STATES.has(upper(check.state)) : upper(check.status) !== 'COMPLETED';
 }
 
-function redNames(checks) {
-  const names = checks.filter(isRed).map((check) => (isContext(check) ? check.context : check.name));
+function namesOf(checks) {
+  const names = checks.map((check) => (isContext(check) ? check.context : check.name));
   return [...new Set(names)].sort((a, b) => a.localeCompare(b));
 }
+
+const redNames = (checks) => namesOf(checks.filter(isRed));
 
 function toFlight(pr) {
   return {
@@ -71,7 +74,7 @@ function noteIn({ annotation_level: level, message }) {
 
 const normalise = (text) => text.replaceAll('\r\n', '\n').trimEnd();
 
-export function createGithub({ repo, base, run }) {
+export function createGithub({ repo, base, run, sleep = delay, now = Date.now }) {
   ensure(validRepo(repo), `repo must be owner/name, got ${JSON.stringify(repo)}`);
 
   const gh = (args, input) => run('gh', args, input === undefined ? {} : { input });
@@ -92,11 +95,15 @@ export function createGithub({ repo, base, run }) {
 
   async function openFix({ branch, title, body }) {
     const found = await ghJson([
-      'pr', 'list', '--repo', repo, '--head', branch, '--state', 'all', '--json', 'number,url,state,isCrossRepository',
+      'pr', 'list', '--repo', repo, '--head', branch, '--state', 'all',
+      '--json', 'number,url,state,isDraft,baseRefName,isCrossRepository',
     ]);
     // --head matches the branch name alone, so a fork's branch of the same name shows up too.
     const existing = found.find((pr) => !pr.isCrossRepository);
-    if (existing) return { number: existing.number, url: existing.url, state: existing.state };
+    if (existing) {
+      const { number, url, state, isDraft, baseRefName } = existing;
+      return { number, url, state, isDraft, base: baseRefName };
+    }
 
     const output = await gh(
       ['pr', 'create', '--repo', repo, '--draft', '--base', base, '--head', branch, '--title', title, '--body-file', '-'],
@@ -105,7 +112,7 @@ export function createGithub({ repo, base, run }) {
     const url = output.trim().split('\n').at(-1).trim();
     const number = Number(url.split('/').at(-1));
     ensure(Number.isInteger(number) && number > 0, `gh pr create returned no PR URL: ${JSON.stringify(output)}`);
-    return { number, url, state: 'OPEN' };
+    return { number, url, state: 'OPEN', isDraft: true, base };
   }
 
   async function commentOnce({ number, marker, body }) {
@@ -131,7 +138,20 @@ export function createGithub({ repo, base, run }) {
     const runs = await runsOf(sha);
     const statuses = (await pages(`commits/${sha}/status`)).flatMap((page) => page.statuses);
     const checks = [...runs, ...statuses];
-    return { state: checkState(checks), failed: redNames(checks) };
+    return { state: checkState(checks), failed: redNames(checks), names: namesOf(checks) };
+  }
+
+  /** Waits until every check of `sha` has finished, and each one that is `expected` is among them. */
+  async function waitForChecks({ sha, expected, timeoutMs = 900_000, everyMs = 15_000 }) {
+    const deadline = now() + timeoutMs;
+    for (;;) {
+      const { state, failed, names } = await checksFor(sha);
+      const isSettled = state === 'passed' || state === 'failed';
+      if (isSettled && expected.every((name) => names.includes(name))) return { state, failed };
+      const left = deadline - now();
+      if (left <= 0) return { state: 'timeout', failed };
+      await sleep(Math.min(everyMs, left));
+    }
   }
 
   /** Why the red jobs with these names failed on `sha`, in GitHub's words. A commit status has no such notes. */
@@ -161,5 +181,5 @@ export function createGithub({ repo, base, run }) {
     return pr.state === 'OPEN' && pr.headRefOid === sha;
   }
 
-  return { listFlights, openFix, commentOnce, checksFor, failureNotes, baseTip, isCurrent };
+  return { listFlights, openFix, commentOnce, checksFor, waitForChecks, failureNotes, baseTip, isCurrent };
 }

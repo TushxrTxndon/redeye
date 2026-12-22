@@ -31,11 +31,12 @@ const STEPS = new Map([
   ['mechanic-repair', { during: 'In repair', doing: 'Tirion is repairing' }],
   ['mechanic-guard', { during: 'In repair', doing: 'Checking the repair for forbidden edits' }],
   ['inspector-proof', { during: 'Proving', doing: 'Running the tests on a fresh copy of the repair' }],
-  ['reviewer', { during: 'Proving', doing: 'A second model reads the repair' }],
+  ['reviewer', { during: 'Proving', doing: 'A separate session reads the repair' }],
   ['reviewer-ruling', { during: 'Proving', doing: 'Applying the answer of the Reviewer' }],
   ['dispatcher-push', { during: 'At the gate', doing: 'Pushing the repair to a branch of its own' }],
   ['dispatcher-open', { during: 'At the gate', doing: 'Opening the fix PR' }],
   ['dispatcher-gate', { during: 'At the gate', doing: 'Waiting for the SonarQube gate' }],
+  ['dispatcher-verify', { during: 'At the gate', doing: 'Waiting for the checks of GitHub on the repair' }],
   ['dispatcher-comment', { during: 'At the gate', doing: 'Linking the fix on the original PR' }],
   ['tower-debrief', { doing: 'Debriefing' }],
 ]);

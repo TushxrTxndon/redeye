@@ -58,6 +58,9 @@ const DEFAULTS = {
   diff: DIFF,
   kept: ['src/add.mjs'],
   fixState: 'OPEN',
+  fixIsDraft: true,
+  fixBase: 'main',
+  fixChecks: [{ state: 'passed', failed: [] }],
 };
 
 /** An array is used up one by one and its last entry repeats; anything else is always the same. */
@@ -114,16 +117,25 @@ export function createWorld(root, scenario = {}, onCall = async () => {}) {
     remove: async (name) => rmSync(treeOf(name), { recursive: true, force: true }),
   };
 
+  let looks = 0;
   const github = {
     listFlights: () => act('poll', null, planned('polls')).then((flights) => flights ?? plan.flights),
-    checksFor: async () => ({ state: 'failed', failed: plan.tipChecks }),
+    checksFor: async (sha) =>
+      (sha === TIP ? { state: 'failed', failed: plan.tipChecks, names: plan.tipChecks } : { state: 'failed', failed: ['unit'], names: ['lint', 'unit'] }),
+    waitForChecks: (request) => act('checks', request, planned('fixChecks')),
     baseTip: async () => TIP,
-    isCurrent: async () => plan.current,
+    async isCurrent() {
+      looks += 1;
+      return pick(plan.current, looks - 1);
+    },
     openFix: async ({ branch, title, body }) => {
       const store = join(root, 'fix-prs.json');
       const prs = existsSync(store) ? JSON.parse(readFileSync(store, 'utf8')) : {};
       return act('open', { branch, title, body, existed: branch in prs }, () => {
-        prs[branch] ??= { number: 100 + Object.keys(prs).length, url: 'https://github.com/acme/app/pull/100', state: plan.fixState };
+        prs[branch] ??= {
+          number: 100 + Object.keys(prs).length, url: 'https://github.com/acme/app/pull/100', state: plan.fixState,
+          isDraft: plan.fixIsDraft, base: plan.fixBase,
+        };
         writeFileSync(store, JSON.stringify(prs));
         return prs[branch];
       });

@@ -6,7 +6,7 @@ After `git clone` and `npm ci` it needs no account, no key, no Docker and no net
 **Real:** Redeye's steps, saved state, checks and report; Omega; git, on a tiny repository made for the drill; the tests of
 that repository; the process, which is killed with SIGKILL.
 
-**Stand-ins:** GitHub and the SonarQube gate are files on your disk. Tirion is a small program with one known edit and one
+**Stand-ins:** GitHub and the SonarQube gate are files on your disk; the gate and GitHub's checks are always green on a repair. Tirion is a small program with one known edit and one
 known review. With `--tirion` the installed Tirion does that work, which needs its account and the network.
 
 ## Commands
