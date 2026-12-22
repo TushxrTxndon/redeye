@@ -12,12 +12,24 @@ function check(name, fix, probe) {
   return { name, fix, probe };
 }
 
+/** The id of the image. Docker can fail to find an image by its name for minutes while it still lists it. */
+async function findImage(image, tryRun) {
+  try {
+    return await tryRun('docker', ['image', 'inspect', '--format', '{{.Id}}', image]);
+  } catch (error) {
+    const list = await tryRun('docker', ['image', 'ls', '--no-trunc', '--quiet', image]).catch(() => '');
+    const ids = new Set(list.split('\n').map((line) => line.trim()).filter(Boolean));
+    if (ids.size !== 1) throw error;
+    return [...ids][0];
+  }
+}
+
 function dockerChecks({ target }, tryRun, onImage) {
   if (target.sandbox !== 'docker') return [];
   return [
     check('Docker', 'install Docker and start it', () => tryRun('docker', ['info', '--format', '{{.ServerVersion}}'])),
     check(`Docker image ${target.image}`, `run: docker pull ${target.image} (or build it)`, async () =>
-      onImage(await tryRun('docker', ['image', 'inspect', '--format', '{{.Id}}', target.image]))),
+      onImage(await findImage(target.image, tryRun))),
   ];
 }
 

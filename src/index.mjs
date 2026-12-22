@@ -32,8 +32,8 @@ export function parseArguments([command, ...rest]) {
 
 const connectSonar = ({ sonar: { project, token, host } }) => createSonar({ project, token, host });
 
-/** The real outside world of a shift. */
-function connector({ config, env, run: runProgram, onMechanic }) {
+/** The real outside world of a shift. The tests run in the image `imageId`, so that it cannot change during a night. */
+function connector({ config, imageId, env, run: runProgram, onMechanic }) {
   const { target, workDir } = config;
   return ({ shiftDir, log }) => {
     const mechanic = createMechanic({ config, stateDir: shiftDir, log, env });
@@ -42,7 +42,7 @@ function connector({ config, env, run: runProgram, onMechanic }) {
       github: createGithub({ repo: target.repo, base: target.base, run: runProgram }),
       git: createGit({ repo: target.repo, workDir, run: runProgram }),
       sonar: connectSonar(config),
-      runTests: createSandbox({ target, run: runProgram }),
+      runTests: createSandbox({ target: { ...target, image: imageId ?? target.image }, run: runProgram }),
       mechanic,
       thinker: createThinker({ config, run: runProgram, dir: resolve(workDir, 'thinker'), env }),
     };
@@ -77,7 +77,7 @@ async function fly({ command, pr, config, env, scrub, print, connect, exit, run:
     }
     const { reached, report } = await runShift({
       config, scrub, pr, imageId, command: pr === null ? command : `${command} --pr ${pr}`, echo: true,
-      connect: connect ?? connector({ config, env, run: runProgram, onMechanic: (created) => { mechanic = created; } }),
+      connect: connect ?? connector({ config, imageId, env, run: runProgram, onMechanic: (created) => { mechanic = created; } }),
     });
     print(reached ? `Report: ${report}` : 'GitHub could not be reached. Run the same command again later.');
     return reached ? 0 : 1;

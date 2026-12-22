@@ -96,28 +96,37 @@ test('once --pr works, and a GitHub that is out of reach is exit code 1', async 
   assert.match(said.at(-1), /could not be reached/);
 });
 
-test('the real parts fit together: a red PR goes from gh through git and docker to a report', async (t) => {
+/** The programs behind the real parts: one red PR, and a docker of which `run` fails as `outside.docker` says. */
+function createOutside(answerImage = ready) {
   // Omega encrypts its session store. With a key of its own the test leaves the home folder alone.
   process.env.OMEGA_STORE_KEY = randomBytes(32).toString('base64');
-  const { root, said, start } = setup(t);
   const sha = 'a'.repeat(40);
   const pr = {
     number: 7, title: 'Change', url: 'https://github.com/acme/app/pull/7', author: { login: 'dev' }, headRefName: 'f', headRefOid: sha,
     isCrossRepository: false, statusCheckRollup: [{ name: 'unit', status: 'COMPLETED', conclusion: 'FAILURE' }],
   };
-  const asked = [];
-  let docker = { code: 125, stderr: 'no daemon' };
-  const run = async (command, args) => {
-    asked.push(command);
+  const outside = { asked: new Set(), images: new Set(), docker: { code: 125, stderr: 'no daemon' } };
+  outside.run = async (command, args) => {
+    outside.asked.add(command);
     if (command === 'gh') return JSON.stringify([pr]);
-    if (command === 'docker' && args[0] !== 'run') return ready(command, args);
-    if (command === 'docker') throw Object.assign(new Error('docker is off'), docker);
+    if (command === 'docker' && args[0] !== 'run') return answerImage(command, args);
+    if (command === 'docker') {
+      outside.images.add(args[args.indexOf('-w') + 2]);
+      throw Object.assign(new Error('docker is off'), outside.docker);
+    }
     // The first clone goes to a folder that is renamed when it is complete.
     if (args.includes('clone')) mkdirSync(join(args.at(-1), 'refs'), { recursive: true });
     return `${sha}\n`;
   };
+  return outside;
+}
+
+test('the real parts fit together: a red PR goes from gh through git and docker to a report', async (t) => {
+  const { root, said, start } = setup(t);
+  const outside = createOutside();
+  const { run } = outside;
   assert.equal(await start(['once'], { connect: undefined, run }), 0);
-  assert.deepEqual([...new Set(asked)], ['git', 'gh', 'docker', process.execPath]);
+  assert.deepEqual([...outside.asked], ['git', 'gh', 'docker', process.execPath]);
   const summary = () => {
     const name = readdirSync(join(root, 'runs')).find((entry) => entry.endsWith('-summary.json'));
     return JSON.parse(readFileSync(join(root, 'runs', name), 'utf8'));
@@ -125,12 +134,25 @@ test('the real parts fit together: a red PR goes from gh through git and docker 
   assert.deepEqual(summary().results, [], 'the flight waits for docker');
   assert.ok(!existsSync(join(root, 'state', 'bases')));
 
-  docker = { code: 1, stderr: 'no such script' };
+  outside.docker = { code: 1, stderr: 'no such script' };
   assert.equal(await start(['once'], { connect: undefined, run }), 0, said.at(-1));
   const { shift, results: [{ status, verdict, why }] } = summary();
   assert.deepEqual([shift.command, shift.baseBranch, shift.imageId, shift.restarts], ['once', 'main', IMAGE_ID, 1]);
   assert.deepEqual([status, verdict], ['diverted', 'cannot-run']);
   assert.match(why, /no such script/);
+});
+
+test('the tests run in the image by the id that the doctor found, and by its name when there is no id', async (t) => {
+  const lostName = async (command, args) => {
+    if (args[1] === 'inspect') throw new Error('No such image: node:22');
+    return ready(command, args);
+  };
+  for (const [answerImage, image] of [[ready, IMAGE_ID], [lostName, IMAGE_ID], [async () => '', 'node:22']]) {
+    const { said, start } = setup(t);
+    const { run, images } = createOutside(answerImage);
+    assert.equal(await start(['once'], { connect: undefined, run }), 0, said.at(-1));
+    assert.deepEqual([...images], [image]);
+  }
 });
 
 test('mistakes are told in one message without a stack', async (t) => {
@@ -173,6 +195,29 @@ test('doctor passes when everything answers', async () => {
     'docker image inspect --format {{.Id}} node:22', `${process.execPath} tirion.mjs --version`,
   ]);
   assert.match(describeFindings(findings), /Ready for the night\.$/);
+});
+
+test('doctor looks an image up in the list when docker does not find it by its name', async () => {
+  const other = `sha256:${'e'.repeat(64)}`;
+  const lookUp = async (list) => {
+    const asked = [];
+    const ids = [];
+    const run = async (command, args) => {
+      if (!isInspect(command, args)) return '';
+      asked.push(args.join(' '));
+      if (args[1] === 'inspect') throw new Error('No such image: node:22');
+      return list();
+    };
+    const findings = await examine({ ...good('x'), run, onImage: (id) => ids.push(id) });
+    assert.deepEqual(asked, ['image inspect --format {{.Id}} node:22', 'image ls --no-trunc --quiet node:22']);
+    return { ids, problem: findings.find(({ name }) => name === 'Docker image node:22').problem };
+  };
+  for (const answer of [`${IMAGE_ID}\n`, `${IMAGE_ID}\r\n${IMAGE_ID}\r\n`]) {
+    assert.deepEqual(await lookUp(() => answer), { ids: [IMAGE_ID], problem: null });
+  }
+  for (const list of [() => '', () => '\n', () => `${IMAGE_ID}\n${other}\n`, () => { throw new Error('no daemon'); }]) {
+    assert.deepEqual(await lookUp(list), { ids: [], problem: 'No such image: node:22' });
+  }
 });
 
 test('doctor prints a fix for every problem', async () => {

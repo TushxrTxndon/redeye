@@ -148,6 +148,16 @@ test('a docker that is missing, down or without the image is an outage and not a
   }
 });
 
+test('whether docker is ready is asked of the image that was run', async (t) => {
+  const dir = await workTree(t);
+  const image = `sha256:${'d'.repeat(64)}`;
+  const { calls, run } = fake(dir, { error: failWith('ETIMEDOUT') });
+  await createSandbox({ target: { ...DOCKER, image }, run, parseJunit })(dir);
+  const [started, , inspected] = calls.map(({ args }) => args);
+  assert.equal(started[started.indexOf('-w') + 2], image);
+  assert.deepEqual(inspected, ['image', 'inspect', '--format', '{{.Id}}', image]);
+});
+
 test('the exit code of a suite is never an outage, not even 125', async (t) => {
   const dir = await workTree(t);
   const named = () => ({ ran: 1, failed: ['a'], messages: { a: 'why' }, error: null });
