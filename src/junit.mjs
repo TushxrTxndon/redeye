@@ -127,7 +127,7 @@ function collectCases(xml) {
   return cases;
 }
 
-const unusable = (error) => ({ ran: 0, failed: [], messages: {}, error });
+const unusable = (error) => ({ ran: 0, failed: [], passed: [], messages: {}, error });
 
 // Tests can share an id, and pytest reports a failed teardown as a second case.
 function failureTexts(failures) {
@@ -147,6 +147,11 @@ export function parseJunit(xml) {
   }
   if (!cases.length) return unusable('no tests reported');
   const ran = cases.filter((test) => !test.skipped);
+  if (!ran.length) return unusable('no test ran');
   const texts = failureTexts(ran.filter((test) => test.failed));
-  return { ran: ran.length, failed: [...texts.keys()].sort(byCodeUnit), messages: Object.fromEntries(texts), error: null };
+  const passed = new Set(ran.map(({ id }) => id).filter((id) => !texts.has(id)));
+  return {
+    ran: ran.length, failed: [...texts.keys()].sort(byCodeUnit), passed: [...passed].sort(byCodeUnit),
+    messages: Object.fromEntries(texts), error: null,
+  };
 }

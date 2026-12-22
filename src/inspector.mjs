@@ -7,19 +7,44 @@ import { judge, proves } from './verdict.mjs';
 const MAX_MESSAGES = 20;
 const MAX_PATHS = 100;
 const SONAR_CHECK = /sonar/i;
-const CLEAN = { ran: 0, failed: [], messages: {}, error: null };
+const CLEAN = { ran: 0, failed: [], passed: [], messages: {}, error: null };
+// Goes up when saved test results get another form, so that older ones are not used. 2: with the passed tests.
+const RESULTS_VERSION = 2;
 const FATES = { inherited: 'holding', flaky: 'turbulence', 'cannot-run': 'diverted' };
 
 const messagesOf = (run, failures) =>
   Object.fromEntries(failures.slice(0, MAX_MESSAGES).map((id) => [id, clip(run.messages[id], 1000)]));
 
-/** Finds out what is broken and who broke it, and later proves the repair. */
-export function createInspector({ config, stateDir, log, git, github, sonar, runTests }) {
+/** What the flight's file keeps of a run. The passed tests can be thousands, so they stay out of it. */
+const withoutPassed = ({ ran, failed, messages, error }) => ({ ran, failed, messages, error });
+
+/**
+ * Finds out what is broken and who broke it, and later proves the repair. `imageId` names the Docker image that the
+ * tests run in: what an older image said about a base is not used again.
+ */
+export function createInspector({ config, stateDir, imageId = null, log, git, github, sonar, runTests }) {
   const { base: baseBranch, test, junit, sandbox, image } = config.target;
-  const recipe = JSON.stringify([test, junit, sandbox, image]);
+  const recipe = JSON.stringify([RESULTS_VERSION, test, junit, sandbox, image, imageId]);
 
   async function testCommit(name, sha) {
     return runTests(await git.checkout(name, sha));
+  }
+
+  const evidenceOf = ({ id }) => join(stateDir, 'evidence', `${id}-head.json`);
+
+  /** Runs the head and keeps which tests passed, for the proof of a repair. */
+  async function testHead(name, flight) {
+    const run = await testCommit(name, flight.sha);
+    if (!run.error) writeAtomic(evidenceOf(flight), JSON.stringify({ recipe, passed: run.passed }));
+    return run;
+  }
+
+  /** The head run with its passed tests. If they are not on disk the head is run again, outside the tree of the repair. */
+  async function headBefore({ flight, head: known }) {
+    const saved = readJson(evidenceOf(flight), null);
+    if (saved?.recipe === recipe) return { ...known, passed: saved.passed };
+    const { passed, error } = await testHead(`${flight.id}-proof`, flight);
+    return { ...known, passed, error };
   }
 
   function settle(file, { verdict, failures, why }) {
@@ -34,14 +59,14 @@ export function createInspector({ config, stateDir, log, git, github, sonar, run
     await remote('git fetch', () => git.sync());
     const base = await git.mergeBase(sha, baseBranch);
     const { paths } = await git.changes(base, sha);
-    const run = await testCommit(id, sha);
-    const seen = { ...file, base, paths: paths.slice(0, MAX_PATHS), head: run, ran: run.error ? null : run.ran };
+    const run = await testHead(id, file.flight);
+    const seen = { ...file, base, paths: paths.slice(0, MAX_PATHS), head: withoutPassed(run), ran: run.error ? null : run.ran };
     if (run.error) return settle(seen, judge({ head: run }));
     return go(seen, run.failed.length > 0 ? 'rerun' : 'checks');
   }
 
   async function rerun(file) {
-    const run = await testCommit(file.flight.id, file.flight.sha);
+    const run = withoutPassed(await testCommit(file.flight.id, file.flight.sha));
     // Against a clean base, only a failure that shows in both runs is left over; then the base has to be run.
     const early = judge({ head: file.head, rerun: run, base: CLEAN });
     return early.verdict === 'pr-fault' ? go(file, 'baseline', { rerun: run }) : settle(file, early);
@@ -52,9 +77,9 @@ export function createInspector({ config, stateDir, log, git, github, sonar, run
     const known = readJson(path, null);
     if (known?.recipe === recipe) return known.run;
     const name = `base-${sha.slice(0, 12)}`;
-    const { ran, failed, error } = await testCommit(name, sha);
+    const { ran, failed, passed, error } = await testCommit(name, sha);
     await git.remove(name);
-    const run = { ran, failed, error };
+    const run = { ran, failed, passed, error };
     // A run that could not be used may work next time.
     if (!error) writeAtomic(path, JSON.stringify({ recipe, run }));
     return run;
@@ -105,12 +130,16 @@ export function createInspector({ config, stateDir, log, git, github, sonar, run
 
   /** Runs the tests on a fresh checkout of the commit that would be published, so nothing else can make them pass. */
   async function proof(file) {
-    const { id } = file.flight;
-    const after = await testCommit(`${id}-proof`, file.commit);
-    const { ok, reasons } = proves({ before: file.head, after, target: file.failures });
+    const before = await headBefore(file);
+    // Only a flight with failing tests has run its base. Its result is on disk, unless somebody deleted it.
+    const base = file.verdict === 'pr-fault' ? await runBase(file.base) : CLEAN;
+    const error = before.error ?? base.error;
+    if (error) return end(file, 'diverted', `The repair could not be proven: ${error}.`);
+    const after = await testCommit(`${file.flight.id}-proof`, file.commit);
+    const { ok, reasons, stillRed } = proves({ before, after, target: file.failures, baseFailed: base.failed });
     if (!ok) return refuse(file, 'Inspector', reasons);
     const request = reviewRequest({ ...file, title: file.flight.title, diff: file.diff });
-    return go(file, 'review', { ran: after.ran, request });
+    return go(file, 'review', { ran: after.ran, stillRed, request });
   }
 
   return { head, rerun, baseline, checks, proof };

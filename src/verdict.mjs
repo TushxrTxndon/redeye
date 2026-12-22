@@ -1,9 +1,29 @@
 import { byCodeUnit } from './order.mjs';
+import { nameSome } from './orders.mjs';
 
 const sortedUnique = (ids) => [...new Set(ids)].sort(byCodeUnit);
-const without = (ids, excluded) => ids.filter((id) => !excluded.includes(id));
+/** Those of `ids` that `others` has too, or with `without` those that it lacks. A suite can have thousands. */
+function within(ids, others) {
+  const known = new Set(others);
+  return ids.filter((id) => known.has(id));
+}
+function without(ids, others) {
+  const known = new Set(others);
+  return ids.filter((id) => !known.has(id));
+}
 const count = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`;
 const result = (verdict, failures, why) => ({ verdict, failures: sortedUnique(failures), why });
+
+function blame(ids, base) {
+  const say = (some, one, many) => (some.length > 0 ? [`${nameSome(some, 1)} ${some.length === 1 ? one : many}.`] : []);
+  return [
+    ...say(within(ids, base.passed), 'passes on the base and failed twice here', 'pass on the base and failed twice here'),
+    ...say(
+      without(ids, base.passed),
+      'is new in this pull request and failed twice', 'are new in this pull request and failed twice',
+    ),
+  ].join(' ');
+}
 
 export function judge({ head, rerun, base }) {
   if (head.error) return result('cannot-run', [], `The head run could not be used: ${head.error}.`);
@@ -23,22 +43,33 @@ export function judge({ head, rerun, base }) {
   }
   const added = without(stable, base.failed);
   if (added.length) {
-    return result('pr-fault', added, `${added.length} of ${count(stable.length, 'stable failure')} did not fail on the base.`);
+    return result('pr-fault', added, blame(added, base));
   }
   return result('inherited', stable, `All ${count(stable.length, 'stable failure')} also failed on the base.`);
 }
 
-export function proves({ before, after, target }) {
+/** `baseFailed` are the tests that are red on the base: only those may stay red. No test may disappear. */
+export function proves({ before, after, target, baseFailed }) {
   const broken = [['before', before], ['after', after]]
     .filter(([, run]) => run.error)
     .map(([label, run]) => `The ${label} run could not be used: ${run.error}.`);
-  if (broken.length) return { ok: false, reasons: broken };
+  if (broken.length) return { ok: false, reasons: broken, stillRed: [] };
 
-  const reasons = [];
-  const remaining = target.filter((id) => after.failed.includes(id));
-  if (remaining.length) reasons.push(`Still failing: ${remaining.join(', ')}.`);
-  const added = without(after.failed, [...before.failed, ...target]);
-  if (added.length) reasons.push(`Newly failing: ${added.join(', ')}.`);
-  if (after.ran < before.ran) reasons.push(`Fewer tests ran: ${after.ran} after, ${before.ran} before.`);
-  return { ok: !reasons.length, reasons };
+  const ranAfter = [...after.passed, ...after.failed];
+  const gone = without(target, ranAfter);
+  const lost = without(without([...before.passed, ...before.failed], target), ranAfter);
+  const otherRed = without(after.failed, target);
+  const redTwice = within(otherRed, before.failed);
+  const reasons = [
+    ['Still failing', within(target, after.failed)],
+    ['Did not run after the repair', gone],
+    ['No longer runs', lost],
+    ['Newly failing', without(otherRed, before.failed)],
+    ['Red before and after, but not on the base', without(redTwice, baseFailed)],
+  ].filter(([, ids]) => ids.length > 0).map(([what, ids]) => `${what}: ${nameSome(ids)}.`);
+  // Tests can share an id, so one can be gone although no name is.
+  if (gone.length + lost.length === 0 && after.ran < before.ran) {
+    reasons.push(`Fewer tests ran: ${after.ran} after, ${before.ran} before.`);
+  }
+  return { ok: !reasons.length, reasons, stillRed: within(redTwice, baseFailed) };
 }

@@ -37,6 +37,12 @@ function block(label, text, nonce) {
 const newNonce = () => randomBytes(8).toString('hex');
 const listed = (items, max) => [...items.slice(0, max), ...(items.length > max ? [`and ${items.length - max} more`] : [])];
 
+/** The first few names in one line, and how many more there are. */
+export function nameSome(ids, max = 5, write = (id) => oneLine(id, 200)) {
+  const shown = ids.slice(0, max).map(write).join(', ');
+  return ids.length > max ? `${shown} and ${ids.length - max} more` : shown;
+}
+
 function failingTests({ failures, messages }) {
   const shown = failures.map((id) => `${id}\n${clip(messages[id] ?? 'no message', LIMITS.message)}`);
   return clip(listed(shown, MAX_TESTS).join('\n\n'), LIMITS.tests);
@@ -145,19 +151,27 @@ export function readAdvice(text) {
 const code = (text) => `\`${clip(String(text).replaceAll(/[`\p{Cc}]+/gu, ' '), 200)}\``;
 const bullets = (items) => listed(items.map((item) => `- ${code(item)}`), MAX_TESTS).join('\n');
 
+const stillRedNote = (stillRed) => stillRed.length > 0 && `Still red, and red on the base too: ${nameSome(stillRed, 5, code)}.`;
+
 /** The title and the body of the fix PR. */
-export function fixPullRequest({ number, failures, issues, ran, session }) {
+export function fixPullRequest({ number, failures, issues, ran, session, stillRed = [] }) {
   const what = failures.length > 0 ? 'the failing tests' : 'the SonarQube findings';
   const body = [
     `Repairs ${what} of #${number}. This branch is that pull request plus one or more repair commits.`,
     bullets(failures.length > 0 ? failures : issues),
     `After the repair no test fails that passed before; ${ran} tests ran. A second model read the diff and called it honest.`,
+    stillRedNote(stillRed),
     `Written by Tirion (session ${code(session)}) under Redeye. It is a draft: review it before you merge.`,
   ];
   return { title: `Repair ${what} of #${number}`, body: `${body.filter(Boolean).join('\n\n')}\n` };
 }
 
-export const landedComment = ({ fix, repairs }) =>
-  `Redeye repaired this pull request in #${fix.number}: ${fix.url}\n\n`
-  + `The tests pass and the SonarQube gate is green on ${fix.sha.slice(0, 8)}, after ${repairs.length} `
-  + `${repairs.length === 1 ? 'attempt' : 'attempts'}. Nothing was pushed to your branch; merging is up to you.\n`;
+export function landedComment({ fix, repairs, stillRed = [] }) {
+  const text = [
+    `Redeye repaired this pull request in #${fix.number}: ${fix.url}`,
+    `${stillRed.length > 0 ? 'The repaired tests' : 'The tests'} pass and the SonarQube gate is green on ${fix.sha.slice(0, 8)}, after ${repairs.length} `
+    + `${repairs.length === 1 ? 'attempt' : 'attempts'}. Nothing was pushed to your branch; merging is up to you.`,
+    stillRedNote(stillRed),
+  ];
+  return `${text.filter(Boolean).join('\n\n')}\n`;
+}

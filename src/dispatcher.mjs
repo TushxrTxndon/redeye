@@ -23,8 +23,8 @@ export function createDispatcher({ config, git, github, sonar }) {
   }
 
   async function open(file) {
-    const { flight, failures, issues, ran, repairs, commit } = file;
-    const text = fixPullRequest({ number: flight.number, failures, issues, ran, session: repairs.at(-1).session });
+    const { flight, failures, issues, ran, stillRed, repairs, commit } = file;
+    const text = fixPullRequest({ number: flight.number, failures, issues, ran, stillRed, session: repairs.at(-1).session });
     const { number, url, state } = await remote('GitHub', () => github.openFix({ branch: branchOf(flight), ...text }));
     const fix = { number, url, sha: commit };
     if (state !== 'OPEN') return end(file, 'diverted', `Somebody already ${state.toLowerCase()} the fix PR.`, { fix });

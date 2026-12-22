@@ -33,6 +33,7 @@ test('reads pytest output, leaving out the outer pytest suite', () => {
   assert.deepEqual(parseJunit(pytest), {
     ran: 3,
     failed: ['tests.test_broken', 'tests.test_math > test_sub[a>b]'],
+    passed: ['tests.test_math > test_add'],
     messages: {
       'tests.test_broken': 'collection failure\n<boom> </testcase>',
       'tests.test_math > test_sub[a>b]': 'assert 1 > 2\ndef test(): assert a < b',
@@ -45,6 +46,7 @@ test('reads nested Node output and decodes entities in ids', () => {
   assert.deepEqual(parseJunit(node), {
     ran: 3,
     failed: ['outer > inner "x" > fails & <reports>'],
+    passed: ['outer > passes', 'top'],
     messages: { 'outer > inner "x" > fails & <reports>': "boom\n[Error: boom] { code: 'ERR_TEST_FAILURE' }" },
     error: null,
   });
@@ -59,6 +61,17 @@ test('returns failed ids sorted and unique', () => {
   const failing = (name) => `<testcase name="${name}"><failure/></testcase>`;
   const xml = `<testsuites>${failing('b')}${failing('a')}${failing('b')}</testsuites>`;
   assert.deepEqual(parseJunit(xml).failed, ['a', 'b']);
+});
+
+test('returns passed ids sorted and unique, without one that also failed or was skipped', () => {
+  const passed = ['b', 'a', 'b', 'c'].map((name) => `<testcase name="${name}"/>`).join('');
+  const xml = `<testsuites>${passed}<testcase name="c"><error/></testcase><testcase name="d"><skipped/></testcase></testsuites>`;
+  assert.deepEqual(parseJunit(xml).passed, ['a', 'b']);
+});
+
+test('a suite in which every test is skipped ran no test', () => {
+  const { error, ran } = parseJunit('<testsuites><testcase name="a"><skipped/></testcase></testsuites>');
+  assert.deepEqual([error, ran], ['no test ran', 0]);
 });
 
 test('sorts failed ids by code unit, whatever the locale', () => {
@@ -96,6 +109,6 @@ test('reports an error for input that proves nothing', () => {
   for (const input of inputs) {
     const run = parseJunit(input);
     assert.ok(run.error, `expected an error for ${input}`);
-    assert.deepEqual([run.ran, run.failed, run.messages], [0, [], {}]);
+    assert.deepEqual([run.ran, run.failed, run.passed, run.messages], [0, [], [], {}]);
   }
 });

@@ -80,6 +80,18 @@ test('a test name cannot mention anybody or leave its code span in the fix PR', 
   assert.match(gate.title + gate.body, /SonarQube findings[^]+a\.mjs:1 S1: x/);
 });
 
+test('the fix PR and the comment name what is still red on the base too', () => {
+  const fix = { number: 9, url: 'https://github.com/acme/app/pull/9', sha: 'f'.repeat(40) };
+  const textsWith = (stillRed) => [
+    fixPullRequest({ number: 7, failures: ['A'], issues: [], ran: 3, session: 's1', stillRed }).body, landedComment({ fix, repairs: [1], stillRed }),
+  ];
+  for (const text of textsWith(['B'])) assert.match(text, /^Still red, and red on the base too: `B`\.$/m);
+  for (const text of textsWith(['`@amy`'])) assert.ok(text.includes('too: ` @amy `.'), text);
+  for (const text of textsWith(Array(9).fill('B'))) assert.match(text, /`B` and 4 more\.$/m);
+  for (const text of textsWith([])) assert.doesNotMatch(text, /Still red/);
+  assert.doesNotMatch(textsWith(['B'])[1], /The tests pass/);
+});
+
 test('the comment links the fix and counts the attempts', () => {
   const fix = { number: 9, url: 'https://github.com/acme/app/pull/9', sha: 'f'.repeat(40) };
   assert.match(landedComment({ fix, repairs: [1] }), /#9: https:[^]+1 attempt\./);

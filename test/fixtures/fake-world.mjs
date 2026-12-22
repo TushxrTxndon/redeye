@@ -26,9 +26,11 @@ export const flightOf = (number, extra = {}) => ({
   author: 'dev', branch: `feature-${number}`, sha: HEAD, failedChecks: ['unit'], ...extra,
 });
 
-export const passing = (ran = 3) => ({ ran, failed: [], messages: {}, error: null });
+// Every test that some suite of this world has. `ran` stays a small made-up number.
+const TESTS = ['adds', 'db > connects', 'divides', 'invoices > sorts by date', 'prices > rounds', 'search > is fast'];
+export const passing = (ran = 3) => ({ ran, failed: [], passed: TESTS, messages: {}, error: null });
 export const failing = (...failed) => ({
-  ran: 3, failed, messages: Object.fromEntries(failed.map((id) => [id, `${id} broke`])), error: null,
+  ran: 3, failed, passed: TESTS.filter((id) => !failed.includes(id)), messages: Object.fromEntries(failed.map((id) => [id, `${id} broke`])), error: null,
 });
 
 export const configOf = (root, extra = {}) => ({

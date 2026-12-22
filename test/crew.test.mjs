@@ -16,8 +16,8 @@ function setup(t, scenario, change = {}) {
   const world = createWorld(root, scenario);
   const config = configOf(root, change);
   const events = [];
-  const newCrew = () => createCrew({
-    config, stateDir: config.stateDir, shiftDir: join(root, 'shift'), log: (...event) => events.push(event), ...world.parts,
+  const newCrew = (options) => createCrew({
+    ...options, config, stateDir: config.stateDir, shiftDir: join(root, 'shift'), log: (...event) => events.push(event), ...world.parts,
     recall: async (clues) => (scenario?.lessons ? [...scenario.lessons, clues.join(' ')] : []),
     readLog: () => events.map(([agent, event, data]) => ({ agent, event, ...data })),
   });
@@ -87,6 +87,85 @@ test('the base is run once for two flights, but again if that run was no use', a
   await bad.fly();
   await bad.newCrew().fly(flightOf(8));
   assert.equal(bad.world.named('test').filter(({ detail }) => detail === BASE).length, 2);
+});
+
+const testsOf = (world, sha) => world.named('test').filter(({ detail }) => detail === sha).length;
+
+test('another Docker image runs the base again, and the same one does not', async (t) => {
+  const { world, newCrew } = setup(t);
+  await newCrew({ imageId: 'sha256:1' }).fly(flightOf(7));
+  await newCrew({ imageId: 'sha256:1' }).fly(flightOf(8));
+  assert.equal(testsOf(world, BASE), 1);
+  await newCrew({ imageId: 'sha256:2' }).fly(flightOf(9));
+  assert.equal(testsOf(world, BASE), 2);
+});
+
+test('a base result that an older Redeye saved, without the passed tests, is not used', async (t) => {
+  const { root, world, fly } = setup(t);
+  const { test: command, junit, sandbox, image } = configOf(root).target;
+  mkdirSync(join(root, 'state', 'bases'), { recursive: true });
+  const path = join(root, 'state', 'bases', `${BASE}.json`);
+  const recipe = JSON.stringify([command, junit, sandbox, image]);
+  writeFileSync(path, JSON.stringify({ recipe, run: { ran: 3, failed: [], error: null } }));
+  assert.equal((await fly()).status, 'landed');
+  assert.equal(testsOf(world, BASE), 1);
+  assert.ok(JSON.parse(readFileSync(path, 'utf8')).run.passed.includes('adds'));
+});
+
+test('a test that disappears is not a repair', async (t) => {
+  const fix = { ...passing(), passed: [...failing('adds').passed, 'new'] };
+  const { world, fly } = setup(t, { runs: { fix } });
+  const file = await fly();
+  assert.equal(file.status, 'diverted');
+  assert.deepEqual(file.repairs[0].reasons, ['Did not run after the repair: adds.']);
+  assert.equal(world.named('review').length, 0);
+});
+
+test('what is red on the base too may stay red, and the comment says so', async (t) => {
+  const { world, fly } = setup(t, { runs: { [HEAD]: failing('adds', 'old'), [BASE]: failing('old'), fix: failing('old') } });
+  const file = await fly();
+  assert.deepEqual([file.status, file.failures, file.stillRed], ['landed', ['adds'], ['old']]);
+  assert.equal(file.why, 'adds passes on the base and failed twice here.');
+  for (const call of ['open', 'comment']) assert.match(world.named(call)[0].detail.body, /Still red, and red on the base too: `old`\./);
+});
+
+/** A flight that stopped at the Navigator, so that its proof is left to a new crew. */
+async function stopBeforeProof(t) {
+  const crew = setup(t, { advice: [new ProviderUnavailable('usage limit')] });
+  await assert.rejects(crew.fly(), ProviderUnavailable);
+  crew.world.plan.advice = [ADVICE];
+  return { ...crew, evidence: join(crew.root, 'state', 'evidence', 'pr7-aaaaaaaa-head.json') };
+}
+
+test('the passed tests of the head are kept as evidence, and in no checkpoint', async (t) => {
+  const { root, world, fly, evidence } = await stopBeforeProof(t);
+  assert.ok(JSON.parse(readFileSync(evidence, 'utf8')).passed.includes('divides'));
+  const file = await fly();
+  assert.equal(file.status, 'landed');
+  assert.equal(testsOf(world, HEAD), 2);
+  const folder = join(root, 'shift', 'flights', 'pr7-aaaaaaaa');
+  const saved = ['checkpoint.json', 'journal.jsonl'].map((name) => readFileSync(join(folder, name), 'utf8'));
+  for (const text of [JSON.stringify(file), ...saved]) assert.doesNotMatch(text, /divides/);
+});
+
+test('without its evidence the head is run again, away from the tree of the repair', async (t) => {
+  const { world, fly, evidence } = await stopBeforeProof(t);
+  rmSync(evidence);
+  assert.equal((await fly()).status, 'landed');
+  assert.equal(testsOf(world, HEAD), 3);
+  assert.equal(world.named('checkout').filter(({ detail }) => detail.name === 'pr7-aaaaaaaa').length, 3, 'head, rerun and the attempt');
+  assert.ok(existsSync(evidence));
+});
+
+test('a head or a base that can no longer be run is not the fault of the repair', async (t) => {
+  for (const [sha, folder] of [[HEAD, 'evidence'], [BASE, 'bases']]) {
+    const { root, world, fly } = await stopBeforeProof(t);
+    rmSync(join(root, 'state', folder), { recursive: true });
+    world.plan.runs[sha] = broken('timed out');
+    const file = await fly();
+    assert.deepEqual([file.status, file.why], ['diverted', 'The repair could not be proven: timed out.']);
+    assert.equal(file.repairs.length, 1);
+  }
 });
 
 const green = { runs: { [HEAD]: passing() } };
