@@ -134,9 +134,22 @@ const CREDENTIALS = [
 
 const matches = (patterns, text) => patterns.some((pattern) => pattern.test(text));
 
+const normalize = (path) => path.replaceAll('\\', '/').toLowerCase();
+
+export const isTestPath = (path) => matches(TEST_PATHS, normalize(path));
+export const hasCredential = (text) => matches(CREDENTIALS, text);
+
+/**
+ * Whether a repair undid the pull request. `changed` is what the PR changed against its merge base, `kept` is what still
+ * differs from that base after the repair. Tests do not count: a repair may not touch them, so they always stay.
+ */
+export function takesBack({ changed, kept }) {
+  const sources = changed.filter((path) => !isTestPath(path));
+  return sources.length > 0 && !sources.some((path) => kept.includes(path));
+}
+
 function isProtected(path, allowTests) {
-  const normal = path.replaceAll('\\', '/').toLowerCase();
-  return matches(PROTECTED_PATHS, normal) || (!allowTests && matches(TEST_PATHS, normal));
+  return matches(PROTECTED_PATHS, normalize(path)) || (!allowTests && isTestPath(path));
 }
 
 function checkFile(file, allowTests) {
@@ -148,7 +161,7 @@ function checkFile(file, allowTests) {
   if (file.mode === '120000') reasons.push(`${name}: symlink`);
   if (file.path === null) reasons.push(`${name}: deleted file`);
   if (file.added.some((line) => matches(SILENCERS, line))) reasons.push(`${name}: silences a checker`);
-  if (file.added.some((line) => matches(CREDENTIALS, line))) reasons.push(`${name}: looks like a credential`);
+  if (file.added.some(hasCredential)) reasons.push(`${name}: looks like a credential`);
   return reasons;
 }
 

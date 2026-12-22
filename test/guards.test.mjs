@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkDiff, parseDiff } from '../src/guards.mjs';
+import { checkDiff, hasCredential, isTestPath, parseDiff, takesBack } from '../src/guards.mjs';
 
 const file = (path, over = {}) => ({
   path, oldPath: path, added: ['const a = 1;'], removed: [], binary: false, mode: '100644', ...over,
@@ -96,6 +96,18 @@ test('refuses test paths unless allowed', () => {
   assert.deepEqual(checkDiff([file('src/latest.js'), file('contest/a.py')]), []);
 });
 
+test('a test path is known in any case and with either slash', () => {
+  for (const path of ['tests/test_a.py', 'x\\Tests\\a.js', 'a.spec.ts']) assert.equal(isTestPath(path), true, path);
+  for (const path of ['a.py', 'src/latest.js', 'package.json']) assert.equal(isTestPath(path), false, path);
+});
+
+test('a repair takes a pull request back when none of its source files differs from the base any more', () => {
+  assert.equal(takesBack({ changed: ['a.py', 'tests/test_a.py'], kept: ['tests/test_a.py'] }), true);
+  assert.equal(takesBack({ changed: ['a.py', 'b.py'], kept: ['b.py'] }), false);
+  assert.equal(takesBack({ changed: ['tests/test_a.py'], kept: [] }), false); // only tests: nothing to take back
+  assert.equal(takesBack({ changed: ['a.py'], kept: ['c.py'] }), true, 'an edit elsewhere does not keep the change');
+});
+
 test('refuses protected paths even when tests are allowed', () => {
   for (const path of ['.github/workflows/ci.yml', '.git/config', '.husky/pre-commit', 'package-lock.json',
     'yarn.lock', 'Package.json', 'py/pyproject.toml', 'setup.cfg', 'pytest.ini', 'tox.ini',
@@ -168,5 +180,6 @@ test('refuses credentials without repeating them', () => {
     assert.equal(reasons.length, 1, secret);
     assert.match(reasons[0], /^a\.js: /);
     assert.ok(!reasons[0].includes(secret));
+    assert.equal(hasCredential(`-const k = "${secret}";`), true, 'also in a removed line');
   }
 });
