@@ -206,13 +206,23 @@ function announcementSection(night, root) {
 <p class="dim">${BYLINES[by]}${isRefused && ' The text in the record claimed something that did not happen, so it is not shown here.'}</p>`);
 }
 
-function recordSection({ runId, hasLog, flights }, others, root) {
+/** What the black box found in the public record. Without its file nobody has asked. */
+function checkLine(check) {
+  if (!check) return html`<p>Against GitHub and SonarQube: not checked.</p>`;
+  const { at, asked, confirmed, contradicted, notChecked } = check;
+  const time = new Date(at).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
+  const utc = new Date(at).toISOString().slice(0, 16).replace('T', ' ');
+  return html`<p title="${utc} UTC">Checked against ${asked.join(' and ')} at ${time} IST: ${confirmed} confirmed, ${contradicted} contradicted, ${notChecked} not checked.</p>`;
+}
+
+function recordSection({ runId, hasLog, flights, check }, others, root) {
   const files = [
     hasLog && html`<a href="${root}raw/${runId}.jsonl">The log</a>, one event a line`,
     html`<a href="${root}raw/${runId}-summary.json">The summary</a> that this page is made from`,
   ].filter(Boolean);
   const nights = others.map((night) => html`<a href="${root}nights/${night.runId}.html">${night.time.day}, ${night.runId}</a>: ${night.headline}`);
-  return section('record', 'Check it yourself', html`${list(files)}
+  return section('record', 'Check it yourself', html`${checkLine(check)}
+${list(files)}
 <h3>Flight by flight</h3>
 ${flights.length > 0 ? flights.map(card) : html`<p>There was no flight.</p>`}
 <h3>Other nights</h3>

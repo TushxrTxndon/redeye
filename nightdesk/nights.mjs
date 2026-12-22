@@ -22,6 +22,26 @@ function readLog(path, warn) {
   }
 }
 
+const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
+
+/** What `npm run blackbox -- <runId> --json` found, or null when there is no proof that somebody was asked. */
+function readCheck(path, runId, warn) {
+  let report;
+  try {
+    report = readJson(path, null);
+  } catch (error) {
+    warn(error.message);
+    return null;
+  }
+  if (!isRecord(report) || report.runId !== runId || !isRecord(report.counts) || !isRecord(report.requests)) return null;
+  const { confirmed, contradicted, 'not checked': notChecked } = report.counts;
+  const { github, sonar } = report.requests;
+  const at = typeof report.checkedAt === 'string' ? Date.parse(report.checkedAt) : Number.NaN;
+  if (Number.isNaN(at) || ![confirmed, contradicted, notChecked, github, sonar].every(isCount)) return null;
+  const asked = [github > 0 && 'GitHub', sonar > 0 && 'SonarQube'].filter(Boolean);
+  return asked.length > 0 ? { at, asked, confirmed, contradicted, notChecked } : null;
+}
+
 function readNight(dir, runId, warn) {
   const path = (ending) => join(dir, `${runId}${ending}`);
   const summary = readJson(path('-summary.json'), null);
@@ -35,6 +55,7 @@ function readNight(dir, runId, warn) {
     hasLog: existsSync(path('.jsonl')),
     recording: recording ?? null,
     transcript: existsSync(transcript) ? readFileSync(transcript, 'utf8') : '',
+    check: readCheck(path('-blackbox.json'), runId, warn),
     sample: existsSync(join(dir, SAMPLE_MARK)),
   };
 }

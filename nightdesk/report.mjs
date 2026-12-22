@@ -246,7 +246,7 @@ export function describeNight(night) {
   const toDos = decision.actions.map((action) => ({ ...action, line: clip(action.line, 700), needs: needsYou(action), flight: known.get(action.number) }));
   const announcement = announcementOf(night, decision);
   return {
-    runId, sample, hasLog, moments, flights, names, announcement,
+    runId, sample, hasLog, moments, flights, names, announcement, check: night.check,
     recording: announcement.recording,
     isWatch: shift.command === 'watch' && Number.isFinite(Date.parse(shift.finishedAt)),
     headline: decision.headline,

@@ -75,15 +75,16 @@ export function createGithubReader({ fetch, token, timeoutMs = TIMEOUT_MS }) {
   const budget = token ? createBudget(HOURLY_LIMIT_WITH_TOKEN, '') : createBudget(HOURLY_LIMIT, ' A token in GH_TOKEN allows more.');
   const { get, requests } = createReader({ name: 'GitHub', host: GITHUB, headers, fetch, timeoutMs, ...budget });
 
-  /** All entries of a list. It is not `complete` when a later page could not be read. */
-  async function list(path) {
+  /** All entries of a list, which `entriesOf` finds in a page. It is not `complete` when a later page could not be read. */
+  async function list(path, entriesOf = (data) => data) {
     const items = [];
     for (let page = 1; page <= MAX_PAGES; page++) {
       const answer = await get(`${path}?per_page=${PAGE_SIZE}&page=${page}`);
-      if (answer.ok && !Array.isArray(answer.data)) return unread('GitHub sent something that is not a list.');
       if (!answer.ok) return page === 1 ? answer : read(items, false);
-      items.push(...answer.data);
-      if (answer.data.length < PAGE_SIZE) return read(items);
+      const entries = entriesOf(answer.data);
+      if (!Array.isArray(entries)) return unread('GitHub sent something that is not a list.');
+      items.push(...entries);
+      if (entries.length < PAGE_SIZE) return read(items);
     }
     return read(items, false);
   }

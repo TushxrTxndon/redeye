@@ -26,6 +26,8 @@ export const escapeMarkdown = (text) =>
 
 export const count = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`;
 
+export const short = (sha) => String(sha).slice(0, 8);
+
 export function few(items, max = 3) {
   const shown = items.slice(0, max).join(', ');
   return items.length > max ? `${shown} and ${items.length - max} more` : shown;

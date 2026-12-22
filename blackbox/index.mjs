@@ -1,11 +1,13 @@
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createGithubReader, createSonarReader } from './clients.mjs';
+import { gatherHeld, heldChecks, heldGroups } from './held.mjs';
 import { checkLog } from './log-checks.mjs';
 import { longestNight, readNight, runIdOf, spanOf } from './night.mjs';
 import { checkRecord } from './record-checks.mjs';
-import { claimOf, gatherFacts, linksOf } from './record.mjs';
+import { baseLinkOf, claimOf, gatherFacts, linksOf } from './record.mjs';
 import { buildReport, isContradicted, toJson, toMarkdown, toText } from './report.mjs';
+import { count } from './text.mjs';
 import { unread } from './verdict.mjs';
 
 const USAGE = `Usage: npm run blackbox -- [<runId> | runs/<runId>] [--offline] [--json | --markdown]
@@ -44,10 +46,22 @@ function landedFlights({ log, summary }) {
   return [...new Set(ids)].map((id) => ({ id }));
 }
 
-/** Checks one night. The flights are asked about one after another, so a used-up limit stops the rest. */
-export async function examine(night, readers) {
+/** The ground stops, which are what the headline counts. */
+async function examineHeld({ summary }, readers) {
+  const stops = [];
+  for (const group of summary.ok ? heldGroups(summary.data) : []) {
+    const facts = await gatherHeld(group, readers);
+    const id = `Ground stop, ${count(group.claims.length, 'flight')}`;
+    stops.push({ id, links: baseLinkOf(group.claims[0]), checks: heldChecks(facts) });
+  }
+  return stops;
+}
+
+/** Checks one night. Everything is asked one after another, so a used-up limit stops the rest; the headline comes first. */
+export async function examine(night, readers, now = Date.now) {
   const shift = night.summary.ok ? night.summary.data.shift : {};
   const span = spanOf(night);
+  const stops = await examineHeld(night, readers);
   const flights = [];
   for (const flight of landedFlights(night)) {
     const claim = claimOf(flight, shift);
@@ -55,7 +69,8 @@ export async function examine(night, readers) {
     flights.push({ id: claim.id, links: linksOf(claim), checks: checkRecord({ ...facts, span }) });
   }
   const requests = { github: readers.github.requests(), sonar: readers.sonar.requests() };
-  return buildReport({ runId: night.runId, repo: shift.repo, checks: checkLog(night), flights, requests });
+  const checkedAt = new Date(now()).toISOString();
+  return buildReport({ runId: night.runId, repo: shift.repo, checkedAt, checks: checkLog(night), stops, flights, requests });
 }
 
 function printerFor({ json, markdown }) {
@@ -64,7 +79,7 @@ function printerFor({ json, markdown }) {
 }
 
 /** Resolves to the exit code: 1 when something is contradicted, 2 when there was nothing to check. */
-export async function main(argv, { env = process.env, fetch = globalThis.fetch, print = console.log, runsDir = 'runs' } = {}) {
+export async function main(argv, { env = process.env, fetch = globalThis.fetch, print = console.log, runsDir = 'runs', now = Date.now } = {}) {
   const wanted = parseArguments(argv);
   if (!wanted) {
     print(USAGE);
@@ -81,7 +96,7 @@ export async function main(argv, { env = process.env, fetch = globalThis.fetch, 
     return 2;
   }
   const token = (env.GH_TOKEN || env.GITHUB_TOKEN || '').trim();
-  const report = await examine(night, connect({ offline: wanted.offline, fetch, token }));
+  const report = await examine(night, connect({ offline: wanted.offline, fetch, token }), now);
   print(printerFor(wanted)(report));
   return isContradicted(report) ? 1 : 0;
 }

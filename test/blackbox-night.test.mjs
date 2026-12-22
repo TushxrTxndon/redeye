@@ -9,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { main, parseArguments } from '../blackbox/index.mjs';
 import { ProviderUnavailable } from '../src/tirion.mjs';
-import { createClock, createWorld, DIFF, HEAD, shift } from './fixtures/fake-world.mjs';
+import { BASE, createClock, createWorld, DIFF, HEAD, shift } from './fixtures/fake-world.mjs';
 
 const NIGHT = fileURLToPath(new URL('fixtures/fake-world.mjs', import.meta.url));
 const FIX = '1'.repeat(40);
@@ -57,6 +57,8 @@ after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
 
 const openedAt = () => honest.events.find(({ agent, event }) => agent === 'dispatcher-open' && event === 'step-done').at;
 
+const jobOf = (name, conclusion) => ({ id: 1, name, conclusion, status: conclusion === null ? 'in_progress' : 'completed' });
+
 /** What the public record says of the honest night. A test replaces the answers it is about. */
 function publicRecord() {
   const fix = '/repos/acme/app/pulls/100';
@@ -65,6 +67,7 @@ function publicRecord() {
     [`${fix}/commits`]: [{ sha: HEAD }, { sha: FIX }],
     '/repos/acme/app/issues/100/timeline': [{ event: 'committed', sha: HEAD }],
     [`/repos/acme/app/compare/${HEAD}...${FIX}`]: DIFF,
+    [`/repos/acme/app/commits/${FIX}/check-runs`]: { check_runs: [jobOf('unit', 'success')] },
     '/repos/acme/app/issues/7/comments': [{ user: { login: 'redeye-bot' }, body: `${MARKER}\nRepaired` }, { user: { login: 'dev' }, body: 'Thanks' }],
     '/repos/acme/app/pulls/7': { head: { sha: HEAD }, user: { login: 'dev' } },
     '/api/project_pull_requests/list': { pullRequests: [{ key: '100', commit: { sha: FIX } }] },
@@ -131,11 +134,11 @@ const indexOf = (events, agent, event) => events.findIndex((entry) => entry.agen
 test('an honest night, killed twice, is confirmed in every point', async () => {
   const result = await examine();
   assertOnly(result, {});
-  assert.equal(result.checks.length, 10);
+  assert.equal(result.checks.length, 11);
   assert.match(result.by['night-length'].evidence, /^6 h \d+ min/);
   assert.match(result.by['no-repeats'].evidence, /^2 restarts/);
   assert.match(result.by['time-spent'].evidence, /Most of the night was idle/);
-  assert.deepEqual(result.report.counts, { confirmed: 10, contradicted: 0, 'not checked': 0 });
+  assert.deepEqual(result.report.counts, { confirmed: 11, contradicted: 0, 'not checked': 0 });
 });
 
 test('only GET requests, each once, and the token goes to GitHub alone and is never printed', async () => {
@@ -334,6 +337,23 @@ test('the gate has to have passed, and for the fix commit', async () => {
   ]) assertOnly(await examine({ record }), { gate: 'not checked' });
 });
 
+test('a red check on the fix has to be red on the base too', async () => {
+  const runs = (sha, ...jobs) => ({ [`/repos/acme/app/commits/${sha}/check-runs`]: { check_runs: jobs } });
+  const red = jobOf('unit', 'failure');
+  const green = jobOf('unit', 'success');
+  const inCi = (...alsoRedOnBase) => ({ summary }) => { summary.results[0].ci = { sha: FIX, alsoRedOnBase }; };
+  assertOnly(await examine({ record: { ...runs(FIX, red), ...runs(BASE, red) } }), {});
+  const bad = await examine({ record: { ...runs(FIX, red), ...runs(BASE, green) } });
+  assertOnly(bad, { 'fix-checks': 'contradicted' });
+  assert.match(bad.by['fix-checks'].evidence, /unit/);
+  // The base branch had moved on when Redeye compared, and the summary does not name that commit.
+  assertOnly(await examine({ doctor: inCi('unit'), record: { ...runs(FIX, red), ...runs(BASE, green) } }), { 'fix-checks': 'not checked' });
+  for (const record of [
+    runs(FIX), runs(FIX, jobOf('unit', null)), runs(FIX, red), { ...runs(FIX, red), ...runs(BASE, jobOf('unit', null)) },
+    { ...runs(FIX, red, jobOf('lint', null)), ...runs(BASE, red) },
+  ]) assertOnly(await examine({ record }), { 'fix-checks': 'not checked' });
+});
+
 test('the original PR has one comment of ours, not two and not none', async () => {
   const path = '/repos/acme/app/issues/7/comments';
   const ours = { user: { login: 'redeye-bot' }, body: `${MARKER}\nRepaired` };
@@ -362,7 +382,9 @@ test('the branch of the author may only be moved by somebody else', async () => 
 test('what the network does not tell is not checked, and never confirmed', async () => {
   const silent = Object.fromEntries(Object.keys(publicRecord()).map((path) => [path, new Error('down')]));
   const missing = Object.fromEntries(Object.keys(publicRecord()).map((path) => [path, undefined]));
-  const open = { 'fix-pr': 'not checked', 'fix-commit': 'not checked', 'fix-diff': 'not checked', gate: 'not checked', 'original-pr': 'not checked' };
+  const open = {
+    'fix-pr': 'not checked', 'fix-commit': 'not checked', 'fix-diff': 'not checked', gate: 'not checked', 'fix-checks': 'not checked', 'original-pr': 'not checked',
+  };
   assertOnly(await examine({ record: silent }), open);
   assertOnly(await examine({ record: missing }), open);
   const offline = await examine({ flags: ['--offline'] });
@@ -417,7 +439,7 @@ test('the text ends with the counts, and codes from a log do not reach the termi
 test('the Markdown is one table with links to the PRs and the gate', async () => {
   const { text } = await runNight(writeNight(({ summary }) => { summary.results[0].status = 'landed'; }), ['--markdown']);
   const rows = text.split('\n').filter((line) => line.startsWith('|'));
-  assert.equal(rows.length, 12);
+  assert.equal(rows.length, 13);
   assert.ok(rows.every((row) => row.replaceAll(String.raw`\|`, '').split('|').length === 6));
   assert.match(rows.at(-1), /\[PR\]\(https:\/\/github\.com\/acme\/app\/pull\/7\)/);
   assert.match(rows.at(-1), /\[gate\]\(https:\/\/sonarcloud\.io\/dashboard\?id=acme_app&pullRequest=100\)/);

@@ -66,6 +66,27 @@ test('recorded: the front page tells the ground stop, who needs a person and the
   assert.match(page, /<p class="last"><strong>Nothing was merged\.<\/strong>/);
 });
 
+test('the page says what the public record confirmed, and when it was asked', (t) => {
+  const report = (extra) => JSON.stringify({
+    runId: 'n1', checkedAt: '2026-12-23T02:40:00.000Z', requests: { github: 25, sonar: 2 }, counts: { confirmed: 14, contradicted: 0, 'not checked': 1 }, ...extra,
+  });
+  const siteWith = (text) => siteOf(t, { summary: recorded(), log: '', files: text === undefined ? {} : { 'n1-blackbox.json': text } });
+  const told = (text) => sectionOf(siteWith(text).page, 'record');
+  assert.ok(told(report()).includes('Checked against GitHub and SonarQube at 08:10 IST: 14 confirmed, 0 contradicted, 1 not checked.'));
+  assert.match(told(report()), /title="2026-12-23 02:40 UTC"/);
+  // A night without a landing asks SonarQube nothing, so its name is not used.
+  assert.match(told(report({ requests: { github: 25, sonar: 0 } })), /Checked against GitHub at 08:10 IST: 14/);
+  const unusable = [
+    undefined, report({ requests: { github: 0, sonar: 0 } }), report({ runId: 'n2' }), report({ checkedAt: '<b>' }), report({ checkedAt: undefined }),
+    report({ counts: { confirmed: '<b>', contradicted: 0, 'not checked': 0 } }), report({ counts: null }), report({ requests: null }), 'null', '{"runId"',
+  ];
+  for (const text of unusable) {
+    assert.match(told(text), /Against GitHub and SonarQube: not checked\./, text);
+    assert.doesNotMatch(told(text), /\d confirmed/);
+  }
+  assert.equal(siteWith('{"runId"').warnings.length, 1);
+});
+
 test('a finished watch stays on the front page when a shorter once is newer', (t) => {
   const shift = (startedAt, command, finishedAt) => ({ shift: { startedAt, command, finishedAt, polls: 1 }, results: [] });
   const later = (command, finishedAt) => ({ 'n2-summary.json': JSON.stringify(shift('2026-12-23T08:00:00Z', command, finishedAt)) });

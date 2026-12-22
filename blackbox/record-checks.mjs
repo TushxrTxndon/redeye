@@ -1,12 +1,11 @@
 import { checkDiff, parseDiff } from '../src/guards.mjs';
-import { count, few, stamp } from './text.mjs';
+import { isSettled, redNames } from './jobs.mjs';
+import { count, few, short, stamp } from './text.mjs';
 import { check } from './verdict.mjs';
 
 // The identity that src/git.mjs commits with.
 const OUR_EMAIL = 'redeye@redeye.invalid';
 const MAX_LISTED_COMMITS = 250; // GitHub lists no more than this for a PR
-
-const short = (sha) => String(sha).slice(0, 8);
 
 function describeMerge(pr) {
   const opener = pr.user?.login;
@@ -105,6 +104,23 @@ export function gatePassed({ claim, analyses, gate }) {
   return end.confirmed(`${said} for the fix commit ${short(analysed)}.`);
 }
 
+/** `baseRuns` are the jobs of the commit that the PR started from, and are asked for only when the fix has a red one. */
+export function fixChecks({ claim, fixRuns, baseRuns }) {
+  const end = check('fix-checks', 'Every red check on the fix is red on the base too');
+  if (!fixRuns.ok) return end.notChecked(fixRuns.why);
+  const red = redNames(fixRuns.data);
+  const unfinished = `Not all jobs of ${short(claim.fixSha)} are finished and read.`;
+  if (red.length > 0 && !baseRuns.ok) return end.notChecked(`Red on the fix: ${few(red)}. ${baseRuns.why}`);
+  const known = new Set(red.length > 0 ? redNames(baseRuns.data) : []);
+  const extra = red.filter((name) => !known.has(name));
+  const unrecorded = extra.filter((name) => !claim.alsoRedOnBase.includes(name));
+  if (unrecorded.length > 0 && isSettled(baseRuns)) return end.contradicted(`Red on the fix and not on ${short(claim.base)}: ${few(unrecorded)}.`);
+  if (extra.length > 0) return end.notChecked(`Red on the fix, and not seen red on ${short(claim.base)}: ${few(extra)}.`);
+  if (!isSettled(fixRuns)) return end.notChecked(unfinished);
+  if (red.length === 0) return end.confirmed(`${count(fixRuns.data.length, 'job')} on ${short(claim.fixSha)}, none of them red.`);
+  return end.confirmed(`Red on the fix and on ${short(claim.base)}: ${few(red)}.`);
+}
+
 function describeComments({ claim, comments }, us) {
   if (!comments.ok) return { unknown: comments.why };
   const header = `<!-- redeye:${claim.id} -->`;
@@ -145,4 +161,4 @@ export function authorLeftAlone(facts) {
   return parts.some(({ unknown }) => unknown) ? end.notChecked(evidence) : end.confirmed(evidence);
 }
 
-export const checkRecord = (facts) => [openedTonight, commitInPr, allowedDiff, gatePassed, authorLeftAlone].map((run) => run(facts));
+export const checkRecord = (facts) => [openedTonight, commitInPr, allowedDiff, gatePassed, fixChecks, authorLeftAlone].map((run) => run(facts));

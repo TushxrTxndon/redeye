@@ -1,3 +1,4 @@
+import { readJobs, redNames } from './jobs.mjs';
 import { unread } from './verdict.mjs';
 
 const REPO = /^[A-Za-z0-9][A-Za-z0-9-]*\/[\w.-]+$/;
@@ -15,8 +16,10 @@ export function claimOf(flight, shift) {
     project: typeof shift.sonarProject === 'string' && shift.sonarProject !== '' ? shift.sonarProject : null,
     number: isNumber(flight.number) ? flight.number : null,
     sha: isSha(flight.sha) ? flight.sha : null,
+    base: isSha(flight.base) ? flight.base : null,
     fixNumber: isNumber(flight.fix?.number) ? flight.fix.number : null,
     fixSha: isSha(flight.fix?.sha) ? flight.fix.sha : null,
+    alsoRedOnBase: Array.isArray(flight.ci?.alsoRedOnBase) ? flight.ci.alsoRedOnBase : [],
   };
 }
 
@@ -29,13 +32,16 @@ export function linksOf({ repo, project, number, fixNumber }) {
   return links;
 }
 
+/** The commit that a ground stop was compared with. */
+export const baseLinkOf = ({ repo, base }) => (repo && base ? { base: `https://github.com/${repo}/commit/${base}` } : {});
+
 const NAMES = {
   repo: 'repository', project: 'SonarQube project', number: 'number for the original PR', sha: 'commit for the original PR',
-  fixNumber: 'fix PR', fixSha: 'fix commit',
+  base: 'base commit', fixNumber: 'fix PR', fixSha: 'fix commit',
 };
 
 /** Asks only when the summary names all that the question needs. */
-function asker(claim) {
+export function asker(claim) {
   return (needs, ask) => {
     const missing = needs.find((name) => claim[name] === null);
     return missing ? unread(`The summary names no usable ${NAMES[missing]}.`) : ask();
@@ -61,10 +67,15 @@ export async function gatherFacts(claim, { github, sonar }) {
   const gate = await ask(['project', 'fixNumber', 'fixSha'], () =>
     sonar.get('/api/qualitygates/project_status', { projectKey: project, pullRequest: fixNumber }));
 
+  const fixRuns = await ask(['repo', 'fixSha'], () => readJobs({ github, repo, sha: fixSha }));
+  // The base matters only when something is red on the fix.
+  const isFixRed = fixRuns.ok && redNames(fixRuns.data).length > 0;
+  const baseRuns = isFixRed ? await ask(['repo', 'base'], () => readJobs({ github, repo, sha: claim.base })) : null;
+
   const comments = await ask(['repo', 'number'], () => github.list(`${root}/issues/${number}/comments`));
   const originalPr = await ask(['repo', 'number', 'sha'], () => github.get(`${root}/pulls/${number}`));
   const head = originalPr.ok ? originalPr.data?.head?.sha : null;
   const newHead = isSha(head) && head !== sha ? await github.get(`${root}/commits/${head}`) : null;
 
-  return { claim, fixPr, commits, history, diff, analyses, gate, comments, originalPr, newHead };
+  return { claim, fixPr, commits, history, diff, analyses, gate, fixRuns, baseRuns, comments, originalPr, newHead };
 }
