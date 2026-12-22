@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
-import { end, go, refuse, remote } from './flight.mjs';
-import { describeCondition, describeIssue, fixPullRequest, landedComment, MAX_ISSUES, readReview } from './orders.mjs';
+import { end, go, noteRepair, refuse, remote } from './flight.mjs';
+import { describeCondition, describeIssue, fixPullRequest, landedComment, MAX_ISSUES, nameSome, readReview } from './orders.mjs';
 
 /** Applies the Reviewer's answer and publishes what it approved. */
 export function createDispatcher({ config, git, github, sonar }) {
@@ -34,13 +34,19 @@ export function createDispatcher({ config, git, github, sonar }) {
   async function gate(file) {
     if (!config.sonar.project) return end(file, 'diverted', 'No SonarQube project is set, so nothing vouches for the fix PR.');
     const { number, sha } = file.fix;
-    const { state, conditions = [] } = await remote('SonarQube', () => sonar.waitForGate({ pullRequest: number, sha }));
-    const known = { gate: { state, conditions } };
-    if (state === 'passed') return go(file, 'comment', known);
-    if (state !== 'failed') return end(file, 'diverted', 'SonarQube gave no verdict on the fix PR.', known);
-    const found = await remote('SonarQube', () => sonar.findings({ pullRequest: number }));
-    const reasons = ['The SonarQube gate failed.', ...conditions.map(describeCondition), ...found.map(describeIssue)];
-    return refuse({ ...file, ...known }, 'Dispatcher', reasons.slice(0, MAX_ISSUES));
+    const { state, conditions = [], findings = [] } = await remote('SonarQube', () => sonar.waitForGate({ pullRequest: number, sha }));
+    // The attempt keeps its own verdict, so that a refusal is still known after the next attempt.
+    const judged = { ...noteRepair(file, { gate: { state, conditions, sha } }), gate: { state, conditions } };
+    if (state === 'passed') {
+      // A gate can pass with a finding left. The lines move with a repair, so only the rule and the file are compared.
+      const left = (file.findings ?? []).filter(({ rule, path }) => findings.some((found) => found.rule === rule && found.path === path));
+      const stillFound = [...new Set(left.map(({ rule, path }) => `${rule} in ${path}`))];
+      const why = stillFound.length > 0 ? `${file.why} SonarQube still finds ${nameSome(stillFound)}.` : file.why;
+      return go(judged, 'comment', { stillFound, why });
+    }
+    if (state !== 'failed') return end(judged, 'diverted', 'SonarQube gave no verdict on the fix PR.');
+    const reasons = ['The SonarQube gate failed.', ...conditions.map(describeCondition), ...findings.map(describeIssue)];
+    return refuse(judged, 'Dispatcher', reasons.slice(0, MAX_ISSUES));
   }
 
   async function comment(file) {

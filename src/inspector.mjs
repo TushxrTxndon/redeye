@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { readJson, writeAtomic } from './files.mjs';
 import { end, go, refuse, remote } from './flight.mjs';
-import { clip, describeCondition, describeIssue, MAX_ISSUES, reviewRequest } from './orders.mjs';
+import { clip, describeCondition, describeIssue, MAX_ISSUES, nameSome, reviewRequest } from './orders.mjs';
 import { judge, proves } from './verdict.mjs';
 
 const MAX_MESSAGES = 20;
@@ -10,6 +10,13 @@ const SONAR_CHECK = /sonar/i;
 const CLEAN = { ran: 0, failed: [], passed: [], messages: {}, error: null };
 // Goes up when saved test results get another form, so that older ones are not used. 2: with the passed tests.
 const RESULTS_VERSION = 2;
+// Why there is nothing to repair when the analysis of this commit did not fail.
+const NOT_FAILED = {
+  pending: 'SonarQube has no finished analysis of this commit, so its findings were not checked.',
+  passed: 'The SonarQube check is red, but the gate passed for this commit.',
+};
+const NO_VERDICT = 'SonarQube gave no verdict on this commit.';
+const NO_PROBLEM = 'The SonarQube check is red, but SonarQube names no problem.';
 const FATES = { inherited: 'holding', flaky: 'turbulence', 'cannot-run': 'diverted' };
 
 const messagesOf = (run, failures) =>
@@ -89,10 +96,28 @@ export function createInspector({ config, stateDir, imageId = null, log, git, gi
     return settle(file, judge({ head: file.head, rerun: file.rerun, base: await runBase(file.base) }));
   }
 
+  /** What a failed analysis of this very commit found. Without one there are no issues, only the reason why. */
   async function sonarProblems({ number, sha }) {
-    const found = await remote('SonarQube', () => sonar.findings({ pullRequest: number }));
-    const { conditions = [] } = await remote('SonarQube', () => sonar.gate({ pullRequest: number, sha }));
-    return [...conditions.map(describeCondition), ...found.map(describeIssue)].slice(0, MAX_ISSUES);
+    const { state, conditions, findings } = await remote('SonarQube', () => sonar.diagnose({ pullRequest: number, sha }));
+    if (state !== 'failed') return { failed: false, issues: [], findings: [], why: NOT_FAILED[state] ?? NO_VERDICT };
+    const issues = [...conditions.map(describeCondition), ...findings.map(describeIssue)].slice(0, MAX_ISSUES);
+    return {
+      failed: true,
+      issues,
+      // Rule and file only, to look for them again in the analysis of the fix.
+      findings: findings.slice(0, MAX_ISSUES).map(({ rule, path }) => ({ rule, path })),
+      why: issues.length > 0 ? `The SonarQube gate fails too: ${nameSome(issues, 3)}` : NO_PROBLEM,
+    };
+  }
+
+  /** Only the SonarQube check is the pull request's own. */
+  async function sonarOnly(file) {
+    const { failed, issues, findings, why } = await sonarProblems(file.flight);
+    if (!failed) return end(file, 'diverted', why, { verdict: 'green' });
+    const known = { verdict: 'gate', issues, findings, why: 'Only the SonarQube gate fails.' };
+    if (issues.length === 0) return end(file, 'diverted', why, known);
+    if (config.maxRepairs === 0) return end(file, 'diverted', `${known.why} Repairs are switched off.`, known);
+    return go(file, 'brief', known);
   }
 
   /** Why the same checks are red on the base. The flight holds without it too, so a failure costs only the cause. */
@@ -117,15 +142,12 @@ export function createInspector({ config, stateDir, imageId = null, log, git, gi
       const why = `Not this pull request. The same checks are red on ${baseBranch}: ${failedChecks.join(', ')}. ${cause}`;
       return end(file, 'holding', why, { verdict: 'inherited', base: tip, notes });
     }
-    const unexplained = `The tests pass here, so the failure of ${own.join(', ')} could not be reproduced.`;
-    if (!config.sonar.project || !own.every((name) => SONAR_CHECK.test(name))) {
-      return end(file, 'diverted', unexplained, { verdict: 'green' });
-    }
-    const issues = await sonarProblems(file.flight);
-    const known = { verdict: 'gate', issues, why: 'Only the SonarQube gate fails.' };
-    if (issues.length === 0) return end(file, 'diverted', 'The SonarQube check is red, but SonarQube names no problem.', known);
-    if (config.maxRepairs === 0) return end(file, 'diverted', `${known.why} Repairs are switched off.`, known);
-    return go(file, 'brief', known);
+    const others = config.sonar.project ? own.filter((name) => !SONAR_CHECK.test(name)) : own;
+    if (others.length === 0) return sonarOnly(file);
+    const unexplained = `The tests pass here, so the failure of ${others.join(', ')} could not be reproduced.`;
+    if (others.length === own.length) return end(file, 'diverted', unexplained, { verdict: 'green' });
+    const { issues, why } = await sonarProblems(file.flight);
+    return end(file, 'diverted', `${unexplained} ${why}`, { verdict: 'green', issues });
   }
 
   /** Runs the tests on a fresh checkout of the commit that would be published, so nothing else can make them pass. */

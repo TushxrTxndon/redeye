@@ -14,6 +14,7 @@ function setup(t, scenario, change = {}) {
   const root = mkdtempSync(join(tmpdir(), 'redeye crew '));
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
   const world = createWorld(root, scenario);
+  world.parts.sonar.diagnose = async () => ({ ...world.plan.prGate, findings: world.plan.findings });
   const config = configOf(root, change);
   const events = [];
   const newCrew = (options) => createCrew({
@@ -35,7 +36,7 @@ test('a PR that broke a test is repaired, proven, reviewed, published and linked
   const commit = '1'.repeat(40);
   assert.deepEqual(file.repairs, [{
     attempt: 1, session: 'sess_1', state: 'completed', files: 1, lines: 2, seconds: 5, tokens: { input: 10, output: 2 }, reasons: [],
-    refusedBy: null, commit, patch: DIFF, gate: null,
+    refusedBy: null, commit, patch: DIFF, gate: { state: 'passed', conditions: [], sha: commit },
   }]);
   assert.deepEqual(file.fix, { number: 100, url: 'https://github.com/acme/app/pull/100', sha: commit });
   assert.deepEqual(file.gate, { state: 'passed', conditions: [] });
@@ -234,6 +235,30 @@ test('a red SonarQube check without a project or a finding needs a person', asyn
   assert.deepEqual([none.status, none.verdict], ['diverted', 'green']);
 });
 
+for (const [state, why] of [['pending', /no finished analysis of this commit/], ['passed', /gate passed/], ['none', /no verdict/]]) {
+  test(`old findings are not repaired when the analysis of this commit is ${state}`, async (t) => {
+    const prGate = { state, conditions: [] };
+    const { world, fly } = setup(t, { ...green, flight: sonarFlight, tipChecks: ['lint'], findings: [finding], prGate });
+    const file = await fly();
+    assert.deepEqual([file.status, file.verdict, file.issues, file.repairs], ['diverted', 'green', [], []]);
+    assert.match(file.why, why);
+    assert.equal(world.named('repair').length, 0);
+  });
+}
+
+test('a PR that is red in SonarQube and in another job goes to a person, with both reasons', async (t) => {
+  const scenario = { ...green, flight: sonarFlight, findings: [finding] };
+  const { world, fly } = setup(t, scenario);
+  const file = await fly();
+  assert.equal(file.status, 'diverted');
+  assert.match(file.why, /failure of lint could not be reproduced\. .*SonarQube gate fails.*src\/add\.mjs:4 js:S1: Remove this\./);
+  assert.equal(world.named('repair').length, 0);
+
+  const pending = await setup(t, { ...scenario, prGate: { state: 'pending', conditions: [] } }).fly();
+  assert.match(pending.why, /failure of lint could not be reproduced\. .*not checked/);
+  assert.doesNotMatch(pending.why, /Remove this/);
+});
+
 test('with no repairs allowed, both kinds of fault go to a person', async (t) => {
   const tests = setup(t, {}, { maxRepairs: 0 });
   assert.match((await tests.fly()).why, /switched off/);
@@ -348,15 +373,30 @@ test('a PR that moved on before publishing is rebooked', async (t) => {
 const red = { state: 'failed', conditions: [{ metric: 'new_coverage', actual: '60', threshold: '80', comparator: 'LT' }] };
 
 test('findings of a red gate become the next attempt, on top of the published fix', async (t) => {
-  const { world, fly } = setup(t, { gates: [red, { state: 'passed', conditions: [] }], findings: [finding] });
+  const { world, fly } = setup(t, { gates: [{ ...red, findings: [finding] }, { state: 'passed', conditions: [], findings: [] }] });
   const file = await fly();
   assert.equal(file.status, 'landed');
-  assert.match(world.named('repair')[1].detail.order, /new_coverage is 60[^]+Remove this/);
+  assert.match(world.named('repair')[1].detail.order, /new_coverage is 60, the threshold is 80\nsrc\/add\.mjs:4 js:S1: Remove this\./);
+  assert.deepEqual(file.repairs.map(({ refusedBy, gate }) => [refusedBy, gate]), [
+    ['Dispatcher', { ...red, sha: '1'.repeat(40) }], [null, { state: 'passed', conditions: [], sha: '2'.repeat(40) }],
+  ]);
   const starts = world.named('checkout').filter(({ detail }) => detail.name === 'pr7-aaaaaaaa').map(({ detail }) => detail.sha);
   assert.equal(starts.at(-1), '1'.repeat(40), 'a push must be a fast-forward, as Redeye never forces one');
   assert.equal(file.fix.sha, '2'.repeat(40));
   assert.deepEqual(world.named('open').map(({ detail }) => detail.existed), [false, true]);
   assert.equal(world.named('comment').length, 1);
+});
+
+test('a finding that outlives a passed gate is named, and another one in its file is not', async (t) => {
+  const flyWith = (findings) => setup(t, {
+    ...green, flight: sonarFlight, tipChecks: ['lint'], findings: [finding, { ...finding, line: 9 }], gates: [{ state: 'passed', conditions: [], findings }],
+  }).fly();
+  const kept = await flyWith([{ ...finding, line: 40 }]);
+  assert.deepEqual([kept.status, kept.stillFound], ['landed', ['js:S1 in src/add.mjs']]);
+  assert.match(kept.why, /SonarQube still finds js:S1 in src\/add\.mjs\.$/);
+
+  const gone = await flyWith([{ ...finding, rule: 'js:S2' }, { ...finding, path: 'src/b.mjs' }]);
+  assert.deepEqual([gone.status, gone.stillFound, gone.why], ['landed', [], 'Only the SonarQube gate fails.']);
 });
 
 test('a gate that stays red, or says nothing, never lands', async (t) => {
@@ -365,6 +405,7 @@ test('a gate that stays red, or says nothing, never lands', async (t) => {
   const silent = setup(t, { gates: [{ state: 'timeout', conditions: [] }] });
   const file = await silent.fly();
   assert.deepEqual([file.status, file.gate.state, file.fix.number], ['diverted', 'timeout', 100]);
+  assert.deepEqual(file.repairs[0].gate, { state: 'timeout', conditions: [], sha: '1'.repeat(40) });
   assert.equal(silent.world.named('comment').length, 0);
   assert.equal((await setup(t, {}, { sonar: { project: null } }).fly()).status, 'diverted');
 });

@@ -61,10 +61,11 @@ export function createSonar({
     };
   }
 
+  /** Waits for the verdict on one commit. It comes with the findings of that commit, as `diagnose` gives them. */
   async function waitForGate({ pullRequest, sha, timeoutMs = 900_000, everyMs = 15_000, onPoll }) {
     const deadline = now() + timeoutMs;
     for (;;) {
-      const result = await gate({ pullRequest, sha });
+      const result = await diagnose({ pullRequest, sha });
       onPoll?.(result);
       if (result.state !== 'pending') return result;
       const left = deadline - now();

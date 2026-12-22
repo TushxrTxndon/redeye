@@ -138,6 +138,22 @@ test('diagnose is pending when the analysis changes or goes away during the read
   }
 });
 
+test('waitForGate gives the verdict together with the findings of that commit', async () => {
+  const { sonar } = setup(analysisOf(['old', 'abc'], { issues: [ISSUE] }));
+  const { state, findings } = await sonar.waitForGate({ pullRequest: 7, sha: 'abc' });
+  assert.deepEqual([state, findings], ['failed', [FOUND]]);
+});
+
+test('waitForGate takes no verdict from an analysis that is replaced during the read', async () => {
+  for (const status of ['OK', 'ERROR']) {
+    const seen = [];
+    const { sonar } = setup(analysisOf(['abc', 'new'], { status, issues: [ISSUE] }));
+    const result = await sonar.waitForGate({ pullRequest: 7, sha: 'abc', timeoutMs: 10, everyMs: 10, onPoll: (r) => seen.push(r) });
+    assert.deepEqual(result, { state: 'timeout', conditions: [] });
+    assert.deepEqual(seen, [PENDING, PENDING]);
+  }
+});
+
 test('diagnose does not take a failed request for a verdict', async () => {
   const { sonar } = setup((url) => (url.pathname.endsWith('/search') ? reply({}, 403) : analysisOf(['abc'])(url)));
   await assert.rejects(sonar.diagnose({ pullRequest: 7, sha: 'abc' }), /403/);
