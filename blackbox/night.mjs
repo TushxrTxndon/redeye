@@ -4,6 +4,8 @@ import { read, unread } from './verdict.mjs';
 
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/;
 const LOG = '.jsonl';
+// They lie next to the log of the same night, and are none.
+const OTHERS = ['-trace.jsonl', '-watchman.jsonl'];
 const SUMMARY = '-summary.json';
 const ENDINGS = [LOG, SUMMARY, '\\'];
 // The form that newShift of src/state.mjs gives a run id.
@@ -112,6 +114,7 @@ function lengthOf(night) {
 /** The longest night in a folder, or null when it holds none. */
 export function longestNight(dir) {
   const names = namesIn(dir);
-  const nights = names.filter((name) => name.endsWith(LOG)).map((name) => readFrom({ dir, names }, name.slice(0, -LOG.length)));
+  const isLog = (name) => name.endsWith(LOG) && !OTHERS.some((other) => name.endsWith(other));
+  const nights = names.filter(isLog).map((name) => readFrom({ dir, names }, name.slice(0, -LOG.length)));
   return nights.reduce((best, night) => (best === null || lengthOf(night) > lengthOf(best) ? night : best), null);
 }

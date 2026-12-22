@@ -15,6 +15,7 @@ import { runShift, writeReport } from './tower.mjs';
 
 const USAGE = `Usage: node src/index.mjs <command>
   watch              repair red PRs until the configured hours are over
+  watch --go-on      go on with the open shift, or close it when its hours are over, but start none
   once               poll once, handle what is there and stop
   once --pr <number> handle only that PR
   report             rebuild the report from the saved state
@@ -22,11 +23,12 @@ const USAGE = `Usage: node src/index.mjs <command>
 const NOT_STARTED = 'Nothing was started, and an open shift is left as it is. Fix this, then run the same command again.';
 const INTERRUPTED = 130;
 
-/** The command line as { command, pr }, or null when it makes no sense. */
+/** The command line as { command, pr } and perhaps `goOn`, or null when it makes no sense. */
 export function parseArguments([command, ...rest]) {
   if (!['watch', 'once', 'report', 'doctor'].includes(command)) return null;
   if (rest.length === 0) return { command, pr: null };
   const [flag, number] = rest;
+  if (command === 'watch' && rest.length === 1 && flag === '--go-on') return { command, pr: null, goOn: true };
   const valid = command === 'once' && rest.length === 2 && flag === '--pr' && /^[1-9]\d{0,9}$/.test(number);
   return valid ? { command, pr: Number(number) } : null;
 }
@@ -60,7 +62,7 @@ function stopOnSignal(stop) {
   return () => ['SIGINT', 'SIGTERM'].forEach((signal) => process.removeListener(signal, stop));
 }
 
-async function fly({ command, pr, config, env, scrub, print, connect, exit, run: runProgram }) {
+async function fly({ command, pr, goOn, config, env, scrub, print, connect, exit, run: runProgram }) {
   let mechanic;
   const ignoreSignals = stopOnSignal(() => {
     // Ends a running Tirion too; its session is resumed later.
@@ -78,7 +80,7 @@ async function fly({ command, pr, config, env, scrub, print, connect, exit, run:
       return 1;
     }
     const { reached, report } = await runShift({
-      config, scrub, pr, imageId, command: pr === null ? command : `${command} --pr ${pr}`, echo: true,
+      config, scrub, pr, goOn, imageId, command: pr === null ? command : `${command} --pr ${pr}`, echo: true,
       connect: connect ?? connector({ config, imageId, env, run: runProgram, onMechanic: (created) => { mechanic = created; } }),
     });
     print(reached ? `Report: ${report}` : 'GitHub could not be reached. Run the same command again later.');

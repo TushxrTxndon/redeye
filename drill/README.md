@@ -27,6 +27,19 @@ The exit code is 0 only if every check passed. After a failed check the flights 
 2. Press Ctrl+C, close the window, or end that process, for example in the task manager.
 3. Run the same command again. It goes on with your flight and then prints the checks. You can stop it more than once.
 
+## Pull the plug on a real night
+
+`npm run night` runs `watch` with your config and starts it again when it dies: after 10 seconds, then after longer pauses of up
+to 10 minutes. It stops when the night is over or at Ctrl+C, and when Redeye ends three times in a row without ever opening a
+shift. Once a shift is open, an outage does not end the night: the watchman tries until its hours are over.
+
+`npm run night -- --plug 3` also kills Redeye three times with SIGKILL. The moments are drawn when the shift opens, in the first
+third of the night, and written down before the first one comes. Each kill waits until a step of a flight is running, and is
+skipped if none runs any more. Here nothing is a stand-in: GitHub, SonarQube and Tirion are the ones in your config.
+
+`runs/<runId>-watchman.jsonl` holds one line for everything the watchman did. An `ended` with `"planned": false` and a code
+other than 0 was an accident.
+
 ## Read the receipt
 
 Each finished drill writes `drill-receipt.json` in the folder you started it from. Git ignores it.

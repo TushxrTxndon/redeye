@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node src/index.mjs watch",
+    "night": "node watchman/index.mjs",
     "blackbox": "node blackbox/index.mjs",
     "drill": "node drill/index.mjs",
     "nightdesk": "node nightdesk/index.mjs",

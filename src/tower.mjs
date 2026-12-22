@@ -193,12 +193,13 @@ function refuseForeignShift(state, command, now) {
 
 /**
  * Runs `watch`, `once` or `once --pr`, going on with the shift of the same command if it was cut off.
+ * With `goOn` it starts no shift of its own: it goes on with the open one, or closes it when its hours are over.
  * `imageId` names the Docker image that the tests run in, or is null when there is none.
  * `connect({ shiftDir, log })` builds the outside world: github, git, sonar, runTests, mechanic and thinker.
  * `speak` and `post` are used only if the config has a voice or a Discord address.
  */
 export async function runShift({
-  config, command, pr = null, imageId = null, scrub, connect, echo = false, now = Date.now, sleep = delay,
+  config, command, pr = null, goOn = false, imageId = null, scrub, connect, echo = false, now = Date.now, sleep = delay,
   speak = speakAloud, post = postMorning,
 }) {
   const stateDir = resolve(config.stateDir);
@@ -206,6 +207,7 @@ export async function runShift({
   try {
     const state = createState(stateDir);
     refuseForeignShift(state, command, now());
+    if (goOn && !state.shift) throw new Error('there is no shift to go on with: run "watch" to start one');
 
     /** One crew at a time: Omega allows a process only one supervisor with the Mechanic's id. */
     const withCrew = async (work) => {
@@ -236,6 +238,8 @@ export async function runShift({
     };
 
     if (state.isOpen && (state.command !== command || isOver(state.shift, now()))) await withCrew(({ tower }) => tower.close());
+    // Killed right after the shift was closed, it may have left an older report.
+    if (goOn && !state.isOpen) return { reached: true, report: writeReport({ config, state, scrub, now: now() }) };
     const resumed = state.isOpen;
     if (resumed) state.resume({ imageId, budget: config.budget });
     else state.start({ config, command, imageId, now: now() });

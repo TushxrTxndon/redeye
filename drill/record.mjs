@@ -30,7 +30,7 @@ export async function readRecord(root) {
   const { state, runs, origin } = pathsOf(root);
   const { shift, flights } = readJson(join(state, 'shift.json'), { shift: null, flights: [] });
   const entry = flights[0];
-  const isLog = (name) => name.endsWith('.jsonl') && !name.endsWith('-trace.jsonl');
+  const isLog = (name) => name.endsWith('.jsonl') && !name.endsWith('-trace.jsonl') && !name.endsWith('-watchman.jsonl');
   const logs = existsSync(runs) ? readdirSync(runs).filter(isLog).sort(byCodeUnit) : [];
   const { prs, comments } = readGithub(root);
   return {
