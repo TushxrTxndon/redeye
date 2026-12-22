@@ -270,6 +270,14 @@ test('shift facts come from what was recorded', () => {
   assert.match(facts([], { startedAt: null }), /On duty: not recorded/);
 });
 
+test('shift facts say what the models used, and of which limit', () => {
+  const spend = [{ flight: 'pr1-a1b2c3d4', run: null, usdMicros: 3_000_000 }, { flight: null, run: null, usdMicros: 200_000 }];
+  const used = (shift) => /<dt>Used by the models<\/dt><dd><p>([^<]*)/.exec(render([], shift).html)[1];
+  assert.equal(used({ budget: { flightUsd: 5, nightUsd: 30 }, spend }), 'about $3.20 of $30.00, estimated at list prices');
+  assert.equal(used({ budget: { flightUsd: 5, nightUsd: null }, spend }), 'about $3.20, estimated at list prices');
+  assert.equal(used({}), 'not recorded', 'an older Redeye counted nothing');
+});
+
 test('a crowded night still fits a GitHub comment and says what was left out', () => {
   const long = 'name & <tag> '.repeat(60);
   const crowd = ['diverted', 'holding', 'landed'].flatMap((status, s) =>

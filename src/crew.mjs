@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { defineWorkflow, toolStep, workflowEdge, workflowLoopEdge } from '@future-agi/omega-core';
+import { createBudget } from './budget.mjs';
 import { createDispatcher } from './dispatcher.mjs';
 import { answerStep, outputIn, readCheckpoint, runDurably, textAgent } from './durable.mjs';
 import { debrief, openFile, withDefaults } from './flight.mjs';
@@ -48,8 +49,8 @@ const ROUTES = [
   ['dispatcher-verify', 'comment', 'dispatcher-comment'],
 ];
 const DEBRIEFED = [
-  'inspector-head', 'inspector-rerun', 'inspector-base', 'inspector-checks', 'navigator-plan', 'mechanic-guard', 'inspector-proof',
-  'reviewer-ruling', 'dispatcher-push', 'dispatcher-open', 'dispatcher-gate', 'dispatcher-verify', 'dispatcher-comment',
+  'inspector-head', 'inspector-rerun', 'inspector-base', 'inspector-checks', 'navigator-brief', 'navigator-plan',
+  'mechanic-order', 'mechanic-guard', 'inspector-proof', 'reviewer-ruling', 'dispatcher-push', 'dispatcher-open', 'dispatcher-gate', 'dispatcher-verify', 'dispatcher-comment',
 ];
 // A step gets the output of the one before it. These need more than that.
 const ARGUMENTS = {
@@ -96,9 +97,11 @@ function fileOf(checkpoint) {
 export function createCrew({
   config, scrub, stateDir, shiftDir, imageId = null, log, git, github, sonar, runTests, mechanic, thinker,
   scanSecrets = async () => null, recall = async () => [], readLog = () => [], effects = { note() {} },
-  traceOf = () => undefined,
+  traceOf = () => undefined, budget = createBudget({ limits: config.budget, log }),
 }) {
-  const parts = { config, scrub, stateDir, imageId, log, git, github, sonar, runTests, mechanic, scanSecrets, recall, effects };
+  const parts = {
+    config, scrub, stateDir, imageId, log, git, github, sonar, runTests, mechanic, scanSecrets, recall, effects, budget,
+  };
   const inspector = createInspector(parts);
   const navigator = createNavigator(parts);
   const repairs = createRepairs(parts);
@@ -144,7 +147,7 @@ export function createCrew({
     const checkpoint = await runDurably({
       dir: folderOf(flight),
       runId: flight.id,
-      thinker,
+      thinker: budget.counted(thinker, flight.id),
       agents: Object.values(agents),
       steps,
       input: { content: openFile(flight) },

@@ -1,4 +1,5 @@
 import { mkdir } from 'node:fs/promises';
+import { estimateIn } from './budget.mjs';
 import { effortArgs, ProviderUnavailable, readResult, resolveCommand, tirionEnv } from './tirion.mjs';
 
 const FLAGS = [
@@ -17,15 +18,18 @@ export function createThinker({ config, run, dir, env }) {
     // `run` cuts the output of a failed command. Exit 1 still comes with a whole result, so it must not count as one.
     const options = { cwd: dir, env: tirionEnv(config, env), input, timeoutMs: timeoutSeconds * 1000, okCodes: [0, 1] };
     try {
-      return readResult({ text: await run(resolveCommand(command, env), args, options) });
+      const text = await run(resolveCommand(command, env), args, options);
+      return { ...readResult({ text }), usdMicros: estimateIn(text) };
     } catch (error) {
-      return { ...readResult({ text: error.stdout, code: error.code }), error: error.message };
+      return { ...readResult({ text: error.stdout, code: error.code }), usdMicros: estimateIn(error.stdout), error: error.message };
     }
   }
 
-  async function generate({ messages }) {
+  /** `onSpend` is told what the run used, also when it gave no answer. */
+  async function generate({ messages, onSpend = () => {} }) {
     await mkdir(dir, { recursive: true });
-    const { state, text, error, tokens } = await ask(messages.map(textOf).join('\n\n'));
+    const { state, text, error, tokens, usdMicros } = await ask(messages.map(textOf).join('\n\n'));
+    onSpend(usdMicros);
     if (state === 'unavailable') throw new ProviderUnavailable(error);
     // Not retryable, or Omega's runtime would start a run that timed out three more times.
     if (state === 'failed') throw Object.assign(new Error(`Tirion gave no answer: ${error}`), { retryable: false });

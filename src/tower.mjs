@@ -3,6 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { speak as speakAloud } from '../nightdesk/voice.mjs';
 import { createAnnouncer } from './announcer.mjs';
 import { renderBoard } from './board.mjs';
+import { createBudget } from './budget.mjs';
 import { createCrew } from './crew.mjs';
 import { decide, handoverOf, needsYou } from './decisions.mjs';
 import { writeAtomic } from './files.mjs';
@@ -219,8 +220,11 @@ export async function runShift({
         const readLog = () => readEvents(join(config.runsDir, `${state.shift.runId}.jsonl`));
         const effects = createEffects({ stateDir, runId: state.shift.runId, log, now });
         const traceOf = createTrace({ dir: config.runsDir, runId: state.shift.runId, scrub, log });
-        const crew = createCrew({ config, scrub, stateDir, shiftDir, imageId, log, readLog, effects, traceOf, recall: lessons.recall, ...world });
-        const say = createAnnouncer({ shiftDir, thinker: world.thinker, log, trace: traceOf() });
+        const budget = createBudget({ limits: state.shift.budget, rows: state.shift.spend, save: state.save, log });
+        const crew = createCrew({
+          config, scrub, stateDir, shiftDir, imageId, log, readLog, effects, traceOf, budget, recall: lessons.recall, ...world,
+        });
+        const say = createAnnouncer({ shiftDir, thinker: budget.counted(world.thinker), log, trace: traceOf() });
         const announce = async (results) => scrub(await say(scrub(results)));
         const report = () => writeReport({ config, state, scrub, now: now() });
         const tell = (morning) => tellMorning({ config, scrub, speak, post, log, ...morning });
@@ -233,7 +237,7 @@ export async function runShift({
 
     if (state.isOpen && (state.command !== command || isOver(state.shift, now()))) await withCrew(({ tower }) => tower.close());
     const resumed = state.isOpen;
-    if (resumed) state.resume({ imageId });
+    if (resumed) state.resume({ imageId, budget: config.budget });
     else state.start({ config, command, imageId, now: now() });
 
     return await withCrew(async ({ log, report, tower }) => {

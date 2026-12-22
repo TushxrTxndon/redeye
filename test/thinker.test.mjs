@@ -69,6 +69,17 @@ test('generate sends every message in order and returns the answer with its toke
   assert.equal(input, 'Rules.\n\none\ntwo');
 });
 
+test('what a run used is told before its answer or its failure', async () => {
+  const resultOf = (status) => JSON.stringify({ outcome: { status }, usage: { session: { estimated_usd_micros: 1500 } } });
+  const lost = Object.assign(new Error('tirion exited with 75'), { code: 75, stdout: '' });
+  for (const [reply, used] of [[async () => resultOf('completed'), 1500], [async () => resultOf('failed'), 1500], [() => Promise.reject(lost), null]]) {
+    const told = [];
+    const thinker = createThinker({ config: configure(), run: reply, dir: tmpdir(), env: {} });
+    await thinker.generate({ messages: [], onSpend: (usdMicros) => told.push(usdMicros) }).catch(() => {});
+    assert.deepEqual(told, [used]);
+  }
+});
+
 test('exit code 75 is ProviderUnavailable even without a result', async () => {
   const lost = Object.assign(new Error('tirion exited with 75'), { code: 75, stdout: '' });
   const thinker = createThinker({ config: configure(), run: () => Promise.reject(lost), dir: tmpdir(), env: {} });

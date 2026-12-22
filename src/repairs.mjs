@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { go, noteRepair, refuse } from './flight.mjs';
+import { end, go, noteRepair, refuse } from './flight.mjs';
 import { checkDiff, hasCredential, parseDiff, takesBack } from './guards.mjs';
 import { clip, MAX_PR_DIFF, MAX_REVIEW_DIFF, workOrder } from './orders.mjs';
 import { ProviderUnavailable } from './tirion.mjs';
@@ -12,10 +12,13 @@ const MAX_PATCH = 6000;
 const patchOf = (diff) => (hasCredential(diff) ? '' : diff.slice(0, MAX_PATCH));
 
 /** The steps around the Mechanic, which is Tirion editing a checkout. */
-export function createRepairs({ config, log, git, mechanic, scanSecrets }) {
+export function createRepairs({ config, log, git, mechanic, scanSecrets, budget }) {
   /** Starts every attempt from a clean tree: the PR's head, or the fix that is already published. */
   async function order(file) {
     const { id, sha } = file.flight;
+    // Again, as the Navigator may have used the rest. From here on the attempt is finished, whatever it uses.
+    const refusal = budget.refusal(id);
+    if (refusal) return end(file, 'diverted', refusal);
     await git.checkout(id, file.fix?.sha ?? sha);
     const text = workOrder({ ...file, changes: await git.changes(file.base, sha) });
     return go(file, 'repair', { order: text, commit: null, diff: null, request: null });
@@ -26,7 +29,8 @@ export function createRepairs({ config, log, git, mechanic, scanSecrets }) {
   async function repair(file) {
     const dir = treeOf(file);
     const attempt = file.repairs.length + 1;
-    const { state, session, seconds, tokens } = await mechanic.repair({ flight: file.flight, attempt, dir, order: file.order });
+    const { state, session, seconds, tokens, usdMicros } = await mechanic.repair({ flight: file.flight, attempt, dir, order: file.order });
+    budget.note({ flight: file.flight.id, run: `${attempt} ${session}`, usdMicros });
     if (state === 'unavailable') throw new ProviderUnavailable('Tirion could not reach its model');
     const diff = await git.diff(dir);
     const changed = parseDiff(diff);

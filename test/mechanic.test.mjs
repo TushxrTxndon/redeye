@@ -65,7 +65,7 @@ test('Tirion works on the worktree within the limits, and the result comes from 
   const { dir, stateDir, repair, calls, events, sessions } = setup(t);
   const { seconds, ...result } = await repair('work');
   const tokens = { input: 1200, output: 340 };
-  assert.deepEqual(result, { state: 'completed', session: 'sess_fake', model: 'fake-model', tokens, text: 'All fixed.' });
+  assert.deepEqual(result, { state: 'completed', session: 'sess_fake', model: 'fake-model', tokens, usdMicros: 120_000, text: 'All fixed.' });
   assert.equal(readFileSync(join(dir, 'fixed.txt'), 'utf8'), 'fixed');
 
   const [call] = calls();
@@ -125,8 +125,8 @@ test('a usage limit is unavailable and any other failure is failed', async (t) =
 test('a run without a result does not get the one an earlier run left', async (t) => {
   const { repair } = setup(t);
   await repair('work');
-  const { state, session, text } = await repair('crash');
-  assert.deepEqual([state, session, text], ['failed', ALIAS, '']);
+  const { state, session, text, usdMicros } = await repair('crash');
+  assert.deepEqual([state, session, text, usdMicros], ['failed', ALIAS, '', null]);
 });
 
 test('a killed night leaves a record, and the next one reopens the same session', async (t) => {

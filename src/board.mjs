@@ -1,4 +1,5 @@
 import { stripVTControlCharacters } from 'node:util';
+import { describeSpend } from './budget.mjs';
 import { decide, handoverOf, isTrueOf, needsYou, plainly } from './decisions.mjs';
 import { describeEffects } from './effects.mjs';
 
@@ -222,6 +223,7 @@ function shiftFacts(shift, flights, now) {
     'Written to GitHub': describeEffects(flights),
     'Tirion repair runs': repairs.length,
     Tokens: tokensUsed(repairs),
+    'Used by the models': describeSpend(shift),
     'SonarQube project': shift.sonarProject,
     Run: shift.runId,
   };

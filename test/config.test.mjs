@@ -108,6 +108,18 @@ test('tirion command, effort and timeoutSeconds are validated', (t) => {
   }
 });
 
+test('each limit of the budget is a positive number, or null for none', (t) => {
+  assert.deepEqual(load(t, { target: TARGET }).budget, { flightUsd: 5, nightUsd: 30 });
+  assert.deepEqual(load(t, { target: TARGET, budget: { flightUsd: null } }).budget, { flightUsd: null, nightUsd: 30 });
+  assert.deepEqual(load(t, { target: TARGET, budget: { flightUsd: 0.5, nightUsd: null } }).budget, { flightUsd: 0.5, nightUsd: null });
+  for (const key of ['flightUsd', 'nightUsd']) {
+    for (const value of [0, -1, '5', false]) {
+      assert.throws(() => load(t, { target: TARGET, budget: { [key]: value } }), new RegExp(`budget\\.${key}`));
+    }
+  }
+  assert.throws(() => load(t, { target: TARGET, budget: 5 }), /budget must be an object/);
+});
+
 test('maxRepairs accepts only integers from 0 to 3', (t) => {
   for (const maxRepairs of [0, 3]) assert.equal(load(t, { target: TARGET, maxRepairs }).maxRepairs, maxRepairs);
   for (const maxRepairs of [-1, 1.5, '2', null]) {

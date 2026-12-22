@@ -8,6 +8,7 @@ import {
   LocalSandbox,
   SubagentSupervisor,
 } from '@future-agi/omega-core';
+import { estimateIn } from './budget.mjs';
 import { inSystem32, run as runProgram } from './exec.mjs';
 import { writeAtomic } from './files.mjs';
 import { Unreachable } from './flight.mjs';
@@ -154,7 +155,7 @@ export function createMechanic({ config, stateDir, log, env, reap = createReaper
     const session = own ?? alias;
     const seconds = Math.round((Date.now() - startedAt) / 1000);
     log('mechanic', 'finish', { flight: flight.id, attempt, session, state, seconds, tokens, error });
-    return { state, session, seconds, model, tokens, text };
+    return { state, session, seconds, model, tokens, usdMicros: estimateIn(written), text };
   }
 
   /** The running Tirion is told to end before this returns: after Ctrl+C nobody waits for the promise. */

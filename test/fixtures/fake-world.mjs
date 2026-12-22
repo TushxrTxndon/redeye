@@ -36,7 +36,7 @@ export const failing = (...failed) => ({
 export const configOf = (root, extra = {}) => ({
   target: { repo: 'acme/app', base: 'main', test: ['node'], junit: 'j.xml', sandbox: 'docker', image: 'node:22', trustedAuthors: [] },
   sonar: { project: 'acme_app', host: 'https://sonarcloud.io', token: null },
-  hours: 6.5, pollMinutes: 10, maxRepairs: 2, publish: true,
+  hours: 6.5, pollMinutes: 10, maxRepairs: 2, publish: true, budget: { flightUsd: null, nightUsd: null },
   tirion: { command: ['tirion'], provider: null, model: null, effort: null, timeoutSeconds: 600 },
   stateDir: join(root, 'state'), workDir: join(root, 'work'), runsDir: join(root, 'runs'),
   ...extra,
@@ -64,13 +64,15 @@ const DEFAULTS = {
   fixIsDraft: true,
   fixBase: 'main',
   fixChecks: [{ state: 'passed', failed: [] }],
+  // What each call of a model used, in millionths of a dollar.
+  used: { navigate: 10_000, repair: 100_000, review: 10_000, announce: 10_000 },
 };
 
 /** An array is used up one by one and its last entry repeats; anything else is always the same. */
 const pick = (value, turn) => (Array.isArray(value) ? value[Math.min(turn, value.length - 1)] : value);
 
 export function createWorld(root, scenario = {}, onCall = async () => {}) {
-  const plan = { ...DEFAULTS, ...scenario, runs: { ...DEFAULTS.runs, ...scenario.runs } };
+  const plan = { ...DEFAULTS, ...scenario, runs: { ...DEFAULTS.runs, ...scenario.runs }, used: { ...DEFAULTS.used, ...scenario.used } };
   const file = join(root, 'calls.jsonl');
   const work = join(root, 'work');
   const treeOf = (name) => join(work, 'trees', name);
@@ -167,7 +169,8 @@ export function createWorld(root, scenario = {}, onCall = async () => {}) {
     repair: ({ attempt, dir, order }) => act('repair', { attempt, order }, (turn) => {
       const { state } = reply(pick(plan.repairs, turn));
       writeFileSync(join(dir, 'edited'), '');
-      return { state, session: `sess_${attempt}`, seconds: 5, model: 'm', tokens: { input: 10, output: 2 }, text: '' };
+      const usdMicros = pick(plan.used.repair, turn);
+      return { state, session: `sess_${attempt}`, seconds: 5, model: 'm', tokens: { input: 10, output: 2 }, usdMicros, text: '' };
     }),
     dispose: async () => {},
   };
@@ -180,10 +183,12 @@ export function createWorld(root, scenario = {}, onCall = async () => {}) {
   const thinker = {
     id: 'tirion',
     supports: ['text'],
-    generate({ messages }) {
+    generate({ messages, onSpend = () => {} }) {
       const [name, key] = roleIn(messages) ?? ['review', 'answers'];
-      return act(name, messages.at(-1).content, (turn) =>
-        ({ content: reply(pick(plan[key], turn)), usage: { inputTokens: 1, outputTokens: 1 } }));
+      return act(name, messages.at(-1).content, (turn) => {
+        onSpend(pick(plan.used[name], turn));
+        return { content: reply(pick(plan[key], turn)), usage: { inputTokens: 1, outputTokens: 1 } };
+      });
     },
   };
 

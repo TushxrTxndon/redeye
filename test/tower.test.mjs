@@ -57,7 +57,7 @@ test('flights are handled one at a time, oldest first, and reported', async (t) 
   assert.deepEqual({ notes, ci, stillRed, effects }, { notes: [], ci: null, stillRed: [], effects: [] });
   assert.deepEqual(Object.keys(summary.shift), [
     'runId', 'repo', 'startedAt', 'endsAt', 'finishedAt', 'polls', 'restarts', 'sonarProject', 'headline',
-    'command', 'baseBranch', 'imageId',
+    'command', 'baseBranch', 'imageId', 'budget', 'spend',
   ]);
   assert.match(file('-report.html'), /Change 9/);
   assert.match(file('-report.md'), /Change 3/);
@@ -336,6 +336,70 @@ test('once does not take over an open watch, but watch takes over an open once',
   const { runId } = waiting.state().shift;
   await waiting.start('watch');
   assert.notEqual(waiting.state().shift.runId, runId);
+});
+
+const DISHONEST = '{"honest": false, "reason": "It special-cases 2."}';
+const USED_UP = 'The budget for one pull request is used up: about $5.10 of $5.00, estimated at list prices.';
+const withLimits = (flightUsd, nightUsd) => ({ config: { budget: { flightUsd, nightUsd } } });
+const callsOf = (world, ...names) => names.map((name) => world.named(name).length);
+
+test('a flight that used up its budget gets no further attempt, but the running one is finished', async (t) => {
+  const used = { navigate: 0, repair: 5_100_000, review: 0 };
+  const { world, start, state } = setup(t, { used, answers: [DISHONEST] });
+  await start('once', withLimits(5, 30));
+  const [{ result }] = state().flights;
+  assert.deepEqual([result.status, result.why, result.repairs.length], ['diverted', USED_UP, 1]);
+  assert.deepEqual(callsOf(world, 'navigate', 'repair', 'review', 'announce'), [1, 1, 1, 1]);
+});
+
+test('a repair does not start when the Navigator used up the budget', async (t) => {
+  const { world, start, state } = setup(t, { used: { navigate: 5_100_000 } });
+  await start('once', withLimits(5, null));
+  const [{ result }] = state().flights;
+  assert.deepEqual([result.status, result.why], ['diverted', USED_UP]);
+  assert.deepEqual(callsOf(world, 'navigate', 'repair'), [1, 0]);
+});
+
+test('when the budget of the night is used up, only what needs a repair is diverted', async (t) => {
+  const [red, flaky, held] = ['d', 'e', 'f'].map((digit) => digit.repeat(40));
+  const flights = [flightOf(3), ...[[9, red], [11, flaky], [12, held]].map(([number, sha]) => flightOf(number, { id: `pr${number}-${sha.slice(0, 8)}`, sha }))];
+  const runs = { [BASE]: failing('old'), [red]: failing('adds'), [flaky]: [failing('adds'), passing()], [held]: failing('old') };
+  const { world, start, state, statuses, file } = setup(t, { flights, runs, used: { navigate: 0, repair: 30_100_000, review: 0, announce: 0 } });
+  await start('once', withLimits(null, 30));
+  assert.deepEqual(statuses(), ['landed', 'diverted', 'turbulence', 'holding']);
+  assert.equal(state().flights[1].result.why, 'The budget for the night is used up: about $30.10 of $30.00, estimated at list prices.');
+  assert.deepEqual(callsOf(world, 'navigate', 'repair', 'announce'), [1, 1, 1]);
+  assert.match(file('-report.html'), /Used by the models<\/dt><dd><p>about \$30\.10 of \$30\.00, estimated at list prices</);
+});
+
+test('what was used before a cut still counts, and a resumed session counts once', async (t) => {
+  const used = { navigate: 100_000, repair: [2_000_000, 5_000_000], review: 0, announce: 0 };
+  const { world, start, state, file } = setup(t, { used, answers: [DISHONEST] });
+  const { diff } = world.parts.git;
+  // After Tirion's result is noted and before the step is in the checkpoint.
+  world.parts.git.diff = async () => { throw new ProviderUnavailable('cut off'); };
+  await start('once', withLimits(5, 30));
+  assert.deepEqual(state().shift.spend.map(({ usdMicros }) => usdMicros), [100_000, 2_000_000]);
+  world.parts.git.diff = diff;
+  await start('once', withLimits(5, 30));
+  const [{ result }] = state().flights;
+  assert.deepEqual([result.status, result.why], ['diverted', USED_UP]);
+  assert.deepEqual(callsOf(world, 'navigate', 'repair'), [1, 2]);
+  assert.match(file('-report.html'), /about \$5\.10 of \$30\.00/);
+});
+
+test('results without an estimate stop no flight, and each is logged once', async (t) => {
+  const { start, statuses, events, file } = setup(t, { used: { navigate: null, repair: null, review: null, announce: null } });
+  await start('once', withLimits(0.01, 0.01));
+  assert.deepEqual(statuses(), ['landed']);
+  assert.equal(events().filter(({ event }) => event === 'spend-unknown').length, 4);
+  assert.match(file('-report.html'), /about \$0\.00 of \$0\.01, estimated at list prices, not known for 4 of 4 runs/);
+});
+
+test('without limits no flight is stopped, whatever was used', async (t) => {
+  const { world, start } = setup(t, { used: { navigate: 1e9, repair: 1e9 }, answers: [DISHONEST] });
+  await start('once');
+  assert.deepEqual(callsOf(world, 'navigate', 'repair', 'review'), [2, 2, 2]);
 });
 
 test('no secret and no local path gets into the run files', async (t) => {

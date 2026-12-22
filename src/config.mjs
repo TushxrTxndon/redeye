@@ -15,6 +15,7 @@ const DEFAULTS = {
   hours: 6.5,
   pollMinutes: 10,
   maxRepairs: 2,
+  budget: { flightUsd: 5, nightUsd: 30 },
   publish: false,
   tirion: { command: ['tirion'], provider: null, model: null, effort: null, timeoutSeconds: 600 },
   stateDir: '.state',
@@ -30,10 +31,11 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 const isText = (value) => typeof value === 'string' && value !== '';
 const isTextList = (value) => Array.isArray(value) && value.every(isText);
 const isPositive = (value) => Number.isFinite(value) && value > 0;
+const isLimit = (value) => value === null || isPositive(value);
 
 function merge(file, problems) {
   const config = { ...structuredClone(DEFAULTS), ...file };
-  for (const name of ['target', 'sonar', 'tirion']) {
+  for (const name of ['target', 'sonar', 'budget', 'tirion']) {
     const section = file[name] ?? {};
     if (!isObject(section)) problems.push(`${name} must be an object`);
     config[name] = { ...structuredClone(DEFAULTS[name]), ...(isObject(section) ? section : {}) };
@@ -61,11 +63,13 @@ function targetProblems({ repo, test, sandbox, image, trustedAuthors }) {
   return checks.filter(([ok]) => !ok).map(([, problem]) => problem);
 }
 
-function runProblems({ hours, pollMinutes, maxRepairs, publish, sonar, voice, reportUrl }) {
+function runProblems({ hours, pollMinutes, maxRepairs, budget, publish, sonar, voice, reportUrl }) {
   const checks = [
     [isPositive(hours), 'hours must be a positive number'],
     [isPositive(pollMinutes), 'pollMinutes must be a positive number'],
     [Number.isInteger(maxRepairs) && maxRepairs >= 0 && maxRepairs <= 3, 'maxRepairs must be an integer from 0 to 3'],
+    [isLimit(budget.flightUsd), 'budget.flightUsd must be a positive number, or null for no limit'],
+    [isLimit(budget.nightUsd), 'budget.nightUsd must be a positive number, or null for no limit'],
     [typeof publish === 'boolean', 'publish (or REDEYE_PUBLISH) must be true or false'],
     // Without a quality gate nothing vouches for a fix PR.
     [publish !== true || isText(sonar.project), 'publishing needs sonar.project'],

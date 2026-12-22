@@ -33,7 +33,7 @@ export function lockState(dir) {
 }
 
 // What a shift that an older Redeye saved does not have.
-const NEWER_FIELDS = { command: null, baseBranch: null, imageId: null };
+const NEWER_FIELDS = { command: null, baseBranch: null, imageId: null, budget: null, spend: [] };
 
 function newShift({ config, command, imageId = null, now }) {
   const startedAt = new Date(now).toISOString();
@@ -50,12 +50,14 @@ function newShift({ config, command, imageId = null, now }) {
     command,
     baseBranch: config.target.base,
     imageId,
+    budget: config.budget,
+    spend: [], // what each run of a model used, as src/budget.mjs notes it
   };
 }
 
 function readState(file) {
   const state = readJson(file, { shift: null, command: null, flights: [], published: [] });
-  if (state.shift) state.shift = { ...NEWER_FIELDS, ...state.shift };
+  if (state.shift) state.shift = { ...structuredClone(NEWER_FIELDS), ...state.shift };
   for (const entry of state.flights) entry.result &&= withDefaults(entry.result);
   return state;
 }
@@ -80,8 +82,9 @@ export function createState(dir) {
       Object.assign(state, { shift: newShift({ config, command, imageId, now }), command, flights: [] });
       save();
     },
-    resume({ imageId = state.shift.imageId } = {}) {
+    resume({ imageId = state.shift.imageId, budget = state.shift.budget } = {}) {
       state.shift.restarts += 1;
+      state.shift.budget = budget;
       // Once the image was replaced, or was not noted at first, no single id is true of the whole shift.
       if (imageId !== state.shift.imageId) state.shift.imageId = null;
       save();

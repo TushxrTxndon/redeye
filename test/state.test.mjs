@@ -110,6 +110,22 @@ test('a shift says what was started, on which branch and in which image', (t) =>
   assert.deepEqual(facts(state.shift), ['watch', 'main', null]);
 });
 
+test('what the models used outlives a restart and ends with the shift, and the newest limits count', (t) => {
+  const dir = folder(t);
+  const state = createState(dir);
+  const [first, second] = [{ flightUsd: 5, nightUsd: 30 }, { flightUsd: 1, nightUsd: null }];
+  state.start({ config: configOf(dir, { budget: first }), command: 'watch', now: 0 });
+  state.shift.spend.push({ flight: 'pr7', run: null, usdMicros: 9 });
+  state.save();
+  const reopened = createState(dir);
+  reopened.resume();
+  assert.deepEqual([reopened.shift.budget, reopened.shift.spend], [first, [{ flight: 'pr7', run: null, usdMicros: 9 }]]);
+  reopened.resume({ budget: second });
+  assert.deepEqual(createState(dir).shift.budget, second);
+  reopened.start({ config: configOf(dir), command: 'watch', now: 0 });
+  assert.deepEqual(reopened.shift.spend, []);
+});
+
 test('what an older Redeye saved reads with the defaults of the newer fields', (t) => {
   const dir = folder(t);
   const flight = flightOf(7);
@@ -118,7 +134,7 @@ test('what an older Redeye saved reads with the defaults of the newer fields', (
   writeFileSync(join(dir, 'shift.json'), JSON.stringify(saved));
   const state = createState(dir);
   state.resume({ imageId: 'sha256:1' });
-  assert.deepEqual(state.shift, { runId: 'old', finishedAt: null, restarts: 1, command: null, baseBranch: null, imageId: null });
+  assert.deepEqual(state.shift, { runId: 'old', finishedAt: null, restarts: 1, command: null, baseBranch: null, imageId: null, budget: null, spend: [] });
   assert.deepEqual(state.results(), [{
     ...result, notes: [], ci: null, stillRed: [], effects: [],
     repairs: [{ attempt: 1, reasons: ['x'], refusedBy: null, commit: null, patch: '', gate: null }],

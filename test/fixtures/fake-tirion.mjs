@@ -20,7 +20,7 @@ function finish(mode, value) {
   const result = JSON.stringify({
     session_id: 'sess_fake',
     tools: { calls: 3 },
-    usage: { session: { input_tokens: 1200, output_tokens: 340 } },
+    usage: { session: { input_tokens: 1200, output_tokens: 340, estimated_usd_micros: 120_000 } },
     effective_model: 'fake-model',
     ...RESULTS[mode],
   });
