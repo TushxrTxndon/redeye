@@ -27,6 +27,10 @@ test('no failure in both runs is flaky, even without a base', () => {
   check({ head: run(['a']), rerun: run() }, 'flaky', ['a']);
 });
 
+test('failures are listed by code unit, whatever the locale', () => {
+  check({ head: run(['é', 'a', 'a9']), rerun: run(['Z', 'a10']) }, 'flaky', ['Z', 'a', 'a10', 'a9', 'é']);
+});
+
 test('stable failures need a usable base to be blamed', () => {
   check({ head: run(['a']), rerun: run(['a']) }, 'cannot-run');
   check({ head: run(['a']), rerun: run(['a']), base: broken }, 'cannot-run');

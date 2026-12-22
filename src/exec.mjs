@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { join } from 'node:path';
 
 const TAIL = 4000;
 // A test stuck in a print loop must not eat the memory of the whole night.
@@ -11,7 +12,8 @@ function killTree(child) {
     process.kill(-child.pid, 'SIGKILL');
   } else if (child.exitCode === null) {
     // Only while it runs: Windows soon gives the pid of a finished process to another one.
-    spawn('taskkill', ['/T', '/F', '/PID', String(child.pid)], { windowsHide: true, stdio: 'ignore' })
+    // By its full path: a bare name is looked up in folders that others may be able to write to.
+    spawn(join(process.env.SystemRoot, 'System32', 'taskkill.exe'), ['/T', '/F', '/PID', String(child.pid)], { windowsHide: true, stdio: 'ignore' })
       .on('error', () => {})
       .unref();
   }

@@ -1,4 +1,6 @@
-const sortedUnique = (ids) => [...new Set(ids)].sort();
+import { byCodeUnit } from './order.mjs';
+
+const sortedUnique = (ids) => [...new Set(ids)].sort(byCodeUnit);
 const without = (ids, excluded) => ids.filter((id) => !excluded.includes(id));
 const count = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`;
 const result = (verdict, failures, why) => ({ verdict, failures: sortedUnique(failures), why });

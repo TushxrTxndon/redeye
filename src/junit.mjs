@@ -1,3 +1,5 @@
+import { byCodeUnit } from './order.mjs';
+
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 // Markup that carries no elements. '<!' must stay after the longer '<!' openers.
 const IGNORED = [['<!--', '-->'], ['<![CDATA[', ']]>'], ['<?', '?>'], ['<!', '>']];
@@ -146,5 +148,5 @@ export function parseJunit(xml) {
   if (!cases.length) return unusable('no tests reported');
   const ran = cases.filter((test) => !test.skipped);
   const texts = failureTexts(ran.filter((test) => test.failed));
-  return { ran: ran.length, failed: [...texts.keys()].sort(), messages: Object.fromEntries(texts), error: null };
+  return { ran: ran.length, failed: [...texts.keys()].sort(byCodeUnit), messages: Object.fromEntries(texts), error: null };
 }

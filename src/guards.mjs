@@ -117,7 +117,8 @@ const SILENCERS = [
   /(?:istanbul|c8) ignore/i,
   /\.skip\(/,
   /pytest\.skip|pytest\.mark\.(?:skip|xfail)/,
-  /(?:process|sys)\.exit\(\s*0?\s*\)/,
+  // One \s* per stretch of spaces: two around an optional 0 backtrack quadratically.
+  /(?:process|sys)\.exit\(\s*(?:0\s*)?\)/,
   /os\._exit\(/,
 ];
 

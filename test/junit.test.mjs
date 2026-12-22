@@ -61,6 +61,12 @@ test('returns failed ids sorted and unique', () => {
   assert.deepEqual(parseJunit(xml).failed, ['a', 'b']);
 });
 
+test('sorts failed ids by code unit, whatever the locale', () => {
+  const failing = (name) => `<testcase name="${name}"><failure/></testcase>`;
+  const xml = `<testsuites>${['é', 'a', 'Z', 'a10', 'a9'].map(failing).join('')}</testsuites>`;
+  assert.deepEqual(parseJunit(xml).failed, ['Z', 'a', 'a10', 'a9', 'é']);
+});
+
 test('every failed id has a message, bounded and joined when an id repeats', () => {
   const failing = (name, body) => `<testcase name="${name}"><failure>${body}</failure></testcase>`;
   const cdata = '<![CDATA[&lt;raw&gt;]]>';

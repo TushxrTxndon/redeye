@@ -132,6 +132,30 @@ test('refuses added lines that silence a checker, not removed ones', () => {
   }
 });
 
+test('refuses every form of a successful exit call', () => {
+  const gaps = ['', ' ', '   ', '\t', ' \t '];
+  for (const call of ['process.exit', 'sys.exit']) {
+    for (const before of gaps) {
+      for (const inside of [before, ...gaps.map((after) => `${before}0${after}`)]) {
+        const line = `${call}(${inside})`;
+        assert.equal(checkDiff([file('a.js', { added: [line] })]).length, 1, JSON.stringify(line));
+      }
+    }
+    for (const inside of ['1', '00', '0 0', ' 0 1 ', 'code', '0, 1']) {
+      assert.deepEqual(checkDiff([file('a.js', { added: [`${call}(${inside})`] })]), [], inside);
+    }
+  }
+});
+
+test('checks a long run of spaces inside an exit call quickly', () => {
+  const spaces = ' '.repeat(200_000);
+  const started = performance.now();
+  assert.deepEqual(checkDiff([file('a.js', { added: [`process.exit(${spaces}x`] })]), []);
+  assert.equal(checkDiff([file('a.js', { added: [`process.exit(${spaces}0${spaces})`] })]).length, 1);
+  // Quadratic backtracking takes many seconds here; a linear match takes milliseconds.
+  assert.ok(performance.now() - started < 1000);
+});
+
 test('refuses credentials without repeating them', () => {
   // Assembled at run time so secret scanners do not flag this file.
   const secrets = [
