@@ -39,7 +39,8 @@ async function main([mode, record, ...args]) {
   const { env, pid } = process;
   appendFileSync(record, `${JSON.stringify({ args, env, pid, cwd: process.cwd(), stdin, order })}\n`);
 
-  if (mode === 'hang') await sleep(10_000);
+  // Longer than a slow computer needs for the next night, which has to end this one.
+  if (mode === 'hang') await sleep(90_000);
   else if (mode === 'crash') process.exitCode = 2;
   else finish(mode, value);
 }

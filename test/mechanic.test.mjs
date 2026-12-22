@@ -4,12 +4,13 @@ import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, delimiter, dirname, join } from 'node:path';
+import { basename, delimiter, dirname, join, sep } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { FileSubagentSessionStore } from '@future-agi/omega-core';
-import { createMechanic } from '../src/mechanic.mjs';
+import { Unreachable } from '../src/flight.mjs';
+import { createMechanic, createReaper } from '../src/mechanic.mjs';
 
 const FAKE = fileURLToPath(new URL('fixtures/fake-tirion.mjs', import.meta.url));
 const ALIAS = 'redeye-pr7-0123abcd-1';
@@ -22,14 +23,16 @@ const valueOf = ({ args }, flag) => args[args.indexOf(flag) + 1];
 function setup(t) {
   const root = mkdtempSync(join(tmpdir(), 'redeye mechanic '));
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
-  const dir = join(root, 'tree');
-  mkdirSync(dir);
+  const workDir = join(root, 'work');
+  const dir = join(workDir, 'trees', 'pr7-0123abcd');
+  mkdirSync(dir, { recursive: true });
   const stateDir = join(root, 'state');
   const record = join(root, 'calls.jsonl');
   const work = { flight: { id: 'pr7-0123abcd' }, attempt: 1, dir, order: 'Fix add().' };
   const events = [];
 
   const configure = (mode, tirion) => ({
+    workDir,
     tirion: {
       command: [process.execPath, FAKE, mode, record],
       provider: null,
@@ -39,9 +42,11 @@ function setup(t) {
       ...tirion,
     },
   });
-  async function repair(mode, { env = process.env, ...tirion } = {}) {
-    const log = (...event) => events.push(event);
-    const mechanic = createMechanic({ config: configure(mode, tirion), stateDir, log, env });
+  // The real reaper lists the processes of the whole computer; test/resume.test.mjs covers it.
+  const create = (mode, { env = process.env, reap = async () => 0, ...tirion } = {}) =>
+    createMechanic({ config: configure(mode, tirion), stateDir, log: (...event) => events.push(event), env, reap });
+  async function repair(mode, options) {
+    const mechanic = create(mode, options);
     try {
       return await mechanic.repair(work);
     } finally {
@@ -53,7 +58,7 @@ function setup(t) {
     return lines.slice(0, -1).map((line) => JSON.parse(line));
   }
   const sessions = () => new FileSubagentSessionStore(join(stateDir, 'tirion-sessions.json')).list();
-  return { dir, stateDir, work, events, configure, repair, calls, sessions };
+  return { dir, stateDir, work, events, configure, create, repair, calls, sessions };
 }
 
 test('Tirion works on the worktree within the limits, and the result comes from its file', async (t) => {
@@ -129,7 +134,7 @@ test('a killed night leaves a record, and the next one reopens the same session'
   const script = `
     import { createMechanic } from ${JSON.stringify(new URL('../src/mechanic.mjs', import.meta.url))};
     const options = ${JSON.stringify({ config: configure('hang'), stateDir })};
-    await createMechanic({ ...options, log() {}, env: process.env }).repair(${JSON.stringify(work)});
+    await createMechanic({ ...options, log() {}, env: process.env, reap: async () => 0 }).repair(${JSON.stringify(work)});
   `;
   const night = spawn(process.execPath, ['--input-type=module', '-e', script], { stdio: ['ignore', 'ignore', 'inherit'] });
   while (calls().length === 0) {
@@ -157,4 +162,72 @@ test('a killed night leaves a record, and the next one reopens the same session'
   const records = (await sessions()).map(({ task, status }) => [task, status]);
   assert.deepEqual(records, [[ALIAS, 'failed'], [ALIAS, 'succeeded']]);
   assert.equal(events[0][2].resumed, true);
+});
+
+test('dispose ends the Tirion that is running', async (t) => {
+  const { work, create, calls, sessions } = setup(t);
+  const mechanic = create('hang');
+  const repair = mechanic.repair(work);
+  while (calls().length === 0) await sleep(50);
+  await mechanic.dispose();
+  assert.equal((await repair).state, 'failed');
+  assert.equal((await sessions())[0].status, 'cancelled');
+});
+
+test('a session lock that a killed night never signed is cleared', async (t) => {
+  const { stateDir, repair } = setup(t);
+  mkdirSync(join(stateDir, 'tirion-sessions.json.lock'), { recursive: true });
+  assert.equal((await repair('work')).state, 'completed');
+});
+
+test('no repair starts while another Tirion may be at work', async (t) => {
+  const { stateDir, repair, calls, events } = setup(t);
+  const reap = async () => { throw new Error('no process list'); };
+  await assert.rejects(repair('work', { reap }), (error) => error instanceof Unreachable && /no process list/.test(error.message));
+  assert.deepEqual([calls(), events, existsSync(join(stateDir, 'flights'))], [[], [], false]);
+
+  const found = [2, 0];
+  assert.equal((await repair('work', { reap: async () => found.shift() })).state, 'completed');
+  assert.deepEqual(events[0], ['mechanic', 'leftovers-ended', { ended: 2 }]);
+  assert.equal(events[1][2].resumed, false);
+});
+
+const TREES = join(tmpdir(), 'night shift', 'trees');
+const lineOf = (id, trees = TREES, session = ALIAS) => `${id} tirion -C "${trees}${sep}pr7-0123abcd" --session-id ${session}`;
+
+/** A reaper on a computer with these processes, on which a killed one is gone from the next list. */
+function reaperOn(platform, lines, { immortal = false } = {}) {
+  let alive = lines;
+  const ended = [];
+  const end = (id) => {
+    ended.push(id);
+    if (!immortal) alive = alive.filter((line) => Number.parseInt(line, 10) !== id);
+    // As when it was gone already.
+    throw new Error('not found');
+  };
+  const run = async (program, args) => {
+    if (/taskkill\.exe$/.test(program)) end(Number(args.at(-1)));
+    assert.match(program, platform === 'win32' ? /powershell\.exe$/ : /^\/bin\/ps$/);
+    return alive.join('\n');
+  };
+  const reap = createReaper({ trees: TREES, platform, run, kill: (id, signal) => end(signal === 'SIGKILL' ? -id : NaN), wait: async () => {} });
+  return { reap, ended };
+}
+
+for (const platform of ['win32', 'linux']) {
+  test(`on ${platform} only a Tirion that repairs one of our trees is ended`, async () => {
+    const strangers = [
+      '20 node src/index.mjs watch', lineOf(21, join(tmpdir(), 'other', 'trees')), lineOf(22, TREES, 'mine'), `23 tail -f ${TREES}${sep}log`, lineOf(1),
+    ];
+    // A launcher and the program it started can share a process group.
+    const { reap, ended } = reaperOn(platform, [...strangers, ` ${lineOf(40)}`, ` ${lineOf(40)}`, lineOf(41)]);
+    assert.equal(await reap(), 2);
+    assert.deepEqual(ended, [40, 41]);
+    assert.equal(await reap(), 0);
+  });
+}
+
+test('a Tirion that survives every kill is an error', async () => {
+  const { reap } = reaperOn('linux', [lineOf(40)], { immortal: true });
+  await assert.rejects(reap(), /does not end/);
 });

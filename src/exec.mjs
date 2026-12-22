@@ -7,13 +7,15 @@ const MAX_OUTPUT = 64 * 1024 * 1024;
 const FALLBACK_MS = 2000;
 const GIVE_UP_MS = 4000;
 
+/** Windows' own programs by their full path: a bare name is looked up in folders that others may be able to write to. */
+export const inSystem32 = (...path) => join(process.env.SystemRoot ?? String.raw`C:\Windows`, 'System32', ...path);
+
 function killTree(child) {
   if (process.platform !== 'win32') {
     process.kill(-child.pid, 'SIGKILL');
   } else if (child.exitCode === null) {
     // Only while it runs: Windows soon gives the pid of a finished process to another one.
-    // By its full path: a bare name is looked up in folders that others may be able to write to.
-    spawn(join(process.env.SystemRoot, 'System32', 'taskkill.exe'), ['/T', '/F', '/PID', String(child.pid)], { windowsHide: true, stdio: 'ignore' })
+    spawn(inSystem32('taskkill.exe'), ['/T', '/F', '/PID', String(child.pid)], { windowsHide: true, stdio: 'ignore' })
       .on('error', () => {})
       .unref();
   }

@@ -37,12 +37,13 @@ export function writeReport({ config, state, scrub, now }) {
   return path('-report.html');
 }
 
+const isOver = (shift, now) => now >= Date.parse(shift.endsAt);
+
 function createTower({ config, state, crew, lessons, announce, github, log, report, pr, now, sleep }) {
   const { trustedAuthors, sandbox } = config.target;
   // Without a container the PR's code runs as us.
   const isTrusted = ({ author }) => sandbox === 'docker' || trustedAuthors.includes(author);
   const minutesLeft = () => Math.max(0, Math.round((Date.parse(state.shift.endsAt) - now()) / MINUTE_MS));
-  const isOver = () => now() >= Date.parse(state.shift.endsAt);
 
   async function finish(entry, status, why, file = crew.progress(entry.flight)) {
     // First, because nobody comes back to a flight that is finished. Killed in between, it is saved again.
@@ -114,7 +115,7 @@ function createTower({ config, state, crew, lessons, announce, github, log, repo
   async function round() {
     const reached = await poll();
     for (const entry of state.pending()) {
-      if (isOver()) break;
+      if (isOver(state.shift, now())) break;
       await handle(entry);
     }
     log('tower', 'heartbeat', {
@@ -138,7 +139,7 @@ function createTower({ config, state, crew, lessons, announce, github, log, repo
   }
 
   async function watch() {
-    while (!isOver()) {
+    while (!isOver(state.shift, now())) {
       await round();
       const left = Date.parse(state.shift.endsAt) - now();
       if (left > 0) await sleep(Math.min(config.pollMinutes * MINUTE_MS, left));
@@ -159,7 +160,7 @@ function createTower({ config, state, crew, lessons, announce, github, log, repo
 /** A watch that was stopped is worth hours, so only `watch` itself may go on with it. */
 function refuseForeignShift(state, command, now) {
   const foreign = state.isOpen && state.command !== command && state.command === 'watch';
-  if (foreign && now < Date.parse(state.shift.endsAt)) {
+  if (foreign && !isOver(state.shift, now)) {
     throw new Error(`a watch shift is open until ${state.shift.endsAt}: run "watch" to go on with it`);
   }
 }
@@ -175,42 +176,38 @@ export async function runShift({ config, command, pr = null, scrub, connect, ech
     const state = createState(stateDir);
     refuseForeignShift(state, command, now());
 
-    const staff = () => {
+    /** One crew at a time: Omega allows a process only one supervisor with the Mechanic's id. */
+    const withCrew = async (work) => {
       const shiftDir = join(stateDir, 'shifts', state.shift.runId);
       const write = createLog({ dir: config.runsDir, runId: state.shift.runId, now: () => new Date(now()), echo });
       const log = (agent, event, data = {}) => write(agent, event, scrub(data));
       const world = connect({ shiftDir, log });
-      const lessons = createLessons({ stateDir, repo: config.target.repo, scrub, log });
-      const readLog = () => readEvents(join(config.runsDir, `${state.shift.runId}.jsonl`));
-      const crew = createCrew({ config, stateDir, shiftDir, log, readLog, recall: lessons.recall, ...world });
-      const say = createAnnouncer({ shiftDir, thinker: world.thinker, log });
-      const announce = async (results) => scrub(await say(scrub(results)));
-      const report = () => writeReport({ config, state, scrub, now: now() });
-      const tower = createTower({ config, state, crew, lessons, announce, github: world.github, log, report, pr, now, sleep });
-      return { log, world, report, tower };
+      try {
+        // Before any checkout is touched: a Tirion that outlived a killed run may still be editing one.
+        await world.mechanic.ready;
+        const lessons = createLessons({ stateDir, repo: config.target.repo, scrub, log });
+        const readLog = () => readEvents(join(config.runsDir, `${state.shift.runId}.jsonl`));
+        const crew = createCrew({ config, stateDir, shiftDir, log, readLog, recall: lessons.recall, ...world });
+        const say = createAnnouncer({ shiftDir, thinker: world.thinker, log });
+        const announce = async (results) => scrub(await say(scrub(results)));
+        const report = () => writeReport({ config, state, scrub, now: now() });
+        const tower = createTower({ config, state, crew, lessons, announce, github: world.github, log, report, pr, now, sleep });
+        return await work({ log, report, tower });
+      } finally {
+        await world.mechanic.dispose();
+      }
     };
 
-    // Only then: Omega allows one Mechanic at a time in a process, so a shift that goes on must not be staffed twice.
-    if (state.isOpen && (state.command !== command || now() >= Date.parse(state.shift.endsAt))) {
-      const old = staff();
-      try {
-        await old.tower.close();
-      } finally {
-        await old.world.mechanic.dispose();
-      }
-    }
+    if (state.isOpen && (state.command !== command || isOver(state.shift, now()))) await withCrew(({ tower }) => tower.close());
     const resumed = state.isOpen;
     if (resumed) state.resume();
     else state.start({ config, command, now: now() });
 
-    const { log, world, report, tower } = staff();
-    log('tower', resumed ? 'shift-resume' : 'shift-start', { command, endsAt: state.shift.endsAt, restarts: state.shift.restarts });
-    try {
+    return await withCrew(async ({ log, report, tower }) => {
+      log('tower', resumed ? 'shift-resume' : 'shift-start', { command, endsAt: state.shift.endsAt, restarts: state.shift.restarts });
       const reached = command === 'watch' ? await tower.watch() : await tower.once();
       return { reached: reached ?? true, report: report() };
-    } finally {
-      await world.mechanic.dispose();
-    }
+    });
   } finally {
     release();
   }
