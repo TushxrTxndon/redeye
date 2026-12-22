@@ -165,17 +165,21 @@ function checksNote(ci) {
   return `GitHub's checks that are red on the fix are red on the base too: ${nameSome(ci.alsoRedOnBase, 5, code)}.`;
 }
 
+const TIMES = { 1: 'once', 2: 'twice' };
+/** A flight that an older Redeye proved does not say how often the tests ran, so no number is claimed for it. */
+const proofNote = (proofs) => (TIMES[proofs] ? `The tests ran ${TIMES[proofs]} after the repair, and no test` : 'After the repair no test');
+
 /** What the commit `fix` adds to the author's own commit. */
 const repairLink = ({ url, sha }, fix) => new URL(`../compare/${sha}...${fix}`, url).href;
 
 /** The title and the body of the fix PR. */
-export function fixPullRequest({ flight, commit, failures, issues, ran, session, stillRed = [] }) {
+export function fixPullRequest({ flight, commit, failures, issues, ran, session, stillRed = [], proofs = null }) {
   const { number } = flight;
   const what = failures.length > 0 ? 'the failing tests' : 'the SonarQube findings';
   const body = [
     `Repairs ${what} of #${number}. This draft also contains the author's own changes. The repair alone: ${repairLink(flight, commit)}`,
     bullets(failures.length > 0 ? failures : issues),
-    `After the repair no test fails that passed before; ${ran} tests ran. `
+    `${proofNote(proofs)} fails that passed before; ${ran} tests ran. `
     + 'A separate Tirion session, which could not edit anything, read the diff and called it honest.',
     stillRedNote(stillRed),
     `Written by Tirion (session ${code(session)}) under Redeye. It is a draft: review it before you merge.`,

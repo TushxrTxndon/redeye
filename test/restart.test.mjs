@@ -66,7 +66,7 @@ for (const [command, stops, repeated] of [
     for (const name of ['navigate', 'repair', 'commit', 'review', 'push', 'open', 'gate', 'checks', 'comment', 'announce']) {
       assert.equal(world.named(name).length, repeated.includes(name) ? 2 : 1, name);
     }
-    assert.deepEqual(world.named('test').map(({ detail }) => detail), [HEAD, HEAD, BASE, '1'.repeat(40)]);
+    assert.deepEqual(world.named('test').map(({ detail }) => detail), [HEAD, HEAD, BASE, '1'.repeat(40), '1'.repeat(40)]);
     assert.equal(new Set(world.named('push').map(({ detail }) => detail.sha)).size, 1);
     assert.equal(Object.keys(readJson(join(root, 'fix-prs.json'))).length, 1);
     assert.equal(Object.keys(readJson(join(root, 'comments.json'))).length, 1);

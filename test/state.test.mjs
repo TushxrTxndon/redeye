@@ -136,7 +136,7 @@ test('what an older Redeye saved reads with the defaults of the newer fields', (
   state.resume({ imageId: 'sha256:1' });
   assert.deepEqual(state.shift, { runId: 'old', finishedAt: null, restarts: 1, command: null, baseBranch: null, imageId: null, budget: null, spend: [] });
   assert.deepEqual(state.results(), [{
-    ...result, notes: [], ci: null, stillRed: [], effects: [],
+    ...result, notes: [], ci: null, stillRed: [], proofs: null, effects: [],
     repairs: [{ attempt: 1, reasons: ['x'], refusedBy: null, commit: null, patch: '', gate: null }],
   }]);
   assert.equal(state.pending().length, 1);

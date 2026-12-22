@@ -43,9 +43,12 @@ test('a PR that broke a test is repaired, proven, reviewed, published and linked
   assert.deepEqual(file.gate, { state: 'passed', conditions: [] });
 
   assert.deepEqual(names().filter((name) => name !== 'checkout'), [
-    'sync', 'test', 'test', 'test', 'navigate', 'repair', 'commit', 'test', 'review', 'push', 'open', 'gate', 'checks', 'comment',
+    'sync', 'test', 'test', 'test', 'navigate', 'repair', 'commit', 'test', 'test', 'review', 'push', 'open', 'gate', 'checks', 'comment',
   ]);
-  assert.deepEqual(world.named('test').map(({ detail }) => detail), [HEAD, HEAD, BASE, commit]);
+  assert.deepEqual(world.named('test').map(({ detail }) => detail), [HEAD, HEAD, BASE, commit, commit]);
+  assert.equal(file.proofs, 2);
+  assert.match(world.named('open')[0].detail.body, /The tests ran twice after the repair/);
+  assert.equal(world.named('checkout').filter(({ detail }) => detail.sha === commit).length, 1, 'both runs use the same checkout');
   assert.deepEqual(world.named('push')[0].detail, { sha: commit, branch: 'redeye/pr7-aaaaaaaa' });
   assert.deepEqual(world.named('gate')[0].detail, { pullRequest: 100, sha: commit });
   assert.deepEqual(world.named('checks')[0].detail, { sha: commit, expected: ['lint', 'unit'] });
@@ -131,6 +134,29 @@ test('what is red on the base too may stay red, and the comment says so', async 
   assert.deepEqual([file.status, file.failures, file.stillRed], ['landed', ['adds'], ['old']]);
   assert.equal(file.why, 'adds passes on the base and failed twice here.');
   for (const call of ['open', 'comment']) assert.match(world.named(call)[0].detail.body, /Still red, and red on the base too: `old`\./);
+});
+
+for (const [title, fix, runs, reason] of [
+  ['a repair that fails its first run is not run again', [failing('adds'), passing()], 1, 'Still failing: adds.'],
+  ['a repair that passes only once is refused', [passing(), failing('adds')], 2, 'Passed once and failed once after the repair: adds.'],
+  ['a repair that breaks another test in its second run is refused', [passing(), failing('divides')], 2, 'Newly failing: divides.'],
+  ['a second run that cannot be used proves nothing', [passing(), broken('timed out')], 2, 'The after run could not be used: timed out.'],
+]) {
+  test(title, async (t) => {
+    const { world, fly } = setup(t, { runs: { fix } }, { maxRepairs: 1 });
+    const file = await fly();
+    assert.deepEqual([file.status, file.proofs], ['diverted', null]);
+    assert.deepEqual([file.repairs[0].refusedBy, file.repairs[0].reasons], ['Inspector', [reason]]);
+    assert.equal(testsOf(world, '1'.repeat(40)), runs);
+    assert.equal(world.named('review').length, 0);
+  });
+}
+
+test('what is red on the base and in only one of the two runs counts as still red', async (t) => {
+  const old = ['divides', 'db > connects'];
+  const runs = { [HEAD]: failing('adds', ...old), [BASE]: failing(...old), fix: old.map((id) => failing(id)) };
+  const file = await setup(t, { runs }).fly();
+  assert.deepEqual([file.status, file.proofs, file.stillRed], ['landed', 2, old]);
 });
 
 /** A flight that stopped at the Navigator, so that its proof is left to a new crew. */
@@ -226,6 +252,7 @@ test('when only the SonarQube check is the PR\'s own, its findings are repaired'
   const { world, fly } = setup(t, { ...green, flight: sonarFlight, tipChecks: ['lint'], findings: [finding] });
   const file = await fly();
   assert.deepEqual([file.status, file.verdict, file.failures], ['landed', 'gate', []]);
+  assert.deepEqual([file.proofs, testsOf(world, '1'.repeat(40))], [1, 1]);
   assert.match(world.named('repair')[0].detail.order, /src\/add\.mjs:4 js:S1: Remove this\./);
   assert.doesNotMatch(world.named('repair')[0].detail.order, /FAILING TESTS/);
 });
@@ -697,13 +724,13 @@ test('a flight that an older Redeye began goes on, with the defaults of the newe
   const { root, world, fly } = setup(t, { answers: [lost] });
   await assert.rejects(fly(), ProviderUnavailable);
   const path = join(root, 'shift', 'flights', 'pr7-aaaaaaaa', 'checkpoint.json');
-  const newer = new Set(['notes', 'ci', 'stillRed', 'effects', 'patch']);
+  const newer = new Set(['notes', 'ci', 'stillRed', 'proofs', 'effects', 'patch']);
   const old = JSON.parse(readFileSync(path, 'utf8'), (key, value) => (newer.has(key) ? undefined : value));
   writeFileSync(path, JSON.stringify(old));
   world.plan.answers = ['{"honest": true, "reason": "ok"}'];
   const file = await fly();
   assert.equal(file.status, 'landed');
-  assert.deepEqual([file.notes, file.stillRed, file.effects, file.repairs[0].patch], [[], [], [], '']);
+  assert.deepEqual([file.notes, file.stillRed, file.proofs, file.effects, file.repairs[0].patch], [[], [], null, [], '']);
   assert.equal(world.named('repair').length, 1);
 });
 

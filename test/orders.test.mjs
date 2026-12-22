@@ -96,6 +96,16 @@ test('the fix PR and the comment name what is still red on the base too', () => 
   assert.doesNotMatch(textsWith(['B'])[1], /The tests pass/);
 });
 
+test('the fix PR says how often the tests ran, and claims no number that was not recorded', () => {
+  const bodyWith = (proofs) => fixPullRequest({ flight, commit, failures: ['A'], issues: [], ran: 3, session: 's1', proofs }).body;
+  assert.match(bodyWith(2), /^The tests ran twice after the repair, and no test fails that passed before; 3 tests ran\./m);
+  assert.match(bodyWith(1), /^The tests ran once after the repair, and no test fails/m);
+  for (const proofs of [null, undefined]) {
+    assert.match(bodyWith(proofs), /^After the repair no test fails that passed before; 3 tests ran\./m);
+    assert.doesNotMatch(bodyWith(proofs), /once|twice/);
+  }
+});
+
 test('the comment links the fix and counts the attempts', () => {
   assert.match(landedComment({ flight, fix, repairs: [1], stillFound: ['js:S1 in a.mjs'] }), /^The gate passed, but SonarQube still finds `js:S1 in a\.mjs`\.$/m);
   assert.match(landedComment({ flight, fix, repairs: [1] }), /#9: https:[^]+1 attempt\./);

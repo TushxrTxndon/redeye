@@ -22,6 +22,9 @@ const FATES = { inherited: 'holding', flaky: 'turbulence', 'cannot-run': 'divert
 const messagesOf = (run, failures) =>
   Object.fromEntries(failures.slice(0, MAX_MESSAGES).map((id) => [id, clip(run.messages[id], 1000)]));
 
+/** In the second run after a repair, a target that still fails has passed once. */
+const asFlaky = (reason) => reason.replace(/^Still failing:/, 'Passed once and failed once after the repair:');
+
 /** What the flight's file keeps of a run. The passed tests can be thousands, so they stay out of it. */
 const withoutPassed = ({ ran, failed, messages, error }) => ({ ran, failed, messages, error });
 
@@ -150,18 +153,29 @@ export function createInspector({ config, stateDir, imageId = null, log, git, gi
     return end(file, 'diverted', `${unexplained} ${why}`, { verdict: 'green', issues });
   }
 
-  /** Runs the tests on a fresh checkout of the commit that would be published, so nothing else can make them pass. */
+  /**
+   * Runs the tests on a fresh checkout of the commit that would be published, so nothing else can make them pass.
+   * A flaky test can pass once by luck, so a repair of failing tests has to be proven twice.
+   */
   async function proof(file) {
     const before = await headBefore(file);
     // Only a flight with failing tests has run its base. Its result is on disk, unless somebody deleted it.
     const base = file.verdict === 'pr-fault' ? await runBase(file.base) : CLEAN;
     const error = before.error ?? base.error;
     if (error) return end(file, 'diverted', `The repair could not be proven: ${error}.`);
-    const after = await testCommit(`${file.flight.id}-proof`, file.commit);
-    const { ok, reasons, stillRed } = proves({ before, after, target: file.failures, baseFailed: base.failed });
-    if (!ok) return refuse(file, 'Inspector', reasons);
+    const tree = await git.checkout(`${file.flight.id}-proof`, file.commit);
+    const proofs = file.failures.length > 0 ? 2 : 1;
+    const stillRed = new Set();
+    let ran;
+    for (let turn = 1; turn <= proofs; turn += 1) {
+      const after = await runTests(tree);
+      const proven = proves({ before, after, target: file.failures, baseFailed: base.failed });
+      if (!proven.ok) return refuse(file, 'Inspector', turn === 1 ? proven.reasons : proven.reasons.map(asFlaky));
+      for (const id of proven.stillRed) stillRed.add(id);
+      ran = after.ran;
+    }
     const request = reviewRequest({ ...file, title: file.flight.title, diff: file.diff });
-    return go(file, 'review', { ran: after.ran, stillRed, request });
+    return go(file, 'review', { ran, proofs, stillRed: [...stillRed], request });
   }
 
   return { head, rerun, baseline, checks, proof };

@@ -20,7 +20,7 @@ const NEW_REPAIR = { refusedBy: null, commit: null, patch: '', gate: null };
 /** A flight's file or result in which every shared field has a value, also when an older Redeye saved it. */
 export function withDefaults(saved) {
   const repairs = (saved.repairs ?? []).map((repair) => ({ ...NEW_REPAIR, ...repair }));
-  return { notes: [], ci: null, stillRed: [], effects: [], ...saved, repairs };
+  return { notes: [], ci: null, stillRed: [], proofs: null, effects: [], ...saved, repairs };
 }
 
 export function openFile(flight) {
