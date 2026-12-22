@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { startPlayer } from '../nightdesk/player.mjs';
+
+/** As much of an element as the player uses. Any use of innerHTML would throw. */
+function element(text = '', parts = {}) {
+  const listeners = {};
+  let own = text;
+  let children = [];
+  return {
+    dataset: {}, attributes: {}, hidden: false, className: '',
+    get textContent() { return children.length > 0 ? children.map((child) => child.textContent).join('|') : own; },
+    set textContent(value) { own = String(value); children = []; },
+    get children() { return children; },
+    set innerHTML(value) { throw new Error(`markup: ${value}`); },
+    replaceChildren(...nodes) { own = nodes.filter((node) => typeof node === 'string').join(''); children = nodes.filter((node) => typeof node !== 'string'); },
+    setAttribute(name, value) { this.attributes[name] = value; },
+    querySelector: (selector) => parts[selector],
+    addEventListener: (name, listener) => { listeners[name] = listener; },
+    fire: (name) => listeners[name](),
+  };
+}
+
+const MOMENTS = [
+  { at: 1_000_000, cue: 0, flight: '', note: 'Start.', quiet: '' },
+  { at: 1_001_000, cue: 100, flight: 'a', status: 'Booked', tone: 'on-time', holder: 'Navigator', note: '<b>one</b>', quiet: '' },
+  { at: 5_000_000, cue: 1100, flight: '', note: 'Power cut.', loud: true, quiet: 'Skipping 1 h.' },
+  { at: 5_001_000, cue: 2100, flight: 'a', status: 'Landed', tone: 'landed', holder: '', note: 'Done.', quiet: '' },
+];
+
+function open({ still = false } = {}) {
+  const parts = { '.flap': element('Landed'), '.remark': element('Done.'), '.holder': element() };
+  const row = Object.assign(element('', parts), { dataset: { flight: 'a' } });
+  const ids = Object.fromEntries(['play', 'slider', 'speed', 'ticker', 'spoken', 'clock', 'controls'].map((id) => [id, element()]));
+  ids.night = element(JSON.stringify({ names: [['a', 'PR 7']], moments: MOMENTS }));
+  Object.assign(ids.slider, { step: '50' });
+  ids.speed.value = '1';
+  ids.controls.hidden = true;
+  const details = [element(), element()];
+  const caption = element();
+  const frames = [];
+  let time = 0;
+  const document = {
+    getElementById: (id) => ids[id],
+    createElement: () => element(),
+    querySelector: () => caption,
+    querySelectorAll: (selector) => (selector === 'details' ? details : [row]),
+  };
+  const window = Object.assign(element(), {
+    matchMedia: () => ({ matches: still }),
+    performance: { now: () => time },
+    requestAnimationFrame: (callback) => frames.push(callback),
+  });
+  startPlayer(document, window);
+  /** Lets time pass, a tenth of a second a frame. */
+  const pass = (ms) => {
+    for (let gone = 0; gone < ms && frames.length > 0; gone += 100) {
+      time += 100;
+      frames.shift()(time);
+    }
+  };
+  const seek = (value) => {
+    ids.slider.value = String(value);
+    ids.slider.fire('input');
+  };
+  return { ...ids, row, window, details, frames, pass, seek, flap: parts['.flap'], remark: parts['.remark'], holder: parts['.holder'] };
+}
+
+test('it starts at the end of the night, as the page does without it', () => {
+  const page = open();
+  assert.equal(page.controls.hidden, false);
+  assert.equal(page.row.hidden, false);
+  assert.equal(page.flap.textContent, 'Landed|Landed');
+  page.pass(100);
+  assert.equal(page.frames.length, 0, 'nothing runs while nothing moves');
+});
+
+test('play runs from the start to the end, stops there, and can be paused', () => {
+  const page = open();
+  page.pass(100);
+  page.play.fire('click');
+  assert.equal(page.play.textContent, 'Pause');
+  assert.equal(page.row.hidden, true);
+  page.pass(200);
+  assert.equal(page.row.hidden, false);
+  assert.equal(page.remark.textContent, '<b>one</b>');
+  assert.equal(page.ticker.textContent, 'Skipping 1 h.');
+  page.play.fire('click');
+  assert.equal(page.play.textContent, 'Play');
+  const { value } = page.slider;
+  page.pass(1000);
+  assert.equal(page.slider.value, value);
+  assert.match(page.spoken.textContent, /PR 7 Booked/);
+
+  page.speed.value = '8';
+  page.play.fire('click');
+  page.pass(300);
+  assert.equal(page.slider.value, '2100');
+  assert.equal(page.play.textContent, 'Play');
+  assert.match(page.spoken.textContent, /PR 7 Landed/);
+});
+
+test('the row names who holds the flight, until nobody does', () => {
+  const page = open();
+  assert.equal(page.holder.textContent, '');
+  page.seek(100);
+  assert.match(page.holder.textContent, /Navigator/);
+  page.slider.fire('change');
+  assert.match(page.spoken.textContent, /PR 7 Booked.*Navigator/);
+  page.seek(2100);
+  assert.equal(page.holder.textContent, '');
+});
+
+test('letters flip for the eye only, and end on the word', () => {
+  const page = open();
+  page.pass(100);
+  page.seek(100);
+  const [letters, spoken] = page.flap.children;
+  assert.equal(letters.attributes['aria-hidden'], 'true');
+  assert.equal(spoken.textContent, 'Booked');
+  page.pass(100);
+  assert.notEqual(letters.textContent, 'Booked');
+  page.pass(600);
+  assert.equal(letters.textContent, 'Booked');
+  assert.equal(page.frames.length, 0);
+});
+
+test('with reduced motion the word changes at once', () => {
+  const page = open({ still: true });
+  page.seek(100);
+  assert.equal(page.flap.textContent, 'Booked|Booked');
+});
+
+test('the slider reaches both ends, says the time, and shows a restart', () => {
+  const page = open();
+  page.seek(0);
+  assert.equal(page.row.hidden, true);
+  assert.match(page.slider.attributes['aria-valuetext'], /00:16:40 UTC/);
+  page.seek(1100);
+  assert.equal(page.ticker.textContent, 'Power cut.');
+  assert.equal(page.ticker.className, 'loud');
+  page.seek(2075);
+  assert.equal(page.slider.value, '2100');
+  page.slider.fire('change');
+  assert.match(page.spoken.textContent, /Done/);
+});
+
+test('printing unfolds the cards', () => {
+  const page = open();
+  page.window.fire('beforeprint');
+  assert.ok(page.details.every(({ open: isOpen }) => isOpen));
+});
