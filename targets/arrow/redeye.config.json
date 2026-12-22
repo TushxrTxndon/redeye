@@ -2,10 +2,10 @@
   "target": {
     "repo": "TushxrTxndon/arrow-mirror",
     "base": "master",
-    "test": ["python", "-m", "pytest", "-q", "--no-cov", "-p", "no:cacheprovider", "--junitxml=.redeye-junit.xml"],
+    "test": ["python", "/opt/redeye/tools.py", "--junit", ".redeye-junit.xml"],
     "junit": ".redeye-junit.xml",
     "sandbox": "docker",
-    "image": "redeye-arrow"
+    "image": "redeye-arrow-checks"
   },
   "sonar": { "project": "TushxrTxndon_arrow-mirror" },
   "tirion": { "provider": "claude_code", "model": "claude-opus-5-6", "effort": "medium" },
