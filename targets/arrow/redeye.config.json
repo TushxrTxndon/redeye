@@ -1,0 +1,13 @@
+{
+  "target": {
+    "repo": "TushxrTxndon/arrow-mirror",
+    "base": "master",
+    "test": ["python", "-m", "pytest", "-q", "--no-cov", "-p", "no:cacheprovider", "--junitxml=.redeye-junit.xml"],
+    "junit": ".redeye-junit.xml",
+    "sandbox": "docker",
+    "image": "redeye-arrow"
+  },
+  "sonar": { "project": "TushxrTxndon_arrow-mirror" },
+  "publish": false,
+  "runsDir": "../../runs"
+}

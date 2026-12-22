@@ -31,13 +31,23 @@ test('the Sonar token comes only from env', (t) => {
 });
 
 test('REDEYE_HOURS and REDEYE_PUBLISH override the file', (t) => {
-  const file = { target: TARGET, hours: 2, publish: true };
+  const sonar = { project: 'owner_name' };
+  const file = { target: TARGET, sonar, hours: 2, publish: true };
   const config = load(t, file, { REDEYE_HOURS: '0.5', REDEYE_PUBLISH: 'false' });
   assert.equal(config.hours, 0.5);
   assert.equal(config.publish, false);
-  assert.equal(load(t, { target: TARGET }, { REDEYE_PUBLISH: '1' }).publish, true);
+  assert.equal(load(t, { target: TARGET, sonar }, { REDEYE_PUBLISH: '1' }).publish, true);
   assert.throws(() => load(t, file, { REDEYE_HOURS: 'soon' }), /hours/);
   assert.throws(() => load(t, file, { REDEYE_PUBLISH: 'maybe' }), /REDEYE_PUBLISH/);
+});
+
+test('publishing needs a SonarQube project', (t) => {
+  for (const sonar of [undefined, {}, { project: '' }, { project: 42 }]) {
+    assert.throws(() => load(t, { target: TARGET, publish: true, sonar }), /publishing needs sonar\.project/);
+  }
+  assert.throws(() => load(t, { target: TARGET }, { REDEYE_PUBLISH: 'true' }), /publishing needs sonar\.project/);
+  assert.equal(load(t, { target: TARGET, publish: true }, { REDEYE_PUBLISH: 'false' }).publish, false);
+  assert.equal(load(t, { target: TARGET, publish: true, sonar: { project: 'owner_name' } }).publish, true);
 });
 
 test('every problem is reported in one error', (t) => {

@@ -66,7 +66,7 @@ You need Node 22.18 or later, git, `gh` signed in (`gh auth login`), Docker runn
        node src/index.mjs once --pr 12
        node src/index.mjs watch
 
-`watch` runs for `hours` (6.5 in the example). Pull requests from forks are skipped. Publishing is off at first: repairs stay on your machine. To switch it on, set `"publish": true` in the config or `REDEYE_PUBLISH=true` in the environment.
+`once` and `watch` make the same checks as `doctor` first, and start nothing if one of them finds a problem. `watch` runs for `hours` (6.5 in the example). Pull requests from forks are skipped. Publishing is off at first: repairs stay on your machine. To switch it on, set `"publish": true` in the config or `REDEYE_PUBLISH=true` in the environment.
 
 ## Go on after a crash
 

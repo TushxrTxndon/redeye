@@ -12,12 +12,12 @@ function check(name, fix, probe) {
   return { name, fix, probe };
 }
 
-function dockerChecks({ target }, tryRun) {
+function dockerChecks({ target }, tryRun, onImage) {
   if (target.sandbox !== 'docker') return [];
   return [
     check('Docker', 'install Docker and start it', () => tryRun('docker', ['info', '--format', '{{.ServerVersion}}'])),
-    check(`Docker image ${target.image}`, `run: docker pull ${target.image} (or build it)`, () =>
-      tryRun('docker', ['image', 'inspect', '--format', '{{.Id}}', target.image])),
+    check(`Docker image ${target.image}`, `run: docker pull ${target.image} (or build it)`, async () =>
+      onImage(await tryRun('docker', ['image', 'inspect', '--format', '{{.Id}}', target.image]))),
   ];
 }
 
@@ -32,8 +32,11 @@ function sonarCheck({ sonar: { project }, publish }, sonar) {
     sonar.gate({ pullRequest: '0', sha: '0' }));
 }
 
-/** Checks what a night needs. `loadConfig` and `connectSonar` are passed in, so a bad config is a finding like the others. */
-export async function examine({ loadConfig, connectSonar, run, env, version = process.version }) {
+/**
+ * Checks what a night needs. `loadConfig` and `connectSonar` are passed in, so a bad config is a finding like the others.
+ * `onImage` gets the id of the Docker image as docker prints it.
+ */
+export async function examine({ loadConfig, connectSonar, run, env, version = process.version, onImage = () => {} }) {
   const tryRun = (command, args) => run(command, args, { timeoutMs: TIMEOUT_MS });
   let config;
   const first = [
@@ -57,7 +60,7 @@ export async function examine({ loadConfig, connectSonar, run, env, version = pr
   // The rest depends on the config.
   if (!config) return findings;
   await probeAll([
-    ...dockerChecks(config, tryRun),
+    ...dockerChecks(config, tryRun, onImage),
     check('Tirion', 'install Tirion, or set tirion.command to its full path', () => {
       const [command, ...prefix] = config.tirion.command;
       return tryRun(resolveCommand(command, env), [...prefix, '--version']);
@@ -66,6 +69,8 @@ export async function examine({ loadConfig, connectSonar, run, env, version = pr
   ]);
   return findings;
 }
+
+export const isReady = (findings) => findings.every(({ problem }) => problem === null);
 
 export function describeFindings(findings) {
   const lines = findings.flatMap(({ name, problem, fix }) =>

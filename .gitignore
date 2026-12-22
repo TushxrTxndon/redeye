@@ -6,3 +6,4 @@ coverage/
 site/
 .scannerwork/
 drill-receipt.json
+/redeye.config.json

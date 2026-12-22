@@ -42,6 +42,7 @@ function createGithubFile(t) {
 
 test('the GitHub on disk answers everything the real client asks', async (t) => {
   const { root, github } = createGithubFile(t);
+  assert.equal(await gh(root, ['auth', 'status']), '', 'asked before every shift');
   const [flight, ...others] = await github.listFlights();
   assert.deepEqual([flight.id, flight.failedChecks, others], ['pr7-aaaaaaaa', ['unit tests'], []]);
   assert.equal(await github.isCurrent(flight), true);

@@ -56,12 +56,14 @@ function targetProblems({ repo, test, sandbox, image, trustedAuthors }) {
   return checks.filter(([ok]) => !ok).map(([, problem]) => problem);
 }
 
-function runProblems({ hours, pollMinutes, maxRepairs, publish }) {
+function runProblems({ hours, pollMinutes, maxRepairs, publish, sonar }) {
   const checks = [
     [isPositive(hours), 'hours must be a positive number'],
     [isPositive(pollMinutes), 'pollMinutes must be a positive number'],
     [Number.isInteger(maxRepairs) && maxRepairs >= 0 && maxRepairs <= 3, 'maxRepairs must be an integer from 0 to 3'],
     [typeof publish === 'boolean', 'publish (or REDEYE_PUBLISH) must be true or false'],
+    // Without a quality gate nothing vouches for a fix PR.
+    [publish !== true || isText(sonar.project), 'publishing needs sonar.project'],
   ];
   return checks.filter(([ok]) => !ok).map(([, problem]) => problem);
 }

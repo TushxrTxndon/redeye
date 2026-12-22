@@ -1,6 +1,6 @@
 import { join, resolve } from 'node:path';
 import { loadConfig } from './config.mjs';
-import { describeFindings, examine } from './doctor.mjs';
+import { describeFindings, examine, isReady } from './doctor.mjs';
 import { run } from './exec.mjs';
 import { createGit } from './git.mjs';
 import { createGithub } from './github.mjs';
@@ -18,6 +18,7 @@ const USAGE = `Usage: node src/index.mjs <command>
   once --pr <number> handle only that PR
   report             rebuild the report from the saved state
   doctor             check that everything a night needs is in place`;
+const NOT_STARTED = 'Nothing was started, and an open shift is left as it is. Fix this, then run the same command again.';
 const INTERRUPTED = 130;
 
 /** The command line as { command, pr }, or null when it makes no sense. */
@@ -66,8 +67,16 @@ async function fly({ command, pr, config, env, scrub, print, connect, exit, run:
     exit(INTERRUPTED);
   });
   try {
+    // Before the saved shift is even opened: an outage now must not cost it anything.
+    let imageId = null;
+    const onImage = (answer) => { imageId = answer.trim() || null; };
+    const findings = await examine({ loadConfig: () => config, connectSonar, run: runProgram, env, onImage });
+    if (!isReady(findings)) {
+      print(`${describeFindings(findings)}\n${NOT_STARTED}`);
+      return 1;
+    }
     const { reached, report } = await runShift({
-      config, scrub, pr, command: pr === null ? command : `${command} --pr ${pr}`, echo: true,
+      config, scrub, pr, imageId, command: pr === null ? command : `${command} --pr ${pr}`, echo: true,
       connect: connect ?? connector({ config, env, run: runProgram, onMechanic: (created) => { mechanic = created; } }),
     });
     print(reached ? `Report: ${report}` : 'GitHub could not be reached. Run the same command again later.');
@@ -87,7 +96,7 @@ function report({ config, scrub, print }) {
 async function doctor({ env, file, print, run: runProgram }) {
   const findings = await examine({ loadConfig: () => loadConfig({ env, file }), connectSonar, run: runProgram, env });
   print(describeFindings(findings));
-  return findings.some(({ problem }) => problem !== null) ? 1 : 0;
+  return isReady(findings) ? 0 : 1;
 }
 
 /** Resolves to the exit code. `options` replaces the outside world in tests. */

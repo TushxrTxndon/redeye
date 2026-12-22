@@ -84,6 +84,8 @@ function callApi(root, args, flag, input) {
 export async function gh(root, args, input) {
   const flag = flagsOf(args);
   const answers = {
+    // Redeye asks before every shift whether somebody is signed in.
+    'auth status': () => '',
     'pr list': () => listPrs(root, flag),
     'pr create': () => createPr(root, flag, input),
     'pr view': () => viewPr(root, args[2]),
