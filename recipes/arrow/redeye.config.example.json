@@ -2,7 +2,7 @@
   "target": {
     "repo": "arrow-py/arrow",
     "base": "master",
-    "test": ["python", "/opt/redeye/checks.py", "--junit", ".redeye-junit.xml", "--config", "/opt/redeye/checks.json"],
+    "test": ["python", "/opt/redeye/tools.py", "--junit", ".redeye-junit.xml"],
     "junit": ".redeye-junit.xml",
     "sandbox": "docker",
     "image": "redeye-arrow",

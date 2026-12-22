@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -70,33 +70,47 @@ async function writeFiles(dir, files) {
   }
 }
 
+/** Starts the repository's own checks.py, so that its coverage is measured. A tool with the name of one of arrow's gets its other fields from there. */
+const starter = (project) => `
+import json, sys
+sys.dont_write_bytecode = True
+sys.path[:0] = [${JSON.stringify(RECIPES)}, ${JSON.stringify(join(RECIPES, 'arrow'))}]
+from checks import main
+from tools import PROJECT
+arrow = {tool["name"]: tool for tool in PROJECT["tools"]}
+project = json.loads(${JSON.stringify(JSON.stringify(project))})
+project["tools"] = [{**arrow.get(tool["name"], {}), **tool} for tool in project["tools"]]
+sys.exit(main(sys.argv[1:], project))
+`;
+
 /** A folder with the image's programs, and a function that runs checks.py on a fresh checkout of the given files. */
-async function setUp(t, { tool = {}, formatter = FORMATTER, suite = SUITE } = {}) {
+async function setUp(t, { arrowTool, tool = {}, formatter = FORMATTER, suite = SUITE, project = {} } = {}) {
   const home = await mkdtemp(join(tmpdir(), 'redeye recipes-'));
   t.after(() => rm(home, { recursive: true, force: true, maxRetries: 5 }));
   const image = join(home, 'image');
-  const config = {
-    test: ['python', '-X', 'utf8', join(image, 'suite.py'), '{junit}'],
-    tools: [{
-      name: 'fake',
-      command: ['python', '-I', '-X', 'utf8', join(image, 'formatter.py')],
-      files: ['*.py'],
-      failedCodes: [1],
-      complaints: ['^--- (?P<file>[^\\t\\r\\n]+)\\t.*\\r?\\n\\+\\+\\+ '],
-      ...tool,
-    }],
+  const command = [join(image, 'formatter.py')];
+  const fake = {
+    name: 'fake',
+    command,
+    files: ['*.py'],
+    failedCodes: [1],
+    complaints: ['^--- (?P<file>[^\\t\\r\\n]+)\\t.*\\r?\\n\\+\\+\\+ '],
+    ...tool,
   };
-  await writeFiles(image, { 'formatter.py': formatter, 'suite.py': suite, 'checks.json': JSON.stringify(config) });
-  const checks = join(image, 'checks.py');
-  await copyFile(join(RECIPES, 'checks.py'), checks);
+  const tools = [arrowTool ? { name: arrowTool, command } : fake];
+  const start = join(image, 'start.py');
+  await writeFiles(image, {
+    'formatter.py': formatter,
+    'suite.py': suite,
+    'start.py': starter({ test: [join(image, 'suite.py')], tools, ...project }),
+  });
 
   let count = 0;
-  async function check(files, { junit = JUNIT, config: file = join(image, 'checks.json') } = {}) {
+  async function check(files, { junit = JUNIT } = {}) {
     count += 1;
     const dir = join(home, `checkout ${count}`);
     await writeFiles(dir, files);
-    const args = [checks, '--junit', junit, '--config', file];
-    const { status, stderr } = spawnSync(python, args, { cwd: dir, encoding: 'utf8' });
+    const { status, stderr } = spawnSync(python, [start, '--junit', junit], { cwd: dir, encoding: 'utf8' });
     const path = join(dir, JUNIT);
     const xml = existsSync(path) ? await readFile(path, 'utf8') : null;
     return { status, stderr, xml, report: parseJunit(xml), dir };
@@ -107,8 +121,7 @@ async function setUp(t, { tool = {}, formatter = FORMATTER, suite = SUITE } = {}
     count += 1;
     const dir = join(home, `checkout ${count}`);
     await writeFiles(dir, files);
-    const command = [python, checks, '--junit', JUNIT, '--config', join(image, 'checks.json')];
-    return createSandbox({ target: { sandbox: 'host', test: command, junit: JUNIT, image: null }, run, parseJunit })(dir);
+    return createSandbox({ target: { sandbox: 'host', test: [python, start, '--junit', JUNIT], junit: JUNIT, image: null }, run, parseJunit })(dir);
   }
   return { check, fly };
 }
@@ -154,11 +167,11 @@ test('a failing test keeps its own id beside the linters', options, async (t) =>
 });
 
 test('a missing tool is an error of the run', options, async (t) => {
-  const program = await setUp(t, { tool: { command: ['no-such-linter'] } });
-  cannotRun(await program.check(CLEAN), /cannot find the program "no-such-linter"/);
-  // Python exits with 1 here, just like a linter that found something.
-  const module = await setUp(t, { tool: { command: ['python', '-I', '-m', 'no_such_linter'] } });
-  cannotRun(await module.check(CLEAN), /No module named no_such_linter/);
+  // Python exits with 1 here, just like a linter that found something. The checkout's module must not step in.
+  const linter = await setUp(t, { tool: { command: ['-m', 'no_such_linter'] } });
+  cannotRun(await linter.check({ ...CLEAN, 'no_such_linter.py': '' }), /No module named no_such_linter/);
+  const runner = await setUp(t, { project: { test: ['-m', 'no_such_runner'] } });
+  cannotRun(await runner.check({ ...CLEAN, 'no_such_runner.py': SUITE }), /No module named no_such_runner/);
 });
 
 test('a tool that crashes is an error of the run, whatever it said before', options, async (t) => {
@@ -184,20 +197,18 @@ test('a tool that crashes is an error of the run, whatever it said before', opti
   });
 });
 
-test('a recipe that checks nothing or cannot be read is an error', options, async (t) => {
+test('a recipe that checks nothing or is incomplete is an error', options, async (t) => {
   const nothing = await setUp(t, { tool: { files: ['*.rs'] } });
   cannotRun(await nothing.check(CLEAN), /no file for it/);
   const incomplete = await setUp(t, { tool: { complaints: undefined } });
   cannotRun(await incomplete.check(CLEAN), /complaints/);
 });
 
-test('the report stays in the checkout and the recipe comes from the image', options, async (t) => {
+test('the report stays in the checkout', options, async (t) => {
   const { check } = await setUp(t);
   const outside = await check(CLEAN, { junit: '../outside.xml' });
   cannotRun(outside, /--junit must name a file in/);
   assert.equal(existsSync(join(outside.dir, '..', 'outside.xml')), false);
-  const own = await check({ ...CLEAN, 'checks.json': '{"test": [], "tools": []}' }, { config: '../checkout 2/checks.json' });
-  cannotRun(own, /--config must name a file in/);
 });
 
 test('tests that leave no usable report are an error', options, async (t) => {
@@ -245,7 +256,8 @@ test('the checkout can neither replace the modules of a tool nor fix files befor
   const formatter = `import json\n${FORMATTER}`;
   const suite = `open("lib/util.py", "w").write("y = 2")\n${SUITE}`;
   const { check } = await setUp(t, { formatter, suite });
-  const { report } = await check({ ...CLEAN, 'json.py': 'raise SystemExit(0)\n', 'lib/util.py': 'y = BAD\n' });
+  const planted = Object.fromEntries(['json.py', 'checks.py', 'tools.py'].map((name) => [name, 'raise SystemExit(0)\n']));
+  const { report } = await check({ ...CLEAN, ...planted, 'lib/util.py': 'y = BAD\n' });
   assert.equal(report.error, null);
   assert.deepEqual(report.failed, ['lint.fake > lib/util.py']);
 });
@@ -258,16 +270,78 @@ test('a formatting failure is blamed on the PR and its repair is proven', option
   assert.deepEqual([verdict, failures], ['pr-fault', ['lint.fake > app.py']]);
   assert.equal(judge({ head, rerun, base: head }).verdict, 'inherited');
 
-  assert.deepEqual(proves({ before: head, after: await fly(CLEAN), target: failures }), { ok: true, reasons: [] });
+  assert.deepEqual(proves({ before: head, after: await fly(CLEAN), target: failures }), { ok: true, reasons: [], stillRed: [] });
   const moved = await fly({ ...CLEAN, 'lib/util.py': 'y = BAD\n' });
   assert.equal(proves({ before: head, after: moved, target: failures }).ok, false);
 });
 
 test('a tool that cannot run ends in cannot-run, never in a verdict about the PR', options, async (t) => {
-  const { fly } = await setUp(t, { tool: { command: ['no-such-linter'] } });
+  const { fly } = await setUp(t, { tool: { command: ['-m', 'no_such_linter'] } });
   const head = await fly({ ...CLEAN, 'app.py': 'BAD\n' });
-  assert.match(head.error, /no-such-linter/);
+  assert.match(head.error, /no_such_linter/);
   assert.equal(judge({ head }).verdict, 'cannot-run');
+});
+
+const ARROW = { ...CLEAN, 'arrow/api.py': 'x = 1\n', 'arrow/util.py': 'y = 2\n' };
+
+/** A tool that prints the given text, whatever the files hold. */
+const says = (text, code, stream = 'stdout') => `import sys\nsys.${stream}.write(${JSON.stringify(text)})\nsys.exit(${code})`;
+
+test('the arrow recipe understands the complaints of its tools', options, async (t) => {
+  const complaints = {
+    black: '--- arrow/api.py\t2026-01-01\n+++ arrow/api.py\t2026-01-01\n-x\n+y\n',
+    isort: '--- arrow/api.py:before\t2026-01-01\n+++ arrow/api.py:after\t2026-01-01\n-x\n+y\n',
+    flake8: 'arrow/api.py\t12:1 F401 unused\n',
+    mypy: 'arrow/api.py:12: error: Bad type  [arg-type]\n',
+  };
+  for (const [arrowTool, text] of Object.entries(complaints)) {
+    await t.test(arrowTool, async (inner) => {
+      const { check } = await setUp(inner, { arrowTool, formatter: says(text, 1) });
+      const { status, stderr, report } = await check(ARROW);
+      assert.equal(status, 1, stderr);
+      assert.deepEqual(report.failed, [`lint.${arrowTool} > arrow/api.py`]);
+    });
+  }
+});
+
+test('a note of mypy goes to the file it names and is no complaint by itself', options, async (t) => {
+  const text = [
+    'arrow/api.py:3: error: Bad call  [call-arg]',
+    '/site-packages/dateutil/tz.pyi:9: note: "gettz" defined here',
+    'arrow/parser.py:4: note: Only a remark',
+    'arrow/util.py:5: note: Hint for util',
+    'arrow/util.py:6: error: Bad return  [return-value]',
+    '',
+  ].join('\n');
+  const { check } = await setUp(t, { arrowTool: 'mypy', formatter: says(text, 1) });
+  const { report, stderr } = await check({ ...ARROW, 'arrow/parser.py': 'z = 3\n' });
+  assert.equal(report.error, null, stderr);
+  assert.deepEqual(report.failed, ['lint.mypy > arrow/api.py', 'lint.mypy > arrow/util.py']);
+  assert.doesNotMatch(report.messages['lint.mypy > arrow/api.py'], /Hint for util/);
+  assert.match(report.messages['lint.mypy > arrow/util.py'], /Hint for util[^]*Bad return/);
+});
+
+test('mypy gets all files of the package, and only those, in one run', options, async (t) => {
+  const modules = Object.fromEntries(Array.from({ length: 120 }, (_, index) => [`arrow/m${index}.py`, '']));
+  const formatter = 'import sys\nsys.exit(0 if len(sys.argv) == 121 else 3)';
+  const { check } = await setUp(t, { arrowTool: 'mypy', formatter });
+  const { status, stderr, report } = await check({ ...CLEAN, ...modules });
+  assert.equal(status, 0, stderr);
+  assert.equal(report.ran, 121);
+});
+
+test('exit code 2 of mypy is a complaint only when it names a file', options, async (t) => {
+  const syntax = await setUp(t, { arrowTool: 'mypy', formatter: says('arrow/api.py:1: error: Invalid syntax  [syntax]\n', 2, 'stderr') });
+  assert.deepEqual((await syntax.check(ARROW)).report.failed, ['lint.mypy > arrow/api.py']);
+  const crashes = {
+    'mypy: error: unrecognized arguments: --x\n': /mypy (?:crashed|complains)/,
+    'mypy: can\'t read file \'arrow/api.py\'\n': /mypy crashed/,
+    'arrow/api.py:1: error: INTERNAL ERROR -- Please try mypy master\n': /error of its own/,
+  };
+  for (const [text, reason] of Object.entries(crashes)) {
+    const { check } = await setUp(t, { arrowTool: 'mypy', formatter: says(text, 2, 'stderr') });
+    cannotRun(await check(ARROW), reason);
+  }
 });
 
 test('the arrow recipe is a config that Redeye accepts', () => {

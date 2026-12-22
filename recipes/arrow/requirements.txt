@@ -1,9 +1,12 @@
-# The versions in arrow's .pre-commit-config.yaml. Its two flake8 plugins have no version there.
+# The versions in arrow's .pre-commit-config.yaml. Its two flake8 plugins and the types have no version there.
+# The image installs requirements.lock, which is made from this list: see ../README.md.
 black==25.12.0
 isort==7.0.0
 flake8==7.3.0
 flake8-annotations==3.2.0
 flake8-bugbear==25.11.29
+mypy==1.19.0
+types-python-dateutil==2.9.0.20251115
 
 # What arrow and its tests need.
 dateparser==1.2.2

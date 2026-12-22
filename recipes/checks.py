@@ -1,6 +1,8 @@
 """Runs a project's linters and its tests, and writes one JUnit file with the verdicts of both.
 
-    python /opt/redeye/checks.py --junit .redeye-junit.xml --config /opt/redeye/checks.json
+    python /opt/redeye/tools.py --junit .redeye-junit.xml
+
+tools.py is the project's own module. It names the tools and hands them to main().
 
 Exit code 0: all passed. 1: something failed. 2: something could not run, and then there is no JUnit file.
 The current folder is a pull request's checkout and is not trusted.
@@ -8,7 +10,6 @@ The current folder is a pull request's checkout and is not trusted.
 
 import argparse
 import fnmatch
-import json
 import os
 import re
 import shutil
@@ -20,6 +21,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PASSED, FAILED, CANNOT_RUN = 0, 1, 2
+# -I keeps the checkout off the import path, or its modules could replace a tool. It also ignores
+# PYTHONDONTWRITEBYTECODE, so -B says the same again.
+PYTHON = (sys.executable, "-I", "-B", "-X", "utf8")
 # Windows allows about 32,000 characters in one command line.
 FILES_PER_RUN = 100
 TOOL_TIMEOUT_SECONDS = 180
@@ -39,30 +43,13 @@ def tail(text):
     return text.strip()[-300:]
 
 
-def path_inside(folder, value, option):
-    """The absolute path that an option names, refused when it leaves the folder."""
+def path_inside(folder, value):
+    """The absolute path that --junit names, refused when it leaves the folder."""
     # Not realpath: a link at the report's place must be removed itself, not the file it points to.
     path = os.path.normpath(os.path.join(folder, value))
     if not path.startswith(folder + os.sep):
-        raise CannotRun(f"{option} must name a file in {folder}")
+        raise CannotRun(f"--junit must name a file in {folder}")
     return path
-
-
-def find_program(name, root):
-    """The absolute path of a program that does not come from the checkout."""
-    if name == "python":
-        return sys.executable
-    if os.path.isabs(name):
-        candidates = [Path(name)]
-    else:
-        # Not shutil.which: on Windows it looks in the current folder first.
-        endings = ["", ".exe"] if os.name == "nt" else [""]
-        folders = [folder for folder in os.environ.get("PATH", "").split(os.pathsep) if os.path.isabs(folder)]
-        candidates = [Path(folder, name + ending) for folder in folders for ending in endings]
-    for candidate in candidates:
-        if candidate.is_file() and os.access(candidate, os.X_OK) and root not in candidate.resolve().parents:
-            return str(candidate)
-    raise CannotRun(f'cannot find the program "{name}" outside the checkout')
 
 
 def list_files(root):
@@ -100,9 +87,8 @@ def files_for(tool, tracked):
 
 
 def start_tool(tool, files, root):
-    program, *args = tool["command"]
     # The leading ./ keeps a file called --config=x.py from being read as an option.
-    command = [find_program(program, root), *args, *(f"./{path}" for path in files)]
+    command = [*PYTHON, *tool["command"], *(f"./{path}" for path in files)]
     timeout = tool.get("timeoutSeconds", TOOL_TIMEOUT_SECONDS)
     try:
         return subprocess.run(
@@ -114,24 +100,27 @@ def start_tool(tool, files, root):
 
 
 def sections(pattern, output):
-    """Yields each file name the pattern finds, with the text from there to the next one."""
+    """Yields each match of the pattern, with the text from there to the next one."""
     found = list(re.finditer(pattern, output, re.MULTILINE))
     ends = [match.start() for match in found[1:]] + [len(output)]
     for match, end in zip(found, ends):
-        yield match["file"], output[match.start():end]
+        yield match, output[match.start():end]
 
 
 def collect_complaints(tool, files, root, outputs):
     """Maps each file the tool complains about to what it says."""
     known = {os.path.normcase(root / path): path for path in files}
     named = [found for pattern in tool["complaints"] for output in outputs for found in sections(pattern, output)]
-    complaints = {}
-    for name, text in named:
-        path = known.get(os.path.normcase(os.path.normpath(root / name)))
-        if path is None:
-            raise CannotRun(f"{tool['name']} complains about a file it was not given: {ascii(name)}")
-        complaints[path] = complaints.get(path, "") + text
-    return complaints
+    texts, blamed = {}, set()
+    for match, text in named:
+        path = known.get(os.path.normcase(os.path.normpath(root / match["file"])))
+        # A note only explains. It can name any file, even one of an installed package.
+        if not match.groupdict().get("note"):
+            if path is None:
+                raise CannotRun(f"{tool['name']} complains about a file it was not given: {ascii(match['file'])}")
+            blamed.add(path)
+        texts[path] = texts.get(path, "") + text
+    return {path: text for path, text in texts.items() if path in blamed}
 
 
 def run_tool(tool, files, root):
@@ -159,9 +148,10 @@ def shorten(text):
 def check_files(tool, tracked, root):
     """One test case for each file, whatever the verdict, so that the ids stay the same from run to run."""
     files = files_for(tool, tracked)
+    size = len(files) if tool.get("together") else FILES_PER_RUN
     complaints = {}
-    for start in range(0, len(files), FILES_PER_RUN):
-        complaints.update(run_tool(tool, files[start:start + FILES_PER_RUN], root))
+    for start in range(0, len(files), size):
+        complaints.update(run_tool(tool, files[start:start + size], root))
     cases = []
     for path in files:
         case = ET.Element("testcase", classname=f"lint.{tool['name']}", name=path)
@@ -194,9 +184,8 @@ def run_tests(command, root):
     folder = tempfile.mkdtemp(prefix="redeye-")
     try:
         junit = os.path.join(folder, "tests.xml")
-        program, *args = [part.replace("{junit}", junit) for part in command]
         done = subprocess.run(
-            [find_program(program, root), *args], cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            [*PYTHON, *command, junit], cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", check=False,
         )
         note = f"exit {done.returncode}: {tail(done.stdout)}"
@@ -223,31 +212,26 @@ def remove(path):
         os.remove(path)
 
 
-def run_checks(config, root):
+def run_checks(project, root):
     tracked = list_files(root)
     # The linters go first: once the tests run, the pull request's code could rewrite the files they judge.
-    cases = [case for tool in config["tools"] for case in check_files(tool, tracked, root)]
+    cases = [case for tool in project["tools"] for case in check_files(tool, tracked, root)]
     failed = sum(case.find("failure") is not None for case in cases)
     # Without a name, because Redeye puts the names of suites in front of the ids.
     lint = ET.Element("testsuite", tests=str(len(cases)), failures=str(failed))
     lint.extend(cases)
-    return [*run_tests(config["test"], root), lint]
+    return [*run_tests(project["test"], root), lint]
 
 
-def main():
+def main(argv, project):
     parser = argparse.ArgumentParser(description="Runs linters and tests and writes one JUnit file.")
     parser.add_argument("--junit", required=True)
-    parser.add_argument("--config", required=True)
-    options = parser.parse_args()
+    options = parser.parse_args(argv)
     root = Path.cwd().resolve()
     try:
-        junit = path_inside(str(root), options.junit, "--junit")
+        junit = path_inside(str(root), options.junit)
         remove(junit)
-        # Only from beside this script, which is in the image, and never from the checkout.
-        config_file = path_inside(os.path.dirname(os.path.abspath(__file__)), options.config, "--config")
-        with open(config_file, encoding="utf-8") as file:
-            config = json.load(file)
-        suites = run_checks(config, root)
+        suites = run_checks(project, root)
         remove(junit)
         write_report(junit, suites)
     except CannotRun as error:
@@ -257,7 +241,3 @@ def main():
         print(f"checks.py: {type(error).__name__}: {error}", file=sys.stderr)
         return CANNOT_RUN
     return FAILED if has_failures(suites) else PASSED
-
-
-if __name__ == "__main__":
-    sys.exit(main())

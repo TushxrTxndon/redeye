@@ -11,32 +11,42 @@ for example `lint.black > arrow/parser.py`. A linter that is missing or crashes 
        docker build -f recipes/arrow/Dockerfile -t redeye-arrow recipes
 
 2. Copy `target` from `arrow/redeye.config.example.json` into your `redeye.config.json`. `image` is the name you gave
-   the image, `test` starts `checks.py` in it, and `junit` is the same file as after `--junit`.
+   the image, `test` starts `tools.py` in it, and `junit` is the same file as after `--junit`.
 
 ## Add a project
 
 Copy `arrow/` and change:
 
 - `requirements.txt`: the linters in the versions the project's own checks use, and what its tests need.
-- `checks.json`: `test` is the test command, which writes its JUnit file to `{junit}`. Each entry in `tools` has a `name`,
-  a `command` that gets the files at its end, and the `files` it reads (`exclude` is optional). `failedCodes` are the exit
-  codes for a complaint, `complaints` the patterns that find the `file` in the output, and `crash` (optional) a pattern
-  for the tool's own errors. `timeoutSeconds` is optional too.
-- `Dockerfile`: the paths. `checks.json` must lie beside `checks.py`; no other place is accepted.
+- `requirements.lock`: the same with every dependency and its hashes, which is what the image installs. Make it again
+  after each change, in the recipe's folder, with the image's Python version and on Linux:
 
-Copy the project's linter options into the image, as `arrow/` does, and start Python tools with `-I`. Build the image again
-when the project changes its options. Try it on the project's own default branch first: everything has to pass there.
+      pip-compile --generate-hashes --output-file requirements.lock requirements.txt
+
+- `tools.py`: `test` is the test command, which gets the path of its JUnit file at its end. Each entry in `tools` has a
+  `name`, a `command` that gets the files at its end, and the `files` it reads (`exclude` is optional). `failedCodes` are
+  the exit codes for a complaint, `complaints` the patterns that find the `file` in the output, and `crash` (optional) a
+  pattern for the tool's own errors. A match with a group `note` adds text to a complaint but is none itself.
+  `together` (optional) gives the tool all files in one run instead of 100 at a time. `timeoutSeconds` is optional too.
+- `Dockerfile`: the paths. `tools.py` must lie beside `checks.py`.
+
+A command is what follows `python -I`, so `-m` and a module; `checks.py` adds the rest. With `-I` the checkout is not on
+the import path. pytest adds the folder above `tests/` itself when `tests/` has an `__init__.py`.
+
+Copy the project's linter options into the image, as `arrow/` does. Build the image again when the
+project changes its options. Try it on the project's own default branch first: everything has to pass there.
 
 ## What a pull request can still influence
 
-No configuration file for the linters: arrow's black, isort and flake8 take their options from the image only.
-Comments in the code still count: `noqa`, `fmt: off`, `fmt: skip`, `isort: skip`, `isort: skip_file`, `isort: off`.
+No configuration file for the linters: arrow's black, isort, flake8 and mypy take their options from the image only.
+Comments in the code still count: `noqa`, `fmt: off`, `fmt: skip`, `isort: skip`, `isort: skip_file`, `isort: off`,
+`type: ignore`, `mypy: ...`. mypy also reads the types of a module from the checkout before those of an installed package.
 
 The tests are the pull request's own code. pytest reads `pytest.toml`, `.pytest.toml`, `pytest.ini`, `.pytest.ini`,
-`pyproject.toml`, `tox.ini`, `setup.cfg` and every `conftest.py`, and a `pytest.py` in the checkout would replace pytest.
+`pyproject.toml`, `tox.ini`, `setup.cfg` and every `conftest.py`. A `pytest.py` in the checkout does not replace pytest.
 
 `src/guards.mjs` refuses a repair that edits `pytest.ini`, `pyproject.toml`, `tox.ini`, `setup.cfg` or `conftest.py`, or that
-adds `noqa`. It does not refuse the other files and comments named here.
+adds `noqa` or `type: ignore`. It does not refuse the other files and comments named here.
 
 ## Not here: dateutil
 
