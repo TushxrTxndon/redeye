@@ -9,9 +9,6 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
-      id-token: write # swapped for a short-lived SonarQube token, so no secret is stored
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -22,6 +19,36 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts
       - run: npm run coverage
+      # Also after failed tests: SonarQube then still judges the code.
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage/lcov.info
+          if-no-files-found: error
+          overwrite: true # a second attempt of the same run uploads again
+
+  # A job of its own, so a red gate does not look like a red test.
+  SonarQube:
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # swapped for a short-lived SonarQube token; only here, because the tests run a pull request's code
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The paths in the report are relative to the repository, so they fit this checkout too.
+      # After green tests a missing report stops the job here, or SonarQube would count 0% coverage.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: ${{ needs.test.result != 'success' }}
+        with:
+          name: coverage
+          path: coverage
       - id: sonar
         uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
         with:
