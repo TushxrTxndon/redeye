@@ -11,6 +11,7 @@
     "start": "node src/index.mjs watch",
     "blackbox": "node blackbox/index.mjs",
     "drill": "node drill/index.mjs",
+    "nightdesk": "node nightdesk/index.mjs",
     "test": "node --test",
     "coverage": "node --test --experimental-test-coverage --test-coverage-exclude=test/** --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info",
     "precoverage": "node -e \"fs.mkdirSync('coverage',{recursive:true})\""
