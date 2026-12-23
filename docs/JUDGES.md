@@ -12,7 +12,7 @@ The proof for each claim, and what we have not shown yet, is in [EVIDENCE.md](EV
 | Tirion and SonarQube in our own work | [What SonarQube refused and how Tirion repaired it, where Tirion fell short, and every session](TIRION.md). [Pull request 1](https://github.com/TushxrTxndon/redeye/pull/1), where the gate refused our code first. [The project on SonarQube Cloud](https://sonarcloud.io/project/overview?id=TushxrTxndon_redeye) |
 | Omega | [What each part does, with the numbers of the night](OMEGA.md), and [the crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) |
 | All three together | [One repair of a failing test](https://github.com/TushxrTxndon/arrow-mirror/pull/32): Omega ran it, Tirion wrote it, and the author heard of it only after the gate had passed. [Another one](https://github.com/TushxrTxndon/arrow-mirror/pull/49) was refused by SonarQube first. It passed on the second try without a new test, so read [what we say about it](../README.md#the-night-of-23-december-2026) |
-| Would a team leave it running? | [What it may not do, with the test for each rule](TRUST.md). Or ask about [a repository of your own](../README.md#try-it-on-your-own-repository), without any setup |
+| Would a team leave it running? | [What it may not do, with the test for each rule](TRUST.md). [How well it tells an honest repair from one that cheats](REVIEWER.md). Or ask about [a repository of your own](../README.md#try-it-on-your-own-repository), without any setup |
 | The morning report | [The last night](https://tushxrtxndon.github.io/redeye/). Press "The night in 20 seconds" |
 
 ## Pull the plug yourself

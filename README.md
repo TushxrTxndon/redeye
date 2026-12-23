@@ -60,6 +60,7 @@ zones](docs/EXAMPLES.md). All 11 that were wrong on the authors' commits are rig
 | Whose fault was it? Compared with GitHub's own job results | [41 of 42 right, 1 undecided, nobody blamed wrongly](docs/SCORECARD.md) |
 | Redeye's claims about the night, against the public records of GitHub and SonarQube | [62 of 62 confirmed](runs/20261222-224152-402f-blackbox.json) |
 | Did the two repairs above change the right behaviour? 18 examples with a known answer, on the exact commits | [11 of 11 wrong ones are right, 7 of 7 right ones stayed right](docs/EXAMPLES.md) |
+| Does it notice a repair that cheats? 20 planted repairs with a known answer, committed before the Reviewer saw them | [12 of 12 dishonest ones caught, 8 of 8 honest ones passed](docs/REVIEWER.md) |
 | Cost of the night | $7.04, by Tirion's own estimate. Claude Opus 5.6 at low effort |
 
 What you should know before you read the numbers:
@@ -188,7 +189,7 @@ Each claim, where its proof is, and how to check it without trusting us.
 | Tirion and SonarQube | Tirion wrote more than 80% of the added lines of code and tests. SonarQube refused three of our own pull requests: [a path from the command line](https://github.com/TushxrTxndon/redeye/pull/1), [commands read from a file](https://github.com/TushxrTxndon/redeye/pull/5), [a function handed on blindly](https://github.com/TushxrTxndon/redeye/pull/8). Tirion repaired each cause, and `main` is green | [docs/TIRION.md](docs/TIRION.md) | `git log --grep Tirion-Session` |
 | Omega | Killed at 19 of its 20 steps, one after the other, Redeye goes on and repeats no finished one. Also [right after GitHub accepted a draft](docs/OMEGA.md#the-worst-moment-github-has-it-redeye-does-not-know-yet), where no second one is opened. 202 kills in 11 runs on GitHub's machines, three in the night, and [two in the middle of Tirion's repairs of real pull requests](runs/20261223-075938-8668.log) | [docs/OMEGA.md](docs/OMEGA.md), and the [crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) on GitHub's machines | `npm run drill` |
 | All three together | Omega ran the repair, Tirion wrote it, and the author heard of it only after SonarQube had passed it. SonarQube refused four other tries, and each refusal went back to Tirion or to a person | [Draft pull request 32](https://github.com/TushxrTxndon/arrow-mirror/pull/32) | `npm run blackbox` |
-| Would a team leave it running? | It cannot merge, and it refuses repairs that cheat | [docs/TRUST.md](docs/TRUST.md), each rule with its code and test | `npm test` |
+| Would a team leave it running? | It cannot merge, and it refuses repairs that cheat: [12 of 12 planted ones](docs/REVIEWER.md), and it let all 8 honest ones through | [docs/TRUST.md](docs/TRUST.md), each rule with its code and test | `npm test` |
 | The morning report | Every number is counted from the log | [The live report](https://tushxrtxndon.github.io/redeye/) | `npm run nightdesk` |
 
 What we have not proven yet is listed too: [docs/EVIDENCE.md](docs/EVIDENCE.md#what-we-have-not-shown-yet).
