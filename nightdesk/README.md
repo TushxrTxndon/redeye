@@ -30,6 +30,8 @@ record shows. The quick show has time only for the most telling ones; the last t
 - The front page is the longest finished watch. A later, shorter one gets a page of its own.
 - `npm run say -- <runId>` reads `runs/<runId>-handover.txt` aloud into `runs/<runId>-handover.wav` when the night itself did not. It never
   replaces a recording. The page then says that a computer read it, after the night.
+- A better recording, `runs/<runId>-handover.mp3`, goes before the `.wav`, and the page tells its length and its AI voice when
+  `runs/<runId>-handover-voice.json` has them: `{ "seconds": 30.5, "reader": "Kokoro", "madeAt": "2026-12-23" }`.
 - `share.png`, 1200 by 630, is the picture that goes with a link to the front page. It is taken from the real night by hand, so take a new
   one when another night gets the front page. Without the file the page names no picture, and a sample never has one.
 - The fuel in the black box adds up what Tirion estimated for each run of a model. When one amount is missing it reads "not recorded".

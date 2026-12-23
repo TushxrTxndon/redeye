@@ -323,9 +323,13 @@ function announcementOf({ transcript, recording, events, shift }, decision, page
   return { by, lines, recording, headline: by === 'model' && isTrueOf(headline, decision.counts) ? headline : '', isRefused: false };
 }
 
-/** Who reads the announcement aloud, or ''. Only a WAV file is sure to be from nightdesk/voice.mjs; the log has it when the night itself spoke. */
-function readerOf({ events }, recording) {
-  if (recording !== '.wav') return '';
+/**
+ * Who reads the announcement aloud, or ''. Only a WAV file is sure to be from nightdesk/voice.mjs; the log has it when the night itself spoke.
+ * Any other recording has a reader only when the file beside it names one.
+ */
+function readerOf({ events, reader }, recording) {
+  if (!recording) return '';
+  if (recording !== '.wav') return reader && `Read aloud after the night, by an AI voice (${reader}).`;
   const isLive = events.some(({ event, voice }) => event === 'morning-told' && voice === true);
   return isLive ? 'Read aloud by the voice of a computer.' : 'Read aloud after the night, by the voice of a computer.';
 }

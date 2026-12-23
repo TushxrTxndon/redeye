@@ -99,11 +99,33 @@ function readReview(path, results, warn) {
   }
 }
 
+const MAX_SECONDS = 600;
+const isLength = (value) => Number.isFinite(value) && value > 0 && value < MAX_SECONDS;
+
+/** What is known of a recording that Redeye did not write itself: its length or null, and the name of the voice or ''. */
+function readVoice(path, warn) {
+  let voice;
+  try {
+    voice = readJson(path, null);
+  } catch (error) {
+    warn(error.message);
+  }
+  const { seconds, reader } = isRecord(voice) ? voice : {};
+  return { seconds: isLength(seconds) ? seconds : null, reader: typeof reader === 'string' ? clip(reader, 40) : '' };
+}
+
+/** The recording of a night, as { recording, seconds, reader }. A WAV file tells its own length, and any other has a file beside it for that. */
+function readRecording(path, warn) {
+  const recording = RECORDINGS.find((ending) => existsSync(path(`-handover${ending}`))) ?? null;
+  if (recording === null) return { recording, seconds: null, reader: '' };
+  if (recording === '.wav') return { recording, seconds: wavSeconds(readFileSync(path('-handover.wav'))), reader: '' };
+  return { recording, ...readVoice(path('-handover-voice.json'), warn) };
+}
+
 function readNight(dir, runId, warn) {
   const path = (ending) => join(dir, `${runId}${ending}`);
   const summary = readJson(path('-summary.json'), null);
   const results = listOf(summary?.results).filter(isRecord);
-  const recording = RECORDINGS.find((ending) => existsSync(path(`-handover${ending}`)));
   const transcript = path('-handover.txt');
   return {
     runId,
@@ -111,8 +133,7 @@ function readNight(dir, runId, warn) {
     results,
     ...readLog(path('.jsonl'), warn),
     hasLog: existsSync(path('.jsonl')),
-    recording: recording ?? null,
-    seconds: recording === '.wav' ? wavSeconds(readFileSync(path(`-handover${recording}`))) : null,
+    ...readRecording(path, warn),
     kills: readKills(path('-watchman.jsonl'), warn),
     transcript: existsSync(transcript) ? readFileSync(transcript, 'utf8') : '',
     check: readCheck(path('-blackbox.json'), runId, warn),

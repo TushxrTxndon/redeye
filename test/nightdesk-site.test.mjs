@@ -526,6 +526,55 @@ test('a recording says that a computer read it, and that it did so later unless 
   assert.doesNotMatch(told({ 'n1-handover.mp3': 'x' }), /Read aloud/, 'nobody knows who speaks in a file that Redeye did not write');
 });
 
+/** The announcement of a night with an MP3 file, a WAV file beside it and this text about the voice. */
+function voiced(t, voice, files = { 'n1-handover.mp3': 'x', 'n1-handover.wav': 'RIFF' }) {
+  const about = voice === undefined ? {} : { 'n1-handover-voice.json': voice };
+  const { page, warnings } = siteOf(t, { summary: { shift: {}, results: [] }, log: '', files: { 'n1-handover.txt': 'Words.', ...files, ...about } });
+  return { page, warnings, told: sectionOf(page, 'handover') };
+}
+
+test('a better recording goes before the WAV file, with its length and its AI voice', (t) => {
+  const { page, warnings, told } = voiced(t, JSON.stringify({ seconds: 30.5, reader: 'Kokoro', madeAt: '2026-12-23' }));
+  assert.match(told, /preload="none"[^>]* src="\.\/audio\/n1\.mp3"/);
+  assert.match(told, /Length 0:3\d/);
+  assert.match(told, /Read aloud after the night, by an AI voice \(Kokoro\)\./);
+  assert.match(page, /id="hear" href="#handover">Play the announcement, 3\d seconds</);
+  assert.deepEqual(warnings, []);
+});
+
+test('a missing or damaged file about the voice costs the length and the reader, not the page', (t) => {
+  for (const voice of [undefined, '{', '', 'null', '[]', '7', '{}', '{"seconds":"30","reader":7}']) {
+    const { told } = voiced(t, voice);
+    assert.match(told, /preload="metadata"[^>]* src="\.\/audio\/n1\.mp3"/, voice);
+    assert.doesNotMatch(told, /Length|Read aloud/, voice);
+  }
+});
+
+test('the length of a better recording counts only above 0 and below 600 seconds', (t) => {
+  for (const seconds of ['0', '-1', '600', '1e999', 'null']) {
+    const { told } = voiced(t, `{"seconds":${seconds},"reader":"Kokoro"}`);
+    assert.doesNotMatch(told, /Length/, seconds);
+    assert.match(told, /AI voice \(Kokoro\)/, seconds);
+  }
+  assert.match(voiced(t, '{"seconds":599}').told, /Length 9:59/);
+});
+
+test('the name of the voice is short plain text', (t) => {
+  const nameIn = (reader) => /AI voice \((.*?)\)\./.exec(voiced(t, JSON.stringify({ reader })).told)?.[1];
+  assert.equal(nameIn(' <b>Ko\u202E\nkoro '), '&lt;b&gt;Ko koro');
+  assert.equal(nameIn('k'.repeat(40)), 'k'.repeat(40));
+  assert.equal(nameIn('k'.repeat(41)), `${'k'.repeat(39)}…`);
+  assert.equal(nameIn(' \n '), undefined);
+});
+
+test('the file about the voice says nothing about a WAV file or a night without a recording', (t) => {
+  const voice = '{"seconds":30.5,"reader":"Kokoro"}';
+  const { told } = voiced(t, voice, { 'n1-handover.wav': 'RIFF' });
+  assert.match(told, /Read aloud after the night, by the voice of a computer\./);
+  assert.doesNotMatch(told, /Length|Kokoro/);
+  assert.doesNotMatch(voiced(t, voice, {}).told, /Length|Read aloud|Kokoro/);
+});
+
 test('the black box says what the models used, and only when every amount is known', (t) => {
   const told = (spend) => {
     const { page } = siteOf(t, { summary: { shift: { spend }, results: [] }, log: '' });

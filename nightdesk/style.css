@@ -340,8 +340,9 @@ input[type="range"] { flex: 1; min-width: 0; height: 3rem; accent-color: var(--v
   .act :is(.pick:first-child, .pass:nth-child(5n + 3):not(.pick)) .button { background: var(--ink); color: var(--lemon); }
   .act :is(.pick:first-child, .pass:nth-child(5n + 3):not(.pick)) .button:hover { background: var(--white); color: var(--ink); }
 }
-/* All that moves here moves once, and only for a reader who has not asked for less motion. */
+/* All that moves here moves once, and only for a reader who has not asked for less motion. The plane of the flight path turns with each change of direction. */
 @media screen and (prefers-reduced-motion: no-preference) {
+  .path-plane path { transition: rotate .25s ease-out; }
   .act-strip { transition: translate .55s cubic-bezier(.2, .9, .3, 1); }
   .look { transition: scale .35s ease-out .45s; }
   .waiting .act-strip { translate: -100% 0; }
@@ -398,9 +399,6 @@ input[type="range"] { flex: 1; min-width: 0; height: 3rem; accent-color: var(--v
   .briefing:has(~ .flight-path:not([hidden])) { padding-right: 1.9rem; }
   /* The script moves the svg and sets --nose; only the drawing in it turns, around the middle of the view box. */
   .path-plane path { rotate: var(--nose, 0deg); fill: var(--white); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
-}
-@media screen and (prefers-reduced-motion: no-preference) {
-  .path-plane path { transition: rotate .25s ease-out; }
 }
 
 h2 { margin-bottom: .8rem; font-size: clamp(1.5rem, 2.8vw, 2.1rem); line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; }
