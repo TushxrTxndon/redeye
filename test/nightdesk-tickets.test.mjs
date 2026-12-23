@@ -39,7 +39,7 @@ const voiceOf = (page) => /<div class="voice">.*?<\/div>/s.exec(page)?.[0];
 
 test('recorded: the briefing plays the announcement, beside a line of its own words', () => {
   const voice = voiceOf(real);
-  assert.match(voice, /<a class="button" id="hear" href="#handover">Play the announcement, 34 seconds<\/a>/, 'without the script it is a link');
+  assert.match(voice, /<a class="button" id="hear" href="#handover">Play the announcement, 30 seconds<\/a>/, 'without the script it is a link');
   assert.match(voice, /<q>This is not the pilots&#39; fault\.<\/q>/);
   const places = ['<h1>', 'Eight hours in the tower', 'class="greeting"', 'class="voice"', 'class="todo"', 'class="field"'].map((text) => real.indexOf(text));
   assert.deepEqual(places, places.toSorted((a, b) => a - b));
