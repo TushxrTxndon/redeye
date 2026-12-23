@@ -9,4 +9,4 @@
 | [TRUST.md](TRUST.md) | What Redeye may not do, with the test for each rule |
 | [FEEDBACK.md](FEEDBACK.md) | What helped and what got in the way with Tirion, SonarQube and Omega |
 
-`night.gif` is the replay of a real shift, `report.png` is the end of the same one. `flight.svg` is a drawing of how a repair goes.
+`night.gif` is the replay of the night of 23 December 2026, `report.png` is the end of the same night. `flight.svg` is a drawing of how a repair goes.

@@ -57,10 +57,24 @@ the two logs:
 The step that was cut off ran again. The 33 pull requests that were done stayed done. **The weak point:** all three kills came within
 a minute and hit the same early step, because Redeye had been idle when they were due. None of them hit Tirion at work.
 
+## A kill while Tirion was writing
+
+So we did that afterwards, in a drill with the real Tirion. GitHub and SonarQube were stand-ins; Redeye, Omega, git, the tests and
+Tirion were not. [The receipt](receipts/2026-12-23-kill-while-tirion-writes.json) says:
+
+| | |
+| --- | --- |
+| Killed | `mechanic-repair`, with SIGKILL, while Tirion was running |
+| Kept | The 7 steps that were finished |
+| Ran again | Only `mechanic-repair` |
+| Result | Landed, with one fix pull request, one comment and one commit |
+| Left behind | No process |
+
 ## Pull the plug yourself
 
     npm run drill                  # one kill, about half a minute, no key and no Docker
     npm run drill -- --every-step  # one kill at each of the 18 steps
+    npm run drill -- --tirion      # one kill while the real Tirion writes; it needs your Tirion account
 
 GitHub's machines do the second one [after every change to the code](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml).
-In both, GitHub, SonarQube and Tirion are stand-ins. The kill, Omega, git and the tests are real.
+In the first two, GitHub, SonarQube and Tirion are stand-ins. The kill, Omega, git and the tests are real.

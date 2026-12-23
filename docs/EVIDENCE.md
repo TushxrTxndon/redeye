@@ -23,7 +23,8 @@ Each claim, and what you can open now to check it. New here? Start with [JUDGES.
 
 ## What we have not shown yet
 
-- A kill while the real Tirion was writing a repair. The night's kills hit the Inspector, and in the drills Tirion was a stand-in.
+- A kill during a real night while Tirion was writing a repair. The night's kills hit the Inspector. In [a drill of 23 December](receipts/2026-12-23-kill-while-tirion-writes.json)
+  the real Tirion was killed at work, and Redeye went on; GitHub and SonarQube were stand-ins there.
 - Many repairs of failing tests. Seven of the night's nine needed only formatting, lint or type repairs.
 - A night on a repository where the pull requests arrive by themselves. 16 of ours were opened by a timer.
 

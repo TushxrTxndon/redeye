@@ -1,0 +1,173 @@
+{
+  "verdict": "Passed: Redeye was killed 1 time and carried on every time without repeating finished work.",
+  "passed": true,
+  "mode": "drill --tirion --at mechanic-repair",
+  "startedAt": "2026-12-23T07:47:36.294Z",
+  "finishedAt": "2026-12-23T07:49:30.709Z",
+  "versions": {
+    "redeye": "0649edba6d8a48c56de823165df3482953c89283",
+    "omega": "1.9.0",
+    "node": "v24.15.0",
+    "system": "Windows_NT 10.0.26300 x64"
+  },
+  "standIns": [
+    "GitHub",
+    "SonarQube"
+  ],
+  "clean": {
+    "status": "landed",
+    "runId": "20261223-074744-4e10",
+    "pid": 11704,
+    "startedAt": "2026-12-23T07:47:37.643Z",
+    "endedAt": "2026-12-23T07:48:28.280Z",
+    "steps": [
+      {
+        "step": "inspector-head",
+        "tirion": false,
+        "calls": 9
+      },
+      {
+        "step": "inspector-rerun",
+        "tirion": false,
+        "calls": 2
+      },
+      {
+        "step": "inspector-base",
+        "tirion": false,
+        "calls": 2
+      },
+      {
+        "step": "navigator-brief",
+        "tirion": false,
+        "calls": 2
+      },
+      {
+        "step": "navigator",
+        "tirion": false,
+        "calls": 1
+      },
+      {
+        "step": "navigator-plan",
+        "tirion": false,
+        "calls": 0
+      },
+      {
+        "step": "mechanic-order",
+        "tirion": false,
+        "calls": 3
+      },
+      {
+        "step": "mechanic-repair",
+        "tirion": true,
+        "calls": 2
+      },
+      {
+        "step": "mechanic-guard",
+        "tirion": false,
+        "calls": 11
+      },
+      {
+        "step": "inspector-proof",
+        "tirion": false,
+        "calls": 3
+      },
+      {
+        "step": "reviewer",
+        "tirion": false,
+        "calls": 1
+      },
+      {
+        "step": "reviewer-ruling",
+        "tirion": false,
+        "calls": 0
+      },
+      {
+        "step": "dispatcher-push",
+        "tirion": false,
+        "calls": 3
+      },
+      {
+        "step": "dispatcher-open",
+        "tirion": false,
+        "calls": 2
+      },
+      {
+        "step": "dispatcher-gate",
+        "tirion": false,
+        "calls": 4
+      },
+      {
+        "step": "dispatcher-verify",
+        "tirion": false,
+        "calls": 5
+      },
+      {
+        "step": "dispatcher-comment",
+        "tirion": false,
+        "calls": 3
+      },
+      {
+        "step": "tower-debrief",
+        "tirion": false,
+        "calls": 0
+      }
+    ]
+  },
+  "kills": [
+    {
+      "step": "mechanic-repair",
+      "pid": 17240,
+      "startedAt": "2026-12-23T07:48:28.501Z",
+      "killedAt": "2026-12-23T07:48:53.706Z",
+      "code": null,
+      "signal": "SIGKILL",
+      "restartPid": 8092,
+      "restartedAt": "2026-12-23T07:48:53.830Z",
+      "endedAt": "2026-12-23T07:49:29.828Z",
+      "runId": "20261223-074837-d872",
+      "kept": [
+        "inspector-head",
+        "inspector-rerun",
+        "inspector-base",
+        "navigator-brief",
+        "navigator",
+        "navigator-plan",
+        "mechanic-order"
+      ],
+      "cut": [
+        "mechanic-repair"
+      ],
+      "repeated": [
+        "mechanic-repair"
+      ],
+      "status": "landed",
+      "checks": [
+        {
+          "name": "The process was really killed",
+          "passed": true,
+          "detail": "process 17240 is gone and the flight was unfinished, while Tirion ran as process 20192, 19092"
+        },
+        {
+          "name": "The new process went on with the same shift",
+          "passed": true,
+          "detail": "shift 20261223-074837-d872, restart 1"
+        },
+        {
+          "name": "No finished step ran again",
+          "passed": true,
+          "detail": "7 finished steps kept, only mechanic-repair ran again"
+        },
+        {
+          "name": "The flight ended like the clean one",
+          "passed": true,
+          "detail": "landed, one fix PR, one comment, one commit"
+        },
+        {
+          "name": "Nothing was left behind",
+          "passed": true,
+          "detail": "no process of the drill is running"
+        }
+      ]
+    }
+  ]
+}
