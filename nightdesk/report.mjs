@@ -108,7 +108,14 @@ function actionOf(result) {
   return action ? { label: action.label, line: clip(action.line, 700), findings: findingsFor(action.label, result), needs: needsYou(action) } : null;
 }
 
-function toFlight(result, project) {
+/** What a person found in the draft of a flight, as { verdict, note }, both empty while nobody has read it, or null without a draft. */
+function reviewOf(fix, review) {
+  if (!fix?.number) return null;
+  const { verdict = '', note = '' } = listOf(review).find(({ number }) => number === fix.number) ?? {};
+  return { verdict, note: clip(note, 900) };
+}
+
+function toFlight(result, project, review) {
   const { id, number, status, verdict, title, author, why, url } = result;
   const fix = isRecord(result.fix) ? result.fix : null;
   const repairs = listOf(result.repairs).filter(isRecord);
@@ -123,6 +130,7 @@ function toFlight(result, project) {
     ...wordFor(status),
     pr: linkTo(name, url),
     fix: fix && linkTo(`Fix PR ${clip(fix.number, 12)}`, fix.url),
+    review: reviewOf(fix, review),
     sonar: sonarLink(project, fix),
     title: clip(title, 160) || 'Title not recorded',
     author: clip(author, 60) || 'unknown',
@@ -156,9 +164,9 @@ function openResults({ results }, rows) {
 }
 
 /** Every flight in the order of booking, so the newest one of a pull request comes last. */
-function flightsOf({ results, shift }, rows, unfinished, moments) {
+function flightsOf({ results, shift, review }, rows, unfinished, moments) {
   const newest = new Set(newestOf([...results, ...unfinished.map(({ result }) => result)]));
-  const flown = results.map((result) => ({ ...toFlight(result, shift.sonarProject), isNewest: newest.has(result) }));
+  const flown = results.map((result) => ({ ...toFlight(result, shift.sonarProject, review), isNewest: newest.has(result) }));
   const open = unfinished.map(({ result, shown }) => ({ ...toFlight(result), ...shown, isNewest: newest.has(result) }));
   const rowOf = new Map(rows.map((row) => [row.flight, row]));
   const anchors = new Map();

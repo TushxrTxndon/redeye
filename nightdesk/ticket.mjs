@@ -1,3 +1,4 @@
+import { isTestPath, parseDiff } from '../src/guards.mjs';
 import { shortPatch } from './diff.mjs';
 import { isRecord, listOf } from './text.mjs';
 import { brokenOf, gateWord } from './words.mjs';
@@ -9,6 +10,22 @@ function sumOf(repairs, key) {
 }
 
 const PATCH_KEPT = 6000; // src/repairs.mjs keeps no more of a patch than that
+
+const lacksCoverage = ({ refusedBy, gate }) =>
+  refusedBy === 'Dispatcher' && listOf(gate?.conditions).some((condition) => condition?.metric === 'new_coverage');
+
+/** Whether a patch is known to touch no test. One that is missing or was cut does not show it. */
+function isWithoutTests(patch) {
+  if (typeof patch !== 'string' || patch.length >= PATCH_KEPT) return false;
+  const paths = parseDiff(patch).flatMap(({ path, oldPath }) => [path, oldPath]).filter(Boolean);
+  return paths.length > 0 && !paths.some(isTestPath);
+}
+
+/** Whether SonarQube sent the try before the last one back for its untested lines, and the last one added no test. */
+function isStillUntested(repairs) {
+  const [before, last] = repairs.slice(-2);
+  return Boolean(last) && lacksCoverage(before) && isWithoutTests(last.patch);
+}
 
 /** The numbers and the change on the ticket of a flight. A draft holds the last repair and those before it that were refused once they were published. */
 export function ticketOf(result) {
@@ -26,5 +43,6 @@ export function ticketOf(result) {
     rest,
     isCut: typeof patch === 'string' && patch.length >= PATCH_KEPT,
     isOnTop: inDraft.length > 1,
+    isStillUntested: isStillUntested(repairs),
   };
 }

@@ -5,6 +5,10 @@ import { kindOf } from './trust.mjs';
 
 const LONGEST_LINE = 160; // of a patch: one endless line would push everything else off the screen
 const TRIES = ['First', 'Second', 'Third'];
+const ON_TOP = 'It goes on top of the try before it.';
+// Why the share of tested lines went up all the same is not in the record, so nothing is said about it.
+const NO_TEST = 'SonarQube had asked for more tested lines. This try added no test, because Redeye may not write any.';
+const FOUND = new Map([['right', 'calls it right'], ['wrong', 'calls it wrong'], ['unsure', 'is not sure about it']]);
 
 /** What is told of one flight, or null when it was not refused first and accepted then, with both patches in the record. */
 function tellFlight(flight) {
@@ -27,20 +31,29 @@ export function storyOf(flights) {
 
 const shorten = ({ kind, line }) => ({ kind, line: line.length > LONGEST_LINE ? `${line.slice(0, LONGEST_LINE)}…` : line });
 
-const tryItem = ({ number, word, verdict, patch, fix, text }, summary) => html`<div class="try"><h3>${TRIES[number - 1] ?? `${number}th`} try</h3>
+/** What the person found who read the draft, or '' for a repair that was never published as one. */
+function reviewLine(review) {
+  if (!review) return '';
+  const { verdict, note } = review;
+  if (!FOUND.has(verdict)) return 'Nobody has read this draft yet.';
+  return sentence(`A person read this draft and ${FOUND.get(verdict)}${note && `: ${note}`}`);
+}
+
+const tryItem = ({ number, word, verdict, patch, fix, texts }, summary) => html`<div class="try"><h3>${TRIES[number - 1] ?? `${number}th`} try</h3>
 <p class="verdict" data-word="${word}">${verdict}</p>
 ${patchLines(patch.lines.map(shorten))}
-${restOf(patch, fix, summary)}${text && html`<p>${text}</p>`}</div>
+${restOf(patch, fix, summary)}${texts.filter(Boolean).map((text) => html`<p>${text}</p>`)}</div>
 `;
 
 /** Two patches side by side. `summary` is the address of the raw record. */
 export function storySection(flights, summary) {
   const story = storyOf(flights);
   if (!story) return false;
-  const { flight: { pr, title, ticket, fix, repairs }, first, second } = story;
+  const { flight: { pr, title, ticket, fix, repairs, review }, first, second } = story;
   const number = repairs.length;
+  const read = reviewLine(review);
   return section('story', 'Story of the night', html`<p><strong>${link(pr)}: ${sentence(title)}</strong> ${ticket.broken}</p>
-<div class="tries">${tryItem({ number: number - 1, word: 'fail', verdict: 'Refused', patch: first.patch, fix: null, text: first.reason }, summary)}${tryItem({
-  number, word: 'pass', verdict: 'Accepted', patch: second.patch, fix, text: ticket.isOnTop && 'It goes on top of the try before it.',
-}, summary)}</div>`);
+<div class="tries">${tryItem({ number: number - 1, word: 'fail', verdict: 'Refused', patch: first.patch, fix: null, texts: [first.reason] }, summary)}${tryItem({
+  number, word: 'pass', verdict: 'Passed the checks', patch: second.patch, fix, texts: [ticket.isOnTop && ON_TOP, ticket.isStillUntested && NO_TEST],
+}, summary)}</div>${read && html`\n<p>${read}</p>`}`);
 }

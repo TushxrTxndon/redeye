@@ -27,10 +27,11 @@ before(() => {
 after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
 
 /** The page and the description of one handmade night. */
-function pageOf(t, results) {
+function pageOf(t, results, drafts) {
   const runs = mkdtempSync(join(root, 'made '));
   t.after(() => rmSync(runs, { recursive: true, force: true, maxRetries: 5 }));
   writeFileSync(join(runs, 'n1-summary.json'), JSON.stringify({ shift: { polls: 1 }, results }));
+  if (drafts) writeFileSync(join(runs, 'n1-review.json'), JSON.stringify({ by: 'Zebedee', at: '2026-12-25T08:00:00Z', drafts }));
   buildSite({ runs, out: join(runs, 'site'), warn() {} });
   return { text: readFileSync(join(runs, 'site', 'index.html'), 'utf8'), flights: describeNight(readNights(runs, () => {})[0]).flights };
 }
@@ -136,8 +137,10 @@ test('the story is the flight that was refused first and accepted then', () => {
   assert.ok(first.patch.lines.some(({ line }) => line.includes('Days are exact enough')));
   assert.ok(second.patch.lines.some(({ line }) => line.includes('if days >= 7:')));
   const story = sectionOf(page, 'story');
-  assert.match(story, /Story of the night.*First try.*Refused.*Days are exact enough.*It deletes the weeks.*Second try.*Accepted.*if days &gt;= 7:/s);
-  assert.doesNotMatch(story, /goes on top/, 'the second try did not build on the first');
+  assert.match(story, /Story of the night.*First try.*Refused.*Days are exact enough.*It deletes the weeks.*Second try.*Passed the checks.*if days &gt;= 7:/s);
+  assert.doesNotMatch(story, /goes on top|Accepted/, 'the second try did not build on the first');
+  assert.doesNotMatch(story, /added no test/, 'nobody had asked for tested lines');
+  assert.match(story, /<\/div>\s*<\/div>\s*<p>Nobody has read this draft yet\.<\/p>/);
 });
 
 test('a night without such a flight has no story', (t) => {
@@ -178,6 +181,36 @@ test('a refusal by SonarQube makes a story too, in words that fit it', (t) => {
   assert.doesNotMatch(story, /Reviewer|dishonest/);
 });
 
+const NO_TEST = /<p>SonarQube had asked for more tested lines\. This try added no test, because Redeye may not write any\.<\/p>/;
+const gateOn = (...metrics) => ({ state: 'failed', conditions: metrics.map((metric) => ({ metric, actual: '12.5', threshold: '80', comparator: 'LT' })) });
+const UNTESTED = { ...REFUSED, refusedBy: 'Dispatcher', reasons: ['The SonarQube gate failed.', 'new_coverage is 12.5, the threshold is 80'], gate: gateOn('new_coverage') };
+const inFile = (path) => patchOf('second').replaceAll('a.py', path);
+
+test('a try that added no test after SonarQube asked for tested lines says so', (t) => {
+  const told = (first, last) => sectionOf(pageOf(t, [twice(1, { repairs: [first, { ...ACCEPTED, ...last }] })]).text, 'story').split('<h3>Second try')[1];
+  assert.match(told(UNTESTED), NO_TEST);
+  assert.match(told({ ...UNTESTED, gate: gateOn('new_violations', 'new_coverage') }), NO_TEST);
+  assert.doesNotMatch(told({ ...UNTESTED, gate: gateOn('new_violations') }), NO_TEST);
+  assert.doesNotMatch(told(REFUSED), NO_TEST);
+  assert.doesNotMatch(told(UNTESTED, { patch: inFile('tests/test_a.py') }), NO_TEST);
+  assert.doesNotMatch(told(UNTESTED, { patch: `${patchOf('second')}${inFile('test_b.py')}` }), NO_TEST);
+  assert.doesNotMatch(told(UNTESTED, { patch: patchOf('x'.repeat(6000)).slice(0, 6000) }), NO_TEST, 'what was cut off can hold a test');
+});
+
+test('the story ends with what a person found in the draft', (t) => {
+  const fix = { number: 101, url: 'https://github.com/a/b/pull/101' };
+  const told = (drafts, extra = { fix }) => sectionOf(pageOf(t, [twice(1, extra), { id: 'b', number: 2, status: 'landed', fix: { number: 102 } }], drafts).text, 'story');
+  const found = (verdict, note) => told([{ number: 101, verdict, note }]);
+  assert.match(found('wrong', 'The new function has no test'), /<\/div>\s*<\/div>\s*<p>A person read this draft and calls it wrong: The new function has no test\.<\/p>/);
+  assert.match(found('right', ''), /<p>A person read this draft and calls it right\.<\/p>/);
+  assert.match(found('unsure', 'Is it used?'), /<p>A person read this draft and is not sure about it: Is it used\?<\/p>/);
+  assert.match(found('wrong', '<script>alert(1)</script>'), /calls it wrong: &lt;script&gt;alert\(1\)&lt;\/script&gt;\.</);
+  assert.doesNotMatch(found('wrong', 'x'), /Nobody has read|Zebedee/);
+  assert.match(told(null), /<p>Nobody has read this draft yet\.<\/p>/);
+  assert.match(told([{ number: 102, verdict: 'wrong', note: 'Another one' }]), /<p>Nobody has read this draft yet\.<\/p>/);
+  assert.doesNotMatch(told(null, {}), /this draft/, 'a repair that was not published has no draft to read');
+});
+
 test('a patch in the story is only text, and neither its lines nor their length are without end', (t) => {
   const patch = `${patchOf(`</pre><script>alert(1)</script>${'x'.repeat(4000)}`)}${'@@ -9 +9 @@\n-a\n+b\n'.repeat(20)}`;
   const { text } = pageOf(t, [twice(1, { repairs: [{ ...REFUSED, patch }, { ...ACCEPTED, patch }] })]);
@@ -192,6 +225,7 @@ test('recorded: the story of the long night is the repair that SonarQube sent ba
   const night = readNights(join(import.meta.dirname, '../runs'), () => {}).find(({ runId }) => runId === LONG_NIGHT);
   const { flight, first } = storyOf(describeNight(night).flights);
   assert.equal(flight.number, 48);
+  assert.equal(flight.ticket.isStillUntested, true);
   assert.match(first.reason, /12\.5% of the new lines are tested/);
 });
 

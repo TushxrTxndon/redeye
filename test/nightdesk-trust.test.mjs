@@ -41,21 +41,22 @@ test('refused repairs and attempts that changed nothing are counted apart', () =
 test('the kinds of the repairs read well for one, two and many', () => {
   const told = (results) => trustLines(nightOf({ results }))[0];
   const TEST = ['tests.a > b'];
-  assert.equal(told([...landedMany(8), landed(9, TEST)]), '8 of 9 repairs changed only formatting, lint or types. 1 repaired a failing test.');
-  assert.equal(told([landed(1), landed(2, TEST), landed(3, TEST)]), '1 of 3 repairs changed only formatting, lint or types. 2 repaired failing tests.');
-  assert.equal(told(landedMany(3)), 'All 3 repairs changed only formatting, lint or types.');
-  assert.equal(told(landedMany(2)), 'Both repairs changed only formatting, lint or types.');
-  assert.equal(told(landedMany(1)), 'The one repair changed only formatting, lint or types.');
-  assert.equal(told(landedMany(1, TEST)), 'The one repair fixed a failing test.');
-  assert.equal(told(landedMany(3, TEST)), 'All 3 repairs fixed failing tests.');
-  assert.equal(told([landed(1), landed(2, [])]), '1 of 2 repairs changed only formatting, lint or types. For 1 the record names no broken test or lint finding.');
+  assert.equal(told([...landedMany(8), landed(9, TEST)]), "In 8 of 9 repairs, Redeye's own checks had found only formatting, lint or type errors. In 1, a failing test.");
+  assert.equal(told([landed(1), landed(2, TEST), landed(3, TEST)]), "In 1 of 3 repairs, Redeye's own checks had found only formatting, lint or type errors. In 2, failing tests.");
+  assert.equal(told(landedMany(3)), "In all 3 repairs, Redeye's own checks had found only formatting, lint or type errors.");
+  assert.equal(told(landedMany(2)), "In both repairs, Redeye's own checks had found only formatting, lint or type errors.");
+  assert.equal(told(landedMany(1)), "In the one repair, Redeye's own checks had found only formatting, lint or type errors.");
+  assert.equal(told(landedMany(1, TEST)), "In the one repair, Redeye's own checks had found a failing test.");
+  assert.equal(told(landedMany(3, TEST)), "In all 3 repairs, Redeye's own checks had found failing tests.");
+  assert.equal(told([landed(1, TEST), landed(2, [])]), "In 1 of 2 repairs, Redeye's own checks had found a failing test. For 1 the record names no broken test or lint finding.");
+  assert.equal(told([landed(1), landed(2, [])]), "In 1 of 2 repairs, Redeye's own checks had found only formatting, lint or type errors. For 1 the record names no broken test or lint finding.");
   assert.equal(told(landedMany(1, [])), 'For the one repair the record names no broken test or lint finding.');
 });
 
 test('only the newest flight of a pull request counts as its repair', () => {
   const again = { ...landed(1), id: 'pr1-b', fix: { number: 102 } };
   assert.deepEqual(trustLines(nightOf({ results: [landed(1), again] })), [
-    'The one repair changed only formatting, lint or types.', 'Nobody has read the one draft yet.',
+    "In the one repair, Redeye's own checks had found only formatting, lint or type errors.", 'Nobody has read the one draft yet.',
   ]);
 });
 
@@ -103,7 +104,7 @@ test('recorded: the lines of the long night', () => {
   // The review comes from a person and may be there by now.
   assert.deepEqual(trustLines({ ...night, review: null }), [
     '8 repairs were refused. In 4 more attempts Tirion changed nothing.',
-    '8 of 9 repairs changed only formatting, lint or types. 1 repaired a failing test.',
+    "In 8 of 9 repairs, Redeye's own checks had found only formatting, lint or type errors. In 1, a failing test.",
     'We killed Redeye 3 times on purpose. All 3 came within a minute, during an early check.',
     'Nobody has read the 9 drafts yet.',
   ]);
@@ -135,7 +136,7 @@ test('the lines stand right under the picture, and each leads to its proof', (t)
   const lines = [...trust.matchAll(/<li><a href="#(\w+)">([^<]+)<\/a><\/li>/g)].map(([, target, text]) => [target, text]);
   assert.deepEqual(lines.map(([target]) => target), ['wrong', 'repaired', 'wrong', 'repaired']);
   for (const [target] of lines) assert.equal(page.split(` id="${target}"`).length, 2, target);
-  assert.equal(lines[1][1], '8 of 9 repairs changed only formatting, lint or types. 1 repaired a failing test.');
+  assert.equal(lines[1][1].replace('&#39;', "'"), "In 8 of 9 repairs, Redeye's own checks had found only formatting, lint or type errors. In 1, a failing test.");
   assert.equal(lines[3][1], 'Nobody has read the 9 drafts yet.');
 });
 

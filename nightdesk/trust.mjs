@@ -1,7 +1,7 @@
 import { newestOf, tellNothing } from '../src/decisions.mjs';
 import { inTheAir } from './moments.mjs';
 import { link, list, section } from './parts.mjs';
-import { capital, clip, count, html, httpsUrl, isRecord, listOf, sentence } from './text.mjs';
+import { clip, count, html, httpsUrl, isRecord, listOf, sentence } from './text.mjs';
 
 const MINUTE_MS = 60_000;
 const CLOSE_MS = 5 * MINUTE_MS;
@@ -45,11 +45,12 @@ function kindsLine(repaired) {
   const tests = kinds.filter((kind) => kind === 'tests').length;
   const unknown = kinds.filter((kind) => kind === null).length;
   const small = total - tests - unknown;
-  const share = (part) => (part === total ? capital(allOf(total, 'repair')) : `${part} of ${total} repairs`);
+  // The record knows what Redeye's own checks found, not what GitHub showed or what kind of code a repair changed.
+  const found = (part) => `In ${part === total ? allOf(total, 'repair') : `${part} of ${total} repairs`}, Redeye's own checks had found`;
   const what = tests === 1 ? 'a failing test' : 'failing tests';
   return [
-    small > 0 && `${share(small)} changed only formatting, lint or types.`,
-    tests > 0 && (small > 0 ? `${tests} repaired ${what}.` : `${share(tests)} fixed ${what}.`),
+    small > 0 && `${found(small)} only formatting, lint or type errors.`,
+    tests > 0 && `${small > 0 ? `In ${tests},` : found(tests)} ${what}.`,
     unknown > 0 && `For ${unknown === total ? allOf(total, 'repair') : unknown} the record names no broken test or lint finding.`,
   ].filter(Boolean).join(' ');
 }
