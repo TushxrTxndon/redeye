@@ -1,0 +1,52 @@
+import { link, list, patchLines, stamps } from './parts.mjs';
+import { html } from './text.mjs';
+
+/** The refused patch beside the rule that stopped it. */
+export function refusalBox({ lines, note, reasons, tried, rule, by }) {
+  return html`<div class="refusal">
+<div class="patch"><p class="cap">What Tirion wrote</p>
+${lines.length > 0 && patchLines(lines)}
+${note && html`<p class="dim">${note}</p>`}</div>
+<div class="rule"><p class="cap">${by ? html`Stopped by the ${by}` : 'Stopped'}</p>
+<p>${tried}</p>
+<p class="loud">${rule}</p>
+<p class="cap">In the record</p>
+${list(reasons)}</div>
+</div>`;
+}
+
+function repairItem({ name, size, verdict, refused }) {
+  return html`<strong>${name}</strong>${size && html` (${size})`}: ${refused ? 'refused.' : verdict}
+${refused && refusalBox(refused)}`;
+}
+
+const relayLeg = ({ route, what, attempt, isBack }) =>
+  html`<li${isBack && html` class="back"`}>${isBack && html`<em>Sent back, attempt ${attempt}.</em> `}<strong>${route}</strong>: ${what}</li>\n`;
+
+/** Everything that the record holds about a flight. */
+function facts(flight) {
+  const { pr, fault, why, failures, failedChecks, base, relay, repairs, gate, fix, sonar, runs } = flight;
+  const all = [
+    ['Whose fault', html`<p><strong>${fault.whose}</strong></p><p>How we know: ${fault.how}</p>`],
+    ['Test runs', stamps(runs)],
+    ['In the record', html`<p>${why || 'No reason was recorded.'}</p>`],
+    failures.length > 0 && ['Broken tests', list(failures)],
+    failedChecks.length > 0 && ['Red checks', list(failedChecks)],
+    base && ['Compared with', html`<p>Commit ${base}</p>`],
+    relay.length > 0 && ['Relay', html`<ol class="relay">${relay.map(relayLeg)}</ol>`],
+    ['Repairs', repairs.length > 0 ? list(repairs.map(repairItem)) : html`<p>None was tried.</p>`],
+    ['SonarQube gate', html`<p>${gate.text}</p>`],
+    ['Links', list([pr, fix, sonar].filter(Boolean).map(link))],
+  ];
+  return html`<dl>${all.filter(Boolean).map(([name, value]) => html`<div><dt>${name}</dt><dd>${value}</dd></div>\n`)}</dl>`;
+}
+
+/** The record of a flight that already has a place of its own on the page. */
+export const innerCard = (flight) => html`<details class="card"><summary>How we know, ${flight.pr.text}</summary>
+${facts(flight)}</details>
+`;
+
+/** A flight that is one line in a list until somebody opens it. */
+export const card = (flight) => html`<details class="card" id="${flight.anchor}"><summary>${flight.pr.text}: ${flight.title} <span class="outcome">${flight.status}</span></summary>
+${facts(flight)}</details>
+`;

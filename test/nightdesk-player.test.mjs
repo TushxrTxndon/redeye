@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { startPlayer } from '../nightdesk/player.mjs';
+import { startPage } from '../nightdesk/player.mjs';
 
 /** As much of an element as the player uses. Any use of innerHTML would throw. */
 function element(text = '', parts = {}) {
@@ -15,7 +15,9 @@ function element(text = '', parts = {}) {
     set innerHTML(value) { throw new Error(`markup: ${value}`); },
     replaceChildren(...nodes) { own = nodes.filter((node) => typeof node === 'string').join(''); children = nodes.filter((node) => typeof node !== 'string'); },
     setAttribute(name, value) { this.attributes[name] = value; },
+    removeAttribute(name) { delete this.attributes[name]; },
     querySelector: (selector) => parts[selector],
+    querySelectorAll: (selector) => [parts[selector] ?? []].flat(),
     addEventListener: (name, listener) => { listeners[name] = listener; },
     fire: (name) => listeners[name](),
   };
@@ -23,16 +25,27 @@ function element(text = '', parts = {}) {
 
 const MOMENTS = [
   { at: 1_000_000, cue: 0, flight: '', note: 'Start.', quiet: '' },
-  { at: 1_001_000, cue: 100, flight: 'a', status: 'Booked', tone: 'on-time', holder: 'Navigator', note: '<b>one</b>', quiet: '' },
+  { at: 1_001_000, cue: 100, flight: 'a', status: 'Booked', tone: 'on-time', place: 'approach', holder: 'Navigator', note: '<b>one</b>', quiet: '' },
   { at: 5_000_000, cue: 1100, flight: '', note: 'Power cut.', loud: true, quiet: 'Skipping 1 h.' },
-  { at: 5_001_000, cue: 2100, flight: 'a', status: 'Landed', tone: 'landed', holder: '', note: 'Done.', quiet: '' },
+  { at: 5_001_000, cue: 2100, flight: 'a', status: 'Landed', tone: 'landed', place: 'gate', holder: '', note: 'Done.', quiet: '' },
 ];
 
-function open({ still = false, hash = '' } = {}) {
+/** One crop of the picture with the plane of the flight, as far as the player touches it. */
+function drawing() {
+  const hull = element();
+  const plane = Object.assign(element('', { '.hull': hull }), { dataset: { place: 'gate' } });
+  const count = Object.assign(element('1'), { dataset: { count: 'gate' } });
+  const [dark, shade, extra] = [element(), element(), element()];
+  const svg = Object.assign(element('', { '[data-plane]': plane, '[data-count]': count, '[data-dark]': dark, '[data-shade]': shade, '.extra': extra }), { dataset: { crop: 'wide' } });
+  return { svg, plane, hull, count, dark, shade, extra };
+}
+
+function open({ still = false, hash = '', moments = MOMENTS } = {}) {
+  const field = drawing();
   const parts = { '.flap': element('Landed'), '.remark': element('Done.'), '.holder': element() };
   const row = Object.assign(element('', parts), { dataset: { flight: 'a' } });
   const ids = Object.fromEntries(['play', 'slider', 'speed', 'ticker', 'spoken', 'clock', 'controls'].map((id) => [id, element()]));
-  ids.night = element(JSON.stringify({ names: [['a', 'PR 7']], moments: MOMENTS }));
+  ids.night = element(JSON.stringify({ names: [['a', 'PR 7']], ends: [['a', 'gate', 'landed']], moments }));
   ids['flight-a'] = Object.assign(element(), { tagName: 'DETAILS', open: false });
   Object.assign(ids.slider, { step: '50' });
   ids.speed.value = '1';
@@ -45,7 +58,7 @@ function open({ still = false, hash = '' } = {}) {
     getElementById: (id) => ids[id],
     createElement: () => element(),
     querySelector: () => caption,
-    querySelectorAll: (selector) => (selector === 'details' ? details : [row]),
+    querySelectorAll: (selector) => ({ details, '[data-flight]': [row], '[data-crop]': [field.svg] })[selector],
   };
   const window = Object.assign(element(), {
     location: { hash },
@@ -53,7 +66,7 @@ function open({ still = false, hash = '' } = {}) {
     performance: { now: () => time },
     requestAnimationFrame: (callback) => frames.push(callback),
   });
-  startPlayer(document, window);
+  startPage(document, window);
   /** Lets time pass, a tenth of a second a frame. */
   const pass = (ms) => {
     for (let gone = 0; gone < ms && frames.length > 0; gone += 100) {
@@ -65,7 +78,7 @@ function open({ still = false, hash = '' } = {}) {
     ids.slider.value = String(value);
     ids.slider.fire('input');
   };
-  return { ...ids, row, window, details, frames, pass, seek, flap: parts['.flap'], remark: parts['.remark'], holder: parts['.holder'] };
+  return { ...ids, field, row, window, details, frames, pass, seek, flap: parts['.flap'], remark: parts['.remark'], holder: parts['.holder'] };
 }
 
 test('it starts at the end of the night, as the page does without it', () => {
@@ -124,6 +137,7 @@ test('letters flip for the eye only, and end on the word', () => {
   assert.notEqual(letters.textContent, 'Booked');
   page.pass(600);
   assert.equal(letters.textContent, 'Booked');
+  page.pass(400); // the plane needs longer than the letters
   assert.equal(page.frames.length, 0);
 });
 
@@ -154,6 +168,74 @@ test('a link to a flight unfolds its card, also when the page is opened with it'
   page.window.location.hash = '#flight-a';
   page.window.fire('hashchange');
   assert.equal(page['flight-a'].open, true);
+});
+
+const xOf = ({ attributes }) => Number(/translate\((-?[\d.]+)/.exec(attributes.transform)[1]);
+
+test('the plane comes in, glides to its gate and stays there', () => {
+  const { field, seek, pass, frames, play } = open();
+  const home = field.plane.attributes.transform;
+  assert.equal(field.dark.attributes.opacity, '0', 'the page shows the dawn until somebody plays the night');
+  pass(100);
+  seek(0);
+  assert.ok('hidden' in field.plane.attributes);
+  assert.equal(field.dark.attributes.opacity, '1');
+  assert.equal(field.count.textContent, '0');
+  seek(100);
+  assert.ok(!('hidden' in field.plane.attributes));
+  assert.equal(field.plane.dataset.place, 'approach');
+  const start = xOf(field.plane);
+  pass(300);
+  assert.ok(xOf(field.plane) < start, 'it comes in from the right');
+  pass(2000);
+  assert.equal(frames.length, 0);
+  play.fire('click');
+  pass(5000);
+  assert.equal(field.plane.attributes.transform, home);
+  assert.deepEqual([field.plane.dataset.place, field.count.textContent, field.extra.attributes.opacity], ['gate', '1', '1']);
+});
+
+test('with reduced motion the plane jumps', () => {
+  const { field, seek } = open({ still: true });
+  const home = field.plane.attributes.transform;
+  seek(100);
+  const booked = field.plane.attributes.transform;
+  assert.notEqual(booked, home);
+  seek(2100);
+  assert.equal(field.plane.attributes.transform, home);
+});
+
+test('a restart puts the lights out for a moment, and only then', () => {
+  const moments = [...MOMENTS.slice(0, 3), { ...MOMENTS[3], cue: 3600 }];
+  const { field, seek } = open({ moments });
+  const lightsAt = (cue) => {
+    seek(cue);
+    return field.svg.dataset.lights;
+  };
+  assert.deepEqual([1050, 1100, 2000, 3000, 3600].map(lightsAt), ['on', 'out', 'out', 'on', 'on']);
+});
+
+test('one large button plays the recording, and says how long it is', async () => {
+  const ids = { listen: element('Play the announcement'), recording: element(), length: element() };
+  Object.assign(ids.recording, {
+    paused: true, duration: Number.NaN,
+    play() { this.paused = false; this.fire('play'); return Promise.resolve(); },
+    pause() { this.paused = true; this.fire('pause'); },
+  });
+  ids.listen.hidden = true;
+  startPage({ getElementById: (id) => ids[id] ?? null }, {});
+  assert.deepEqual([ids.listen.hidden, ids.recording.hidden], [false, true]);
+  ids.recording.duration = 65.2;
+  ids.recording.fire('loadedmetadata');
+  assert.match(ids.length.textContent, /1:05/);
+  ids.listen.fire('click');
+  assert.match(ids.listen.textContent, /Pause/);
+  ids.listen.fire('click');
+  assert.equal(ids.listen.textContent, 'Play the announcement');
+  ids.recording.play = () => Promise.reject(new Error('no decoder'));
+  ids.listen.fire('click');
+  await new Promise((resolve) => { setImmediate(resolve); });
+  assert.match(ids.length.textContent, /cannot play/);
 });
 
 test('printing unfolds the cards', () => {

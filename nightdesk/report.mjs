@@ -1,8 +1,13 @@
-import { decide, explainRefusal, handoverOf, isTrueOf, needsYou, plainly, refusalOf } from '../src/decisions.mjs';
+import { decide, explainRefusal, handoverOf, isTrueOf, needsYou, newestOf, plainly, refusalOf } from '../src/decisions.mjs';
 import { repairChecks } from './checks.mjs';
+import { readPatch } from './diff.mjs';
+import { fieldText, signsOf } from './field.mjs';
 import { tellMoments } from './moments.mjs';
+import { placeFor } from './places.mjs';
+import { recordsOf } from './records.mjs';
 import { boardAt, clock, lengthOf, span } from './replay.mjs';
 import { fourRuns } from './runs.mjs';
+import { ticketOf } from './ticket.mjs';
 import { clip, count, flatten, httpsUrl, isRecord, listOf, sentence } from './text.mjs';
 import { gateWord, wordFor } from './words.mjs';
 
@@ -54,7 +59,7 @@ function refusedPatch(repair) {
   const reasons = listOf(repair.reasons).map((reason) => clip(reason));
   const { tried, rule } = explainRefusal(repair);
   return {
-    lines: patch ? patch.split('\n') : [], note: patchNote(patch, reasons), reasons, tried: sentence(`Tried ${tried}`),
+    lines: patch ? readPatch(patch) : [], note: patchNote(patch, reasons), reasons, tried: sentence(`Tried ${tried}`),
     rule: sentence(rule), by: clip(repair.refusedBy, 40),
   };
 }
@@ -89,6 +94,12 @@ function storyOf({ title, author, failures }) {
     .filter(Boolean).join(' ');
 }
 
+/** What the flight asks of a reader, as { label, line, needs }, or null for one that a ground stop speaks for. */
+function actionOf(result) {
+  const [action] = decide({ shift: {}, results: [result] }).actions;
+  return action ? { label: action.label, line: clip(action.line, 700), needs: needsYou(action) } : null;
+}
+
 function toFlight(result, project) {
   const { id, number, status, verdict, title, author, why, url } = result;
   const fix = isRecord(result.fix) ? result.fix : null;
@@ -115,6 +126,8 @@ function toFlight(result, project) {
     repairs: repairs.map((repair, index) => repairOf(repair, index, repairs, ['landed', 'cleared'].includes(status))),
     gate: gateOf(result.gate),
     checks: fix ? repairChecks({ ...result, fix }) : [],
+    action: actionOf(result),
+    ticket: ticketOf(result),
   };
 }
 
@@ -135,10 +148,18 @@ function openResults({ results }, rows) {
 
 /** Every flight in the order of booking, so the newest one of a pull request comes last. */
 function flightsOf({ results, shift }, rows, unfinished, moments) {
-  const flown = results.map((result) => toFlight(result, shift.sonarProject));
-  const open = unfinished.map(({ result, shown }) => ({ ...toFlight(result), ...shown }));
+  const newest = new Set(newestOf([...results, ...unfinished.map(({ result }) => result)]));
+  const flown = results.map((result) => ({ ...toFlight(result, shift.sonarProject), isNewest: newest.has(result) }));
+  const open = unfinished.map(({ result, shown }) => ({ ...toFlight(result), ...shown, isNewest: newest.has(result) }));
   const rowOf = new Map(rows.map((row) => [row.flight, row]));
-  return [...flown, ...open].map((flight) => ({ ...flight, row: rowOf.get(flight.id) ?? null, relay: relayOf(moments, flight.id) }));
+  const anchors = new Map();
+  return [...flown, ...open].map((flight) => {
+    // Two ids can look the same once everything unusual in them is gone, and a link must lead to one flight only.
+    const turn = (anchors.get(flight.anchor) ?? 0) + 1;
+    anchors.set(flight.anchor, turn);
+    const anchor = turn > 1 ? `${flight.anchor}--${turn}` : flight.anchor;
+    return { ...flight, anchor, place: placeFor(flight.tone), row: rowOf.get(flight.id) ?? null, relay: relayOf(moments, flight.id) };
+  });
 }
 
 /** As on the board of the replay; what is not in the log comes last. */
@@ -164,13 +185,35 @@ function logTroubles(moments, nameOf) {
   });
 }
 
-function troublesOf({ shift, logProblem }, moments, flights, nameOf) {
+/** A planned kill is in the log only as the restart after it. Without one it is told here. */
+function lostKills(kills, moments) {
+  const told = new Set(moments.map(({ kill }) => kill).filter(Boolean));
+  return listOf(kills?.done).filter((kill) => !told.has(kill))
+    .map(({ at }) => ({ mark: 'Redeye', text: `${clock(at)} UTC. The watchman pulled the plug as planned. The log shows no restart that belongs to it.` }));
+}
+
+/** The planned kills in words, or '' when nobody planned any. */
+function killsText(kills) {
+  if (!kills) return '';
+  const { planned, done, skipped } = kills;
+  const at = (times) => new Intl.ListFormat('en-GB').format(times.map(clock));
+  const left = skipped.reduce((sum, skip) => sum + skip.kills, 0);
+  const reasons = [...new Set(skipped.map(({ why }) => why).filter(Boolean))].join('; ');
+  return [
+    planned.length > 0 && `${count(planned.length, 'power cut')} ${planned.length === 1 ? 'was' : 'were'} planned for this night, to test the restart: ${at(planned)} UTC.`,
+    done.length > 0 ? `The watchman pulled the plug at ${at(done.map((kill) => kill.at))} UTC.` : 'The watchman did not pull the plug.',
+    left > 0 && sentence(`${count(left, 'planned cut')} did not happen${reasons && `: ${reasons}`}`),
+  ].filter(Boolean).join(' ');
+}
+
+function troublesOf({ shift, logProblem, kills }, moments, flights, nameOf) {
   const seen = moments.filter(({ trouble }) => trouble === 'restart').length;
   const unseen = (Number(shift.restarts) || 0) - seen;
   return [
     logProblem && { mark: 'Redeye', text: logProblem },
     ...flights.flatMap(flightTroubles),
     ...logTroubles(moments, nameOf),
+    ...lostKills(kills, moments),
     unseen > 0 && { mark: 'Redeye', text: `The summary counts ${count(unseen, 'restart')} that the log does not show.` },
     shift.polls === 0 && { mark: 'Redeye', text: 'GitHub was never polled, so red PRs may have been missed.' },
   ].filter(Boolean);
@@ -201,12 +244,23 @@ function timeOf(shift, moments) {
 }
 
 /** The ground stops with the flights they hold. Told in the past: nobody looked at the base again after the night. */
-function stopsOf({ stops }, known, shift) {
+function stopsOf({ stops }, booked, shift) {
+  const held = booked.filter(({ isNewest, tone }) => isNewest && tone === 'holding');
+  const known = new Map(held.map((flight) => [flight.number ?? null, flight]));
   return stops.map(({ cause, noun, names, flights }) => ({
     cause: clip(cause, 500), noun, names: names.map((name) => clip(name, 100)), size: flights.length, branch: clip(shift.baseBranch, 60) || 'the base branch',
     flights: flights.map((number) => known.get(number ?? null)),
   }));
 }
+
+/** The flights whose fault nobody could prove, by what is said of them. */
+function undecidedOf(flights) {
+  const undecided = flights.filter(({ place, tone, isNewest }) => isNewest && place === 'stack' && tone !== 'holding');
+  return [...Map.groupBy(undecided, ({ action }) => action.line)].map(([line, group]) => ({ line, label: group[0].action.label, flights: group }));
+}
+
+/** Older flights of pull requests that flew again, except those that have a ticket. */
+const earlierOf = (flights, shown) => flights.filter((flight) => flight.place !== 'gate' && !shown.has(flight));
 
 /**
  * What is read out in the morning, and whose words these are: `by` is 'model', 'record' or 'unknown'.
@@ -233,25 +287,33 @@ function quietOf(moments) {
 /** Everything the page of a night says, as clean plain text and checked links. */
 export function describeNight(night) {
   const { shift, runId, sample, hasLog, results } = night;
-  const moments = tellMoments(night.events);
+  const moments = tellMoments(night.events, night.kills?.done);
   const { rows } = boardAt(moments, lengthOf(moments));
   const unfinished = openResults(night, rows);
   const booked = flightsOf(night, rows, unfinished, moments);
   const flights = inBoardOrder(booked, rows);
   const names = new Map(flights.map(({ id, pr }) => [id, pr.text]));
   const decision = decide({ shift, results: [...results, ...unfinished.map(({ result }) => result)] });
-  const known = new Map(booked.map((flight) => [flight.number ?? null, flight]));
-  const toDos = decision.actions.map((action) => ({ ...action, line: clip(action.line, 700), needs: needsYou(action), flight: known.get(action.number) }));
+  const labels = decision.actions.map(({ label }) => label);
+  const toDos = booked.filter(({ isNewest, action }) => isNewest && action?.needs)
+    .toSorted((a, b) => labels.indexOf(a.action.label) - labels.indexOf(b.action.label));
+  const [reviews, needs] = [toDos.filter(({ place }) => place === 'gate'), toDos.filter(({ place }) => place !== 'gate')];
+  const stops = stopsOf(decision, booked, shift);
+  const undecided = undecidedOf(flights);
+  const earlier = earlierOf(flights, new Set([...needs, ...[...stops, ...undecided].flatMap((group) => group.flights)]));
   const announcement = announcementOf(night, decision);
+  const { counts } = decision;
+  const signs = signsOf({ flights, counts, reviews: reviews.length });
   return {
     runId, sample, hasLog, moments, flights, names, announcement, check: night.check,
     recording: announcement.recording,
+    seconds: night.seconds,
     isWatch: shift.command === 'watch' && Number.isFinite(Date.parse(shift.finishedAt)),
     headline: decision.headline,
-    counts: decision.counts,
-    stops: stopsOf(decision, known, shift),
-    needs: toDos.filter(({ needs }) => needs),
-    others: toDos.filter(({ needs }) => !needs),
+    counts, signs, stops, undecided, earlier, needs, reviews,
+    fieldText: fieldText({ flights, counts, signs }),
+    records: recordsOf({ flights, stops, moments }),
+    kills: killsText(night.kills),
     repo: clip(shift.repo, 120) || 'repository not recorded',
     time: timeOf(shift, moments),
     duty: dutyOf(shift),

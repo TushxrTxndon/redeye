@@ -17,6 +17,12 @@ export function span(milliseconds) {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
+/** The length of a recording as on a player: 1:05. */
+export function playTime(seconds) {
+  const whole = Math.round(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
 export const lengthOf = (moments) => moments.at(-1)?.cue ?? 0;
 
 /** Who has the flight now, or '' when nobody has. */

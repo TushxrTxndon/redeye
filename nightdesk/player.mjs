@@ -1,3 +1,5 @@
+import { startListening } from './listen.mjs';
+import { createPicture } from './picture.mjs';
 import { boardAt, clock, flip, heldBy, lengthOf } from './replay.mjs';
 
 const FLIP_MS = 500;
@@ -54,13 +56,15 @@ function createRow(document, element, isStill) {
 /** Adds the replay to a page that is complete without it. All text goes in as text, never as markup. */
 export function startPlayer(document, window) {
   const find = (id) => document.getElementById(id);
-  const { names, moments } = JSON.parse(find('night').textContent);
+  const { names, moments, ends } = JSON.parse(find('night').textContent);
   const [play, slider, speed, ticker, spoken] = ['play', 'slider', 'speed', 'ticker', 'spoken'].map(find);
   const nameOf = new Map(names);
   const end = lengthOf(moments);
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const isStill = () => motion.matches;
   const rows = new Map([...document.querySelectorAll('[data-flight]')].map((row) => [row.dataset.flight, createRow(document, row, isStill)]));
+  const picture = createPicture(document, { moments, ends });
+  let isFirst = true; // the build has drawn the end of the night already, so nothing glides there
   let cue = end;
   let playing = false;
   let frame = null; // the time of the last frame, or null while nothing moves
@@ -75,6 +79,8 @@ export function startPlayer(document, window) {
     const board = boardAt(moments, cue);
     const shown = new Map(board.rows.map((row) => [row.flight, row]));
     for (const [flight, row] of rows) row.show(shown.get(flight));
+    picture.show(board, cue, isFirst || isStill());
+    isFirst = false;
     find('clock').textContent = clock(board.time);
     ticker.textContent = describe(board);
     ticker.className = !board.quiet && board.last?.loud ? 'loud' : '';
@@ -98,7 +104,7 @@ export function startPlayer(document, window) {
       draw();
       if (cue === end) setPlaying(false);
     }
-    const moving = [...rows.values()].map((row) => row.turn(elapsed)).includes(true);
+    const moving = [picture, ...rows.values()].map((part) => part.turn(elapsed)).includes(true);
     if (playing || moving) window.requestAnimationFrame(tick);
     else frame = null;
   }
@@ -146,4 +152,10 @@ export function startPlayer(document, window) {
   wake();
 }
 
-if (globalThis.document) startPlayer(globalThis.document, globalThis.window);
+/** A night without a log has nothing to replay, and one without a recording nothing to hear. */
+export function startPage(document, window) {
+  startListening(document);
+  if (document.getElementById('night')) startPlayer(document, window);
+}
+
+if (globalThis.document) startPage(globalThis.document, globalThis.window);
