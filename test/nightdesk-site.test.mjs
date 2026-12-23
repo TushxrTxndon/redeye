@@ -338,8 +338,9 @@ test('hostile text is safe in every field, and only https becomes a link', (t) =
   assert.equal(page.match(/<script/g).length, 4, 'the player, the gaze, the tour and the data of the replay');
   // eslint-disable-next-line no-control-regex
   assert.doesNotMatch(page, /href="javascript|[\u001B\u202E\u2028]/);
-  // The chat message links to the page itself, whose address holds nothing but the run id.
-  for (const [, address] of page.matchAll(/href="([^"]*)"/g)) assert.match(address, /^(?:\.|#(?:flight-[\w-]*|act-1|needs|repaired|theirs)$|https:\/\/sonarcloud\.io\/|https:\/\/tushxrtxndon\.github\.io\/redeye\/nights\/n1\.html$)/);
+  // A message to send has the text of strangers in its address, but only encoded and behind a fixed beginning.
+  const allowed = /^(?:\.|#(?:flight-[\w-]*|act-1|needs|repaired|theirs)$|https:\/\/sonarcloud\.io\/|https:\/\/app\.slack\.com\/client$|https:\/\/discord\.com\/channels\/@me$|(?:https:\/\/mail\.google\.com\/mail\/\?view=cm&amp;fs=1&amp;su=|mailto:\?subject=)(?:[\w.!~*()-]|&#39;|%[\dA-F]{2})*&amp;body=(?:[\w.!~*()-]|&#39;|%[\dA-F]{2})*$)/;
+  for (const [, address] of page.matchAll(/href="([^"]*)"/g)) assert.match(address, allowed);
 });
 
 test('no script or style is inline and nothing is loaded from elsewhere', () => {

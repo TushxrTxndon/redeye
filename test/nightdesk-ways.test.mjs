@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { boardPage } from '../nightdesk/board.mjs';
-import { chatLines } from '../nightdesk/chat.mjs';
+import { chatLines, discordText, slackText } from '../nightdesk/chat.mjs';
 import { factsOf } from '../nightdesk/facts.mjs';
 import { buildSite } from '../nightdesk/index.mjs';
-import { mailOf } from '../nightdesk/mail.mjs';
+import { gmailLink, mailOf, mailtoLink } from '../nightdesk/mail.mjs';
 import { readNights } from '../nightdesk/nights.mjs';
 import { describeNight } from '../nightdesk/report.mjs';
 import { fitting, stripOf } from '../nightdesk/strip.mjs';
@@ -61,38 +61,69 @@ test('every night has its email, its comic and its board, and the front page lea
   }
 });
 
-test('the section stands between the opening and the picture, with five panels in their order', () => {
+test('the section stands between the opening and the picture, with six panels in their order', () => {
   const page = read('index.html');
   const places = ['class="briefing"', 'id="ways"', 'class="field"'].map((text) => page.indexOf(text));
   assert.ok(places[0] > 0 && places[0] < places[1] && places[1] < places[2]);
   const ways = waysIn(page);
   assert.match(ways, /<h2 id="ways-title">Take the report your way<\/h2>/);
-  assert.deepEqual([...ways.matchAll(/<h3>([^<]*)<\/h3>/g)].map(([, name]) => name), ['Chat message', 'Email', 'One page', 'Voice note', 'Comic strip']);
-  assert.match(ways, /<a href="\.\/mail\/[\w-]+\.eml" download>/);
-  assert.match(plain(ways), /How it looks in Slack or Discord .*To send it: npm run tell .*Opens as a draft\. Nothing is sent\..*30 seconds\. Read aloud after the night, by an AI voice \(Kokoro\)\./);
+  assert.deepEqual([...ways.matchAll(/<h3>([^<]*)<\/h3>/g)].map(([, name]) => name), ['Slack', 'Discord', 'Email', 'One page', 'Voice note', 'Comic strip']);
+  assert.match(ways, /<a class="way-file" href="\.\/mail\/[\w-]+\.eml" download>/);
+  assert.match(plain(ways), /Copy and open Slack .*Copy and open Discord .*Open in Gmail Open in my mail app .*Opens a new message\. You choose who gets it\..*30 seconds\. Read aloud after the night, by an AI voice \(Kokoro\)\..*Or send it by itself: npm run tell /);
   assert.doesNotMatch(plain(ways), /\b(?:was|were|been) sent\b/);
   assert.equal(count(ways, '<svg class="way-art" viewBox="0 0 120 80" aria-hidden="true">'), 3);
 });
 
 test('the command for the chat message names the night of its page', () => {
   for (const { runId } of nights) {
-    const [, command] = /<code class="command" data-command="the chat message">([^<]*)<\/code>/.exec(waysIn(read('nights', `${runId}.html`)));
-    assert.equal(command, `npm run tell -- ${runId}`);
+    const commands = [...waysIn(read('nights', `${runId}.html`)).matchAll(/<code class="command" data-command="the chat message">([^<]*)<\/code>/g)];
+    assert.deepEqual(commands.map(([, command]) => command), [`npm run tell -- ${runId}`], 'once for both programs');
   }
 });
 
-test('the chat bubble has the words of the message, and the rest of the section is short', () => {
+const ENTITIES = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&amp;': '&' };
+const unescaped = (text) => text.replaceAll(/&(?:lt|gt|quot|#39|amp);/g, (entity) => ENTITIES[entity]);
+
+test('both previews have the words of the message, and the rest of the section is short', () => {
   const ways = waysIn(read('index.html'));
-  const [bubble] = /<div class="chat">.*?<\/div>/s.exec(ways);
+  const previews = ways.match(/<div class="chat chat-.*?<\/div><\/div><\/div>/gs);
+  assert.equal(previews.length, 2);
   const { title, lines } = chatLines(long);
-  for (const text of [title, ...lines.flatMap(({ label, text: said }) => [label, said])]) assert.ok(plain(bubble).includes(text.replaceAll(/\s+/g, ' ').trim()), text);
-  assert.ok(plain(ways.replace(bubble, '')).split(' ').length <= 70);
+  for (const preview of previews) {
+    const seen = plain(preview);
+    for (const text of [title, ...lines.flatMap(({ label, text: said }) => [label, said.slice(0, 60)])]) assert.ok(seen.includes(text.replaceAll(/\s+/g, ' ').trim()), text);
+    assert.doesNotMatch(preview, /<a /);
+  }
+  const rest = ways.replaceAll(/<div class="chat chat-.*?<\/div><\/div><\/div>|<pre id="message-\w+" hidden>.*?<\/pre>/gs, '');
+  assert.ok(plain(rest).split(' ').length <= 100);
+});
+
+test('the messages to copy stand in the page as hidden text, line by line, and the only new addresses are fixed', () => {
+  for (const night of nights) {
+    const ways = waysIn(read('nights', `${night.runId}.html`));
+    for (const [kind, name, address, text] of [['slack', 'Slack', 'https://app.slack.com/client', slackText(night)], ['discord', 'Discord', 'https://discord.com/channels/@me', discordText(night)]]) {
+      assert.ok(ways.includes(`<a class="button" href="${address}" target="_blank" rel="noopener noreferrer" data-message="message-${kind}">Copy and open ${name}</a>`));
+      const [, message] = new RegExp(`<pre id="message-${kind}" hidden>([^<]*)</pre>`).exec(ways);
+      assert.equal(unescaped(message).trim(), text);
+    }
+    const outside = [...ways.matchAll(/<a [^>]*href="((?:https?|mailto):[^"]*)"[^>]*>/g)];
+    assert.deepEqual(outside.map(([, address]) => unescaped(address)), ['https://app.slack.com/client', 'https://discord.com/channels/@me', gmailLink(night), mailtoLink(night)]);
+    for (const [tag] of outside.slice(0, 3)) assert.match(tag, / target="_blank" rel="noopener noreferrer"/);
+  }
+});
+
+test('the panels stand in rows of three, two or one, and on a phone the mail program comes first', () => {
+  const css = read('style.css');
+  assert.match(css, /\.ways > ul \{ display: grid; grid-template-columns: repeat\(3, /);
+  assert.match(css, /max-width: 56\.25rem\) \{\s+\.ways > ul \{ grid-template-columns: repeat\(2, /);
+  assert.match(css, /max-width: 40rem\) \{[^@]*\.ways > ul, [^{]*\{ grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(css, /@media \(pointer: coarse\) \{\s+\.way-do \.way-app \{ order: -1; \}/);
 });
 
 test('a night without a recording has no voice note', () => {
   const silent = nights.find(({ recording }) => !recording);
   const ways = waysIn(read('nights', `${silent.runId}.html`));
-  assert.equal(count(ways, '<li class="way '), 4);
+  assert.equal(count(ways, '<li class="way '), 5);
   assert.doesNotMatch(ways, /Voice note|#handover/);
 });
 

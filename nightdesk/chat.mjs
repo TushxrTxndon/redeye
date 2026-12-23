@@ -50,7 +50,7 @@ export function chatLines(night) {
 }
 
 /** As many links as there is room for, then how many were left out. */
-function fitLinks(links, room) {
+function fitLinks(links, room, between = ', ') {
   const shown = [];
   let size = 0;
   for (const link of links) {
@@ -59,7 +59,8 @@ function fitLinks(links, room) {
     shown.push(link);
   }
   const left = links.length - shown.length;
-  return `${shown.join(', ')}${left > 0 ? ` and ${left} more in the report` : ''}`;
+  const more = left > 0 ? ` and ${left} more in the report` : '';
+  return shown.join(between) + more;
 }
 
 /** One line in the markup of a chat program: `escape`, `bold` and `link` are its ways to write. */
@@ -90,3 +91,39 @@ export function discordOf(night) {
   const description = lines.map((line) => lineIn(line, DISCORD)).join('\n');
   return { embeds: [{ title: DISCORD.escape(clip(title, MAX_TITLE)), description, color: CRIMSON }], allowed_mentions: { parse: [] } };
 }
+
+// What a person pastes has no `allowed_mentions`, so the text itself must not hold a mention.
+const unmentioned = (text) => text.replaceAll(/@(?!\u200B)/g, '@\u200B').replaceAll(/<(?=[!#@])/g, '<\u200B');
+const ROOM_FOR_MORE = 40; // for ' and 55 more in the report'
+const SLACK_PASTED = { max: 3900, maxText: 400, escape: unmentioned, bold: (text) => text, link: (text, url) => `${text}: ${url}`, between: '\n', beforeLinks: '\n' };
+const DISCORD_PASTED = { max: 1990, maxText: 200, escape: (text) => DISCORD.escape(unmentioned(text)), bold: DISCORD.bold, link: (text, url) => `[${text}](<${url}>)`, between: ', ', beforeLinks: ' ' };
+
+/** The message for a person to paste, never longer than `max`. The link to the report is always whole. */
+function pastedText(night, { max, maxText, escape, bold, link, between, beforeLinks }) {
+  const { title, lines } = chatLines(night);
+  const linksOf = ({ links }) => links.map((one) => link(escape(one.text), one.url));
+  const write = ({ label, text }, linked) => {
+    const said = [bold(`${label}:`), escape(clip(text, maxText))].filter(Boolean).join(' ');
+    return linked ? `${said}${beforeLinks}${linked}` : said;
+  };
+  const report = lines.at(-1);
+  const told = lines.slice(0, -1);
+  const head = bold(escape(clip(`Redeye: ${title}`, MAX_TITLE)));
+  const end = write(report, linksOf(report).join(between));
+  let room = max - [head, ...told.map((line) => write(line, '')), end].join('\n').length;
+  let waiting = told.filter(({ links }) => links.length > 0).length;
+  const written = told.map((line) => {
+    if (line.links.length === 0) return write(line, '');
+    const linked = fitLinks(linksOf(line), Math.floor(room / waiting) - ROOM_FOR_MORE, between).trim();
+    room -= linked.length + beforeLinks.length;
+    waiting -= 1;
+    return write(line, linked);
+  });
+  return [head, ...written, end].join('\n');
+}
+
+/** Plain text with full links, for the message box of Slack. */
+export const slackText = (night) => pastedText(night, SLACK_PASTED);
+
+/** Markdown for the message box of Discord, which takes 2,000 letters. The brackets around an address stop its preview. */
+export const discordText = (night) => pastedText(night, DISCORD_PASTED);

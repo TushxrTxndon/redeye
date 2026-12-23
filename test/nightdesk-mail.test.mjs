@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { headerText, mailOf, SITE } from '../nightdesk/mail.mjs';
+import { gmailLink, headerText, mailOf, mailtoLink, SITE } from '../nightdesk/mail.mjs';
 import { readNights } from '../nightdesk/nights.mjs';
 import { describeNight } from '../nightdesk/report.mjs';
 
@@ -143,6 +143,51 @@ test('a sample says so, and a merge is denied only when the record does', () => 
   assert.match(open(mailOf(nightOf([], { sample: true }))).head, /Subject: Sample: /);
   assert.match(open(mailOf(nightOf([held(1)]))).text, /Nothing was merged\./);
   assert.doesNotMatch(open(mailOf(nightOf([held(1), { ...held(2), status: 'merged' }]))).text, /Nothing was merged/);
+});
+
+/** Both addresses of a night, after a check of their frame, as one { subject, body }. */
+function compose(night) {
+  const [gmail, mailto] = [gmailLink(night), mailtoLink(night)];
+  for (const address of [gmail, mailto]) {
+    assert.ok(address.length < 1900, `${address.length}`);
+    assert.doesNotMatch(address, /[?&](?:to|cc|bcc)=/i);
+    assert.match(address, /^[\w.!~*'()%:/?&=-]+$/);
+  }
+  const [, su, gmailBody] = /^https:\/\/mail\.google\.com\/mail\/\?view=cm&fs=1&su=([^&]*)&body=([^&]*)$/.exec(gmail);
+  const [, subject, body] = /^mailto:\?subject=([^&]*)&body=([^&]*)$/.exec(mailto);
+  assert.equal(su, subject);
+  const text = decodeURIComponent(body);
+  assert.doesNotMatch(text, /[^\r]\n|\r[^\n]/);
+  assert.equal(decodeURIComponent(gmailBody), text.replaceAll('\r\n', '\n'));
+  return { subject: decodeURIComponent(subject), body: text };
+}
+
+test('recorded: the new message is the mail in short', () => {
+  const { subject, body } = compose(recorded());
+  assert.equal(subject, '42 red pull requests. 17 were never at fault.');
+  assert.match(body, /^Good morning, captain\.\r\n42 red.*\r\n\r\nNeeds you: 16\r\n- .*\r\n\r\nRepaired, waiting for your review: 9\r\n- Fix PR 32: .* https:.*\r\n\r\nWhat went wrong/s);
+  assert.ok(body.endsWith(`Open the report: ${SITE}nights/${LONG_NIGHT}.html`));
+});
+
+test('sixty drafts: whole lines are left out and counted, and no link is cut', () => {
+  const numbers = Array.from({ length: 60 }, (_, index) => index + 1);
+  for (const title of ['Title', '夜🛫'.repeat(40)]) {
+    const night = nightOf(numbers.map((number) => landed(number, { title })));
+    for (const one of [night, { ...night, headline: '夜🛫'.repeat(100) }]) {
+      const { body } = compose(one);
+      const shown = body.match(/^- Fix PR \d+: .*$/gm) ?? [];
+      assert.ok(body.includes(`\r\nand ${60 - shown.length} more in the report`));
+      for (const line of shown) assert.match(line, /^- Fix PR (\d+): .* https:\/\/github\.com\/a\/b\/pull\/\1$/);
+      assert.ok(body.endsWith(`${SITE}nights/n1.html`));
+    }
+  }
+});
+
+test('signs with a meaning in an address stay text of the new message', () => {
+  const title = 'a & b # c % d\r\n&to=x@y.z';
+  const { subject, body } = compose({ ...nightOf([landed(1, { title })]), headline: title });
+  assert.equal(subject, 'a & b # c % d &to=x@\u200By.z');
+  assert.ok(body.includes(`\r\n- Fix PR 101: a & b # c % d &to=x@\u200By.z ${pull(101)}\r\n`));
 });
 
 test('restarts are called planned only when the record shows the plan', () => {

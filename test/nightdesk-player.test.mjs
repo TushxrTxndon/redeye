@@ -602,6 +602,39 @@ test('without the clipboard the command is selected instead', async () => {
   }
 });
 
+/** The link that copies a message, as far as the script touches it. */
+function messageLink(clipboard) {
+  const link = Object.assign(element('Copy and open Slack'), { after(node) { this.next = node; } });
+  link.dataset.message = 'message-slack';
+  const ids = { ways: element('', { '[data-message]': link }), 'message-slack': element('One\nPR 6: https://github.com/a/b/pull/6\n') };
+  startPage({ getElementById: (id) => ids[id] ?? null, createElement: () => element() }, { navigator: { clipboard } });
+  let isStopped = false;
+  const click = async () => {
+    link.fire('click', { preventDefault() { isStopped = true; } });
+    await settled();
+  };
+  return { status: link.next, click, isStopped: () => isStopped };
+}
+
+test('a click on the link of a chat program copies its message, says so and lets the link open', async () => {
+  const copied = [];
+  const { status, click, isStopped } = messageLink({ writeText: async (text) => { copied.push(text); } });
+  assert.deepEqual([status.attributes.role, status.textContent, copied], ['status', '', []]);
+  await click();
+  assert.deepEqual(copied, ['One\nPR 6: https://github.com/a/b/pull/6']);
+  assert.equal(status.textContent, 'Copied. Paste it into a channel.');
+  assert.equal(isStopped(), false);
+});
+
+test('with a refused clipboard the link still opens, and nothing claims to be copied', async () => {
+  for (const clipboard of [undefined, { writeText: () => Promise.reject(new Error('not allowed')) }]) {
+    const { status, click, isStopped } = messageLink(clipboard);
+    await click();
+    assert.doesNotMatch(status.textContent, /copied/i);
+    assert.equal(isStopped(), false);
+  }
+});
+
 test('a link into a folded part opens every fold around it', () => {
   const box = element();
   const cases = Object.assign(element(), { parentElement: { closest: () => box } });

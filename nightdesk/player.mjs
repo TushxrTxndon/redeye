@@ -331,9 +331,29 @@ function addCopyButton(document, window, code) {
   code.after(button, status);
 }
 
+/** A link that copies a message on its way to the chat program. It opens in any case, and only a copy that worked is told. */
+function addCopyToLink(document, window, link) {
+  const message = document.getElementById(link.dataset.message);
+  const status = document.createElement('span');
+  status.className = 'copy-status';
+  status.setAttribute('role', 'status');
+  link.after(status);
+  link.addEventListener('click', async () => {
+    status.textContent = '';
+    try {
+      await window.navigator.clipboard.writeText(message.textContent.trim());
+      status.textContent = 'Copied. Paste it into a channel.'; // stays, because the reader is in the other tab now
+    } catch {
+      status.textContent = 'The browser did not allow the copy.';
+    }
+  });
+}
+
 function startCopying(document, window) {
-  const commands = ['ways', 'questions'].flatMap((id) => [...document.getElementById(id)?.querySelectorAll?.('[data-command]') ?? []]);
+  const partsOf = (id, selector) => [...document.getElementById(id)?.querySelectorAll?.(selector) ?? []];
+  const commands = ['ways', 'questions'].flatMap((id) => partsOf(id, '[data-command]'));
   for (const code of commands) addCopyButton(document, window, code);
+  for (const link of partsOf('ways', '[data-message]')) addCopyToLink(document, window, link);
 }
 
 /** The cards of the acts slide in once, when they are first seen. A card that nobody has to scroll to stands there already. */

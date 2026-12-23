@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { chatLines, discordOf, slackOf } from '../nightdesk/chat.mjs';
+import { chatLines, discordOf, discordText as discordPaste, slackOf, slackText as slackPaste } from '../nightdesk/chat.mjs';
 import { readNights } from '../nightdesk/nights.mjs';
 import { describeNight } from '../nightdesk/report.mjs';
 import { main } from '../nightdesk/tell.mjs';
@@ -97,6 +97,45 @@ test('an address cannot close its link, and one that is not of GitHub is no link
   assert.match(slackText(odd), /<https:\/\/github\.com\/a%7Cb%29%28c%3E\|Fix PR 101>/);
   assert.match(discordText(odd), /\[Fix PR 101\]\(https:\/\/github\.com\/a%7Cb%29%28c%3E\)/);
   assert.deepEqual(chatLines(nightOf([landed(1, { fix: { number: 101, url: 'https://evil.example/' } })])).lines[0].links, []);
+});
+
+test('the text to paste has full links, for each program in its own way', () => {
+  const night = nightOf([landed(1), diverted(2)]);
+  const [slack, discord] = [slackPaste(night), discordPaste(night)];
+  for (const line of [`PR 2: ${pull(2)}`, `Fix PR 101: ${pull(101)}`]) assert.ok(slack.split('\n').includes(line), line);
+  assert.ok(slack.endsWith(`Open the report: ${REPORT}`));
+  assert.doesNotMatch(slack, /[<>*|]/);
+  for (const link of [`[PR 2](<${pull(2)}>)`, `[Fix PR 101](<${pull(101)}>)`, `[Open the report](<${REPORT}>)`]) assert.ok(discord.includes(link), link);
+});
+
+test('sixty pull requests fit into the text to paste, and no link is cut', () => {
+  const numbers = Array.from({ length: 60 }, (_, index) => index + 1);
+  const evil = '*_&<@'.repeat(100);
+  const night = nightOf([...numbers.map((number) => landed(number)), ...numbers.map((number) => diverted(number + 200)), held(900, [evil])]);
+  for (const one of [night, { ...night, headline: evil }]) {
+    const [slack, discord] = [slackPaste(one), discordPaste(one)];
+    assert.ok(slack.length < 4000, `${slack.length}`);
+    assert.ok(discord.length < 2000, `${discord.length}`);
+    for (const text of [slack, discord]) {
+      const shown = text.match(/Fix PR \d+/g).length;
+      assert.ok(shown > 0 && text.includes(` and ${60 - shown} more in the report`));
+      assert.ok(text.includes(REPORT));
+    }
+    const known = new Set([REPORT, ...numbers.flatMap((number) => [pull(number + 100), pull(number + 200)])]);
+    for (const [address] of slack.matchAll(/https:\/\/\S+/g)) assert.ok(known.has(address), address);
+    for (const [, address] of discord.matchAll(/\]\(<([^>]*)>\)/g)) assert.ok(known.has(address), address);
+    assert.equal(discord.split('](<').length, discord.split('>)').length);
+  }
+});
+
+test('the text to paste mentions nobody and links nowhere else', () => {
+  const evil = '@everyone @here <!channel> <@123> <@&9> <#5> https://evil.example [x](https://evil.example)\n@here';
+  const night = { ...nightOf([held(1, [evil])]), headline: evil };
+  for (const text of [slackPaste(night), discordPaste(night)]) {
+    assert.doesNotMatch(text, /@(?!\u200B)|<[!#@]|https:\/\/evil/);
+    assert.ok(text.includes('everyone'));
+  }
+  assert.equal(discordPaste(night).match(/(?<!\\)\[/g).length, 1, 'the link to the report');
 });
 
 /** Runs the command with a fake fetch and returns { code, output, calls }. */

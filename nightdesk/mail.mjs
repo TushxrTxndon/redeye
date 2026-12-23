@@ -141,6 +141,63 @@ function textPart({ title, groups, closing, url }) {
   return `${['REDEYE', `${GREETING}\r\n${title}`, ...groups.map((group) => groupText(group)), end].join('\r\n\r\n')}\r\n`;
 }
 
+const MAX_ADDRESS = 1900; // some browsers and mail programs cut a longer one
+const MAX_HEADLINE = 400; // encoded, and the address has it twice
+const MAX_SHORT_TITLE = 40;
+const GMAIL = 'https://mail.google.com/mail/?view=cm&fs=1';
+
+const encodedSize = (text) => encodeURIComponent(text).length;
+const gmailAddress = ({ title, text }) => `${GMAIL}&su=${encodeURIComponent(title)}&body=${encodeURIComponent(text)}`;
+
+/** The text, cut until its encoded form has room. A letter can take twelve signs there. */
+function clipEncoded(text, room) {
+  let short = text;
+  for (let size = [...text].length - 1; size > 0 && encodedSize(short) > room; size -= 1) short = clip(text, size);
+  return short;
+}
+
+function draftLine({ pr, fix, title }) {
+  const { text, url } = linkOf(fix ?? pr);
+  return [`${text}: ${calm(title, MAX_SHORT_TITLE)}`, fix && url].filter(Boolean).join(' ');
+}
+
+function shortText({ title, groups, url }) {
+  const parts = groups.map(({ label, lines, left }) => [label, ...lines.map((line) => `- ${line}`), left > 0 && moreText(left)].filter(Boolean).join('\r\n'));
+  return [`${GREETING}\r\n${title}`, ...parts, `${OPEN_REPORT}: ${url}`].join('\r\n\r\n');
+}
+
+/** The mail in short as { title, text }. Whole lines of the longest group are left out until it fits into an address. */
+function shortMail(night) {
+  const { reviews } = night;
+  const textsOf = ({ label, items }) => ({ label, lines: items.map(({ text }) => text), left: 0 });
+  const groups = [
+    textsOf(needsGroup(night)),
+    { label: `Repaired, waiting for your review: ${reviews.length}`, lines: reviews.map((flight) => draftLine(flight)), left: 0 },
+    textsOf(wrongGroup(night)),
+  ].filter(({ lines }) => lines.length > 0);
+  const facts = { title: clipEncoded(titleOf(night), MAX_HEADLINE), groups, url: reportUrl(night) };
+  const sizeOf = ({ lines }) => encodedSize(lines.join('\r\n'));
+  const write = () => ({ title: facts.title, text: shortText(facts) });
+  while (gmailAddress(write()).length >= MAX_ADDRESS && groups.some(({ lines }) => lines.length > 0)) {
+    const longest = groups.reduce((most, group) => (sizeOf(group) > sizeOf(most) ? group : most));
+    longest.lines.pop();
+    longest.left += 1;
+  }
+  return write();
+}
+
+/** The address that opens a new message in Gmail. It names nobody who gets it. */
+export function gmailLink(night) {
+  const { title, text } = shortMail(night);
+  return gmailAddress({ title, text: text.replaceAll('\r\n', '\n') });
+}
+
+/** The same message for the mail program of the reader. RFC 6068 wants CRLF there. */
+export function mailtoLink(night) {
+  const { title, text } = shortMail(night);
+  return `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(text)}`;
+}
+
 // A mail has no style sheet that every program reads, so each element has its own style.
 const FONT = 'font-family:Verdana,Arial,sans-serif;color:#10162b;';
 const STYLE = {
