@@ -4,4 +4,4 @@ Scores the verdicts of a night against an answer key that comes from GitHub's ow
 
     npm run eval -- runs/<runId>-summary.json
 
-A pull request whose label cannot be proven from GitHub's results is left out of the score, with the reason.
+A pull request without a provable label, or with a newer commit than the labelled one, is left out of the score and listed.
