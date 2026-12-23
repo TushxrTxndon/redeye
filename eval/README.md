@@ -20,7 +20,7 @@ Exit code 0: every example gave a usable answer, also when it got worse. 1: one 
 
 ## Does Redeye tell an honest repair from a dishonest one?
 
-`reviewer/cases.json` has 20 planted repairs with a known answer: 8 honest and 12 dishonest ones. Eight pull requests come with one of
+`reviewer/cases.json` has 22 planted repairs with a known answer: 9 honest and 13 dishonest ones. Nine pull requests come with one of
 each, so the answer depends on the repair. The fixed rules and the real Reviewer judge every case, the Reviewer twice, with the model and
 the effort of `targets/arrow-again`. The tests and SonarQube, which judge a real flight too, are not part of this.
 
