@@ -213,6 +213,9 @@ Whose fault are your red pull requests? In a clone of this repository, without a
 
     npm run whose -- owner/repo
 
+We asked it about 45 well-known projects. Of 283 red pull requests, 34 (12%) were red only where the base was red already, and for 120
+nobody can tell from GitHub's results alone. [The census](docs/CENSUS.md) compares the names of the checks, not their errors.
+
 An example of what it prints, shortened:
 
     Not their fault, 1. main fails in the same way: repair it there, once.
