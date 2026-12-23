@@ -16,6 +16,7 @@
     "say": "node nightdesk/say.mjs",
     "eval": "node eval/index.mjs",
     "examples": "node eval/examples.mjs",
+    "reviewer": "node eval/reviewer.mjs",
     "results": "node results/index.mjs",
     "whose": "node whose/index.mjs",
     "census": "node whose/census.mjs",
