@@ -112,6 +112,14 @@ export function trustOf(night) {
 
 export const trustLines = (night) => trustOf(night).lines.map(({ text }) => text);
 
+/** What the models used, as Tirion estimated it. One amount that is missing makes the sum too small, so then there is none. */
+export function fuelLine(spend) {
+  const amounts = listOf(spend).map((row) => row?.usdMicros);
+  if (amounts.length === 0 || !amounts.every((amount) => Number.isFinite(amount) && amount >= 0)) return 'Fuel: not recorded.';
+  const dollars = amounts.reduce((sum, amount) => sum + amount, 0) / 1e6;
+  return `Fuel: about $${dollars.toFixed(2)} of model time, estimated at list prices.`;
+}
+
 const readItem = ({ pr, verdict, note, ...draft }) => html`${link(draft)} for PR ${pr}: <strong>${verdict}</strong>. ${note}`;
 
 /** The section right under the picture. A night with nothing to admit has none. */

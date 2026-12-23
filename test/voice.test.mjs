@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, win32 } from 'node:path';
 import { test } from 'node:test';
+import { main as say } from '../nightdesk/say.mjs';
 import { speak } from '../nightdesk/voice.mjs';
 import { run as runProgram } from '../src/exec.mjs';
 
@@ -156,6 +157,55 @@ test('without words or a known system no program is started', async (t) => {
   assert.equal(await speak({ text: TEXT, out, run, platform: 'aix' }), false);
   assert.equal(await speak(), false);
   assert.equal(calls.length, 0);
+});
+
+/** Runs `npm run say` in a folder of its own, with a voice that notes what it was given. */
+function sayer(t, files = {}, works = true) {
+  const runsDir = tempDir(t);
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(runsDir, name), text);
+  const [heard, said] = [[], []];
+  const voice = async ({ text, out }) => {
+    heard.push(text);
+    if (works) writeFileSync(out, 'new');
+    return works;
+  };
+  return { runsDir, heard, said, run: (...args) => say(args, { runsDir, print: (text) => said.push(text), speak: voice }) };
+}
+
+test('say reads the handover of one night into its recording, and never over an older one', async (t) => {
+  const { runsDir, heard, said, run } = sayer(t, { 'n1-handover.txt': TEXT, 'n2-handover.txt': 'Another.' });
+  assert.equal(await run('n1'), 0);
+  assert.deepEqual(heard, [TEXT]);
+  assert.match(said.at(-1), /n1-handover\.wav/);
+  assert.deepEqual(readdirSync(runsDir), ['n1-handover.txt', 'n1-handover.wav', 'n2-handover.txt']);
+
+  writeFileSync(join(runsDir, 'n1-handover.wav'), 'old');
+  assert.equal(await run('n1'), 1);
+  assert.match(said.at(-1), /n1-handover\.wav is there already.*not overwritten/);
+  assert.equal(readFileSync(join(runsDir, 'n1-handover.wav'), 'utf8'), 'old');
+  assert.equal(heard.length, 1);
+});
+
+test('say takes one plain run id and nothing else', async (t) => {
+  const { runsDir, heard, said, run } = sayer(t, { 'n1-handover.txt': TEXT });
+  for (const args of [[], ['n1', 'n1'], [''], ['--help'], ['../n1'], ['runs/n1'], [String.raw`..\n1`], ['n1.x'], ['n1\n']]) {
+    assert.equal(await run(...args), 2, JSON.stringify(args));
+    assert.match(said.at(-1), /^Usage: npm run say/);
+  }
+  assert.equal(heard.length, 0);
+  assert.deepEqual(readdirSync(runsDir), ['n1-handover.txt']);
+});
+
+test('say admits a missing handover, an empty one and a voice that does not work', async (t) => {
+  const { runsDir, heard, said, run } = sayer(t, { 'empty-handover.txt': ' \n', 'n1-handover.txt': TEXT }, false);
+  assert.equal(await run('n9'), 1);
+  assert.match(said.at(-1), /no .*n9-handover\.txt/);
+  assert.equal(await run('empty'), 1);
+  assert.match(said.at(-1), /empty-handover\.txt is empty/);
+  assert.equal(heard.length, 0);
+  assert.equal(await run('n1'), 1);
+  assert.match(said.at(-1), /voice of this computer did not work/);
+  assert.deepEqual(readdirSync(runsDir), ['empty-handover.txt', 'n1-handover.txt']);
 });
 
 test('a speech program that hangs is ended after the time limit', async (t) => {

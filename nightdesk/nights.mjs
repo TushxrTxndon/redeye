@@ -8,6 +8,7 @@ import { wavSeconds } from './voice.mjs';
 
 // The run id becomes a file name and an address on the site, so only plain ones are taken.
 const SUMMARY = /^(\w[\w-]*)-summary\.json$/;
+export const isRunId = (text) => SUMMARY.test(`${text}-summary.json`);
 const RECORDINGS = ['.mp3', '.m4a', '.wav'];
 /** A runs folder with this file in it holds invented flights, and every page made from it says so. */
 export const SAMPLE_MARK = 'SAMPLE.txt';

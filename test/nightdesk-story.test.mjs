@@ -71,6 +71,19 @@ test('the page of the long night is short until somebody opens it', () => {
   assert.ok(words.includes('Show') && words.includes('announcement'), 'the titles of folded parts and the last sections are counted');
 });
 
+test('the page stays that short with a recording', (t) => {
+  const folder = mkdtempSync(join(root, 'spoken '));
+  t.after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
+  const runs = writeArrowShape(join(folder, 'runs'));
+  writeFileSync(join(runs, `${shaped.runId}-handover.wav`), 'RIFF');
+  buildSite({ runs, out: join(folder, 'site') });
+  const text = readFileSync(join(folder, 'site', 'index.html'), 'utf8');
+  assert.match(text, /<audio id="recording"/);
+  // This recording has no length. A real one adds the two words that say it.
+  const words = seenWords(text).length + 2;
+  assert.ok(words <= MOST_WORDS, `${words} words`);
+});
+
 test('every address that led somewhere before still does, once', () => {
   const ids = ['trust', 'needs', 'questions', 'repaired', 'theirs', 'stop', 'handover', 'replay', 'board', 'records', 'wrong', 'record', 'nights'];
   for (const id of [...ids, ...shaped.flights.map(({ anchor }) => anchor)]) assert.equal(page.split(` id="${id}"`).length, 2, id);

@@ -502,6 +502,67 @@ test('the handover is played when it was recorded, and shown when it was written
   assert.match(written.page, /<p>Words\.<\/p>/);
 });
 
+test('a recording says that a computer read it, and that it did so later unless the log has it', (t) => {
+  const told = (files, log = '') => sectionOf(siteOf(t, { summary: { shift: {}, results: [] }, log, files: { 'n1-handover.txt': 'Words.', ...files } }).page, 'handover');
+  const spoken = (voice) => `${JSON.stringify({ at: '2026-12-23T02:00:00Z', agent: 'tower', event: 'morning-told', voice })}\n`;
+  const wav = { 'n1-handover.wav': 'RIFF' };
+  assert.match(told(wav), /Read aloud after the night, by the voice of a computer\./);
+  assert.match(told(wav, spoken(false)), /Read aloud after the night/, 'the voice of that night did not work');
+  assert.match(told(wav, spoken(true)), /Read aloud by the voice of a computer\./);
+  assert.doesNotMatch(told({}), /Read aloud/);
+  assert.doesNotMatch(told({ 'n1-handover.mp3': 'x' }), /Read aloud/, 'nobody knows who speaks in a file that Redeye did not write');
+});
+
+test('the black box says what the models used, and only when every amount is known', (t) => {
+  const told = (spend) => {
+    const { page } = siteOf(t, { summary: { shift: { spend }, results: [] }, log: '' });
+    assert.equal(page.split('Fuel: ').length, 2);
+    return /<p>(Fuel: [^<]*)<\/p>/.exec(sectionOf(page, 'record'))[1];
+  };
+  const row = (usdMicros) => ({ flight: 'a', run: null, usdMicros });
+  assert.equal(told([row(4_000_000), { ...row(96_000), run: '1 s' }, row(0)]), 'Fuel: about $4.10 of model time, estimated at list prices.');
+  for (const spend of [undefined, null, 'x', [], [row(1), row(null)], [row(1), row('2')], [row(-1)], [null], [{}]]) {
+    assert.equal(told(spend), 'Fuel: not recorded.', JSON.stringify(spend));
+  }
+});
+
+test('recorded: the fuel of the long night', () => {
+  const night = readNights(join(import.meta.dirname, '../runs'), () => {}).find(({ runId }) => runId === '20261222-224152-402f');
+  assert.equal(describeNight(night).fuel, 'Fuel: about $7.04 of model time, estimated at list prices.');
+});
+
+test('a link to the front page has a picture once there is one, and no other page has', (t) => {
+  const folder = mkdtempSync(join(root, 'shared '));
+  t.after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
+  const picture = join(folder, 'picture.png');
+  const nights = join(folder, 'runs');
+  mkdirSync(nights);
+  const build = (from, name) => {
+    const out = join(folder, name);
+    buildSite({ runs: from, out, picture });
+    return { out, front: read(out, 'index.html'), hasFile: existsSync(join(out, 'share.png')) };
+  };
+  const TAGS = /og:image|twitter:card|share\.png/;
+  for (const id of ['n1', 'n2']) writeFileSync(join(nights, `${id}-summary.json`), JSON.stringify({ shift: { polls: 1 }, results: [] }));
+
+  const without = build(nights, 'without');
+  assert.doesNotMatch(without.front, TAGS);
+  assert.equal(without.hasFile, false);
+
+  writeFileSync(picture, 'PNG');
+  const shared = build(nights, 'with');
+  assert.ok(shared.front.includes('<meta property="og:image" content="https://tushxrtxndon.github.io/redeye/share.png">'));
+  assert.ok(shared.front.includes('<meta name="twitter:card" content="summary_large_image">'));
+  assert.equal(read(shared.out, 'share.png'), 'PNG');
+  for (const id of ['n1', 'n2']) assert.doesNotMatch(read(shared.out, 'nights', `${id}.html`), TAGS);
+
+  for (const [from, name] of [[runs, 'sample'], [join(folder, 'nothing'), 'empty']]) {
+    const { front, hasFile } = build(from, name);
+    assert.doesNotMatch(front, TAGS, name);
+    assert.equal(hasFile, false, name);
+  }
+});
+
 test('the command writes to site/ and takes no path from its arguments', () => {
   const said = [];
   const tell = { print: (text) => said.push(text), warn: (text) => said.push(text) };

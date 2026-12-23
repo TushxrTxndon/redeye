@@ -11,7 +11,7 @@ import { boardAt, clock, lengthOf, span } from './replay.mjs';
 import { fourRuns } from './runs.mjs';
 import { inOneLine, tellGate, tellReasons, tellSonar } from './sonar.mjs';
 import { ticketOf } from './ticket.mjs';
-import { trustOf } from './trust.mjs';
+import { fuelLine, trustOf } from './trust.mjs';
 import { clip, count, flatten, httpsUrl, isRecord, listOf, sentence } from './text.mjs';
 import { brokenOf, wordFor } from './words.mjs';
 
@@ -305,6 +305,13 @@ function announcementOf({ transcript, recording, events, shift }, decision, page
   return { by, lines, recording, headline: by === 'model' && isTrueOf(headline, decision.counts) ? headline : '', isRefused: false };
 }
 
+/** Who reads the announcement aloud, or ''. Only a WAV file is sure to be from nightdesk/voice.mjs; the log has it when the night itself spoke. */
+function readerOf({ events }, recording) {
+  if (recording !== '.wav') return '';
+  const isLive = events.some(({ event, voice }) => event === 'morning-told' && voice === true);
+  return isLive ? 'Read aloud by the voice of a computer.' : 'Read aloud after the night, by the voice of a computer.';
+}
+
 /** How long a finished shift was, or null for one that has no end. Without a start its length is not known and counts as none. */
 function durationOf({ startedAt, finishedAt }) {
   const [start, end] = [startedAt, finishedAt].map((time) => Date.parse(time));
@@ -341,6 +348,7 @@ export function describeNight(night) {
   return {
     runId, sample, hasLog, moments, flights, names, announcement, check: night.check,
     recording: announcement.recording,
+    reader: readerOf(night, announcement.recording),
     seconds: night.seconds,
     isWatch: shift.command === 'watch',
     duration: durationOf(shift),
@@ -350,6 +358,7 @@ export function describeNight(night) {
     records: recordsOf({ flights, stops, moments }),
     kills: killsText(night.kills),
     trust: trustOf({ ...night, results: all }),
+    fuel: fuelLine(shift.spend),
     repo: clip(shift.repo, 120) || 'repository not recorded',
     time: timeOf(shift, moments),
     duty: dutyOf(shift),

@@ -12,8 +12,15 @@ import { trustSection } from './trust.mjs';
 
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'";
 
+// Whoever shows a link to the page asks for its picture from outside, so that needs the full address.
+const SITE = 'https://tushxrtxndon.github.io/redeye/';
+export const SHARE = 'share.png';
+const SHARE_TAGS = html`<meta property="og:image" content="${SITE}${SHARE}">
+<meta name="twitter:card" content="summary_large_image">
+`;
+
 /** A page around `body`. `root` is the way from the page to the top of the site. */
-function frame({ title, headline, about, root, sample, script, body }) {
+function frame({ title, headline, about, root, sample, script, isShared = false, body }) {
   const banner = html`<p class="sample"><strong>Sample.</strong> These flights are invented, to show how the page works. No real pull request was repaired.</p>`;
   const mark = sample && html`Sample: `;
   return `${html`<!doctype html>
@@ -28,7 +35,7 @@ function frame({ title, headline, about, root, sample, script, body }) {
 <meta property="og:type" content="article">
 <meta property="og:title" content="${mark}${headline}">
 <meta property="og:description" content="${mark}${about}">
-<link rel="stylesheet" href="${root}style.css">
+${isShared && SHARE_TAGS}<link rel="stylesheet" href="${root}style.css">
 ${script && html`<script type="module" src="${root}player.mjs"></script>`}
 </head>
 <body>
@@ -158,7 +165,7 @@ function announcementSection(night, root) {
     ? html`<blockquote>${headline && html`<p><strong>${headline}</strong></p>\n`}${lines.map((line) => html`<p>${line}</p>\n`)}</blockquote>`
     : html`<p>No transcript was written.</p>`;
   return section('handover', 'The announcement', html`<div class="spoken">${night.recording && playerOf(night, root)}<div>${words}
-<p class="dim">${BYLINES[by]}${isRefused && html` The text in the record claimed something that did not happen, so it is not shown here.`}</p></div></div>`);
+<p class="dim">${BYLINES[by]}${isRefused && html` The text in the record claimed something that did not happen, so it is not shown here.`}${night.reader && html` ${night.reader}`}</p></div></div>`);
 }
 
 /** What the black box found in the public record. Without its file nobody has asked. */
@@ -171,7 +178,7 @@ function checkLine(check) {
   return html`<p>Checked against ${asked.join(' and ')} on ${day} at ${time}: ${confirmed} confirmed, ${contradicted} contradicted, ${notChecked} not checked.</p>`;
 }
 
-function recordSection({ runId, hasLog, hasTrace, hasDiary, check }, root) {
+function recordSection({ runId, hasLog, hasTrace, hasDiary, check, fuel }, root) {
   const files = [
     hasLog && html`<a href="${root}raw/${runId}.jsonl">The log</a>, one event a line`,
     hasTrace && html`<a href="${root}raw/${runId}-trace.jsonl">The trace of Omega</a>, which ran the agents: names, times and token counts, no texts`,
@@ -180,6 +187,7 @@ function recordSection({ runId, hasLog, hasTrace, hasDiary, check }, root) {
   ].filter(Boolean);
   return section('record', 'How to check it all', html`${checkLine(check)}
 ${list(files)}
+<p>${fuel}</p>
 <p>Each flight on this page opens to everything that the record holds about it.</p>`);
 }
 
@@ -204,8 +212,8 @@ function aboutText({ signs, repo, time }) {
 const hasScript = ({ moments, recording, questions }) =>
   moments.length > 0 || Boolean(recording) || questions.some(({ flights }) => flights.some(({ command }) => command));
 
-/** The page of one night. `night` and `others` come from `describeNight`. */
-export function nightPage(night, others, root) {
+/** The page of one night. `night` and `others` come from `describeNight`. `isShared` says that the site has a picture of this page. */
+export function nightPage(night, others, root, isShared = false) {
   const trust = trustSection(night.trust);
   const summary = `${root}raw/${night.runId}-summary.json`;
   const body = html`<a class="skip" href="#${trust ? 'trust' : 'needs'}">Skip the picture</a>
@@ -216,7 +224,7 @@ ${blackBox(night, others, root)}<p class="last"><strong>Nothing was merged.</str
 </div></main>`;
   return frame({
     title: `${night.headline} Redeye, ${night.repo}, ${night.time.day}`, headline: night.headline, about: aboutText(night), root,
-    sample: night.sample, script: hasScript(night), body,
+    sample: night.sample, script: hasScript(night), isShared, body,
   });
 }
 

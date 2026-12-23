@@ -18,6 +18,11 @@ record shows. The quick show has time only for the most telling ones; the last t
   The verdict is `right`, `wrong` or `unsure`. The page shows verdicts and notes, but not the name. A file with a mistake in it counts as
   no review, and the build says what is wrong.
 - The front page is the longest finished watch. A later, shorter one gets a page of its own.
+- `npm run say -- <runId>` reads `runs/<runId>-handover.txt` aloud into `runs/<runId>-handover.wav` when the night itself did not. It never
+  replaces a recording. The page then says that a computer read it, after the night.
+- `share.png`, 1200 by 630, is the picture that goes with a link to the front page. It is taken from the real night by hand, so take a new
+  one when another night gets the front page. Without the file the page names no picture, and a sample never has one.
+- The fuel in the black box adds up what Tirion estimated for each run of a model. When one amount is missing it reads "not recorded".
 - The page is short: at most 900 words before anything is opened, and a test counts them. The proof is in the black box, one folded part
   with the board, the records, every flight, the log and the files. A link into it opens it. On paper it stays folded unless it was open,
   and so does everything that is folded within another fold.

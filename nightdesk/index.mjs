@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { writeAtomic } from '../src/files.mjs';
 import { readNights } from './nights.mjs';
-import { emptyPage, nightPage, recordingPath } from './page.mjs';
+import { emptyPage, nightPage, recordingPath, SHARE } from './page.mjs';
 import { describeNight } from './report.mjs';
 import { count } from './text.mjs';
 
@@ -21,8 +21,8 @@ function frontOf(nights) {
   return longest ?? finished[0] ?? nights[0];
 }
 
-/** Builds the site from what is in `runs`, and nothing else, so the same nights give the same bytes. */
-export function buildSite({ runs, out, warn }) {
+/** Builds the site from what is in `runs` and the `picture` for links, so the same nights give the same bytes. */
+export function buildSite({ runs, out, warn, picture = join(import.meta.dirname, SHARE) }) {
   const nights = readNights(runs, warn).map(describeNight)
     .map((night) => ({ ...night, hasTrace: existsSync(join(runs, `${night.runId}-trace.jsonl`)), hasDiary: existsSync(join(runs, `${night.runId}-watchman.jsonl`)) }));
   for (const name of ASSETS) copy(join(import.meta.dirname, name), join(out, name));
@@ -37,7 +37,10 @@ export function buildSite({ runs, out, warn }) {
     if (recording) copy(join(runs, `${runId}-handover${recording}`), join(out, recordingPath(night)));
   }
   const front = frontOf(nights);
-  writeAtomic(join(out, 'index.html'), front ? nightPage(front, nights.filter((night) => night !== front), './') : emptyPage());
+  // The picture shows a real night, so it never stands for a sample.
+  const isShared = front?.sample === false && existsSync(picture);
+  if (isShared) copy(picture, join(out, SHARE));
+  writeAtomic(join(out, 'index.html'), front ? nightPage(front, nights.filter((night) => night !== front), './', isShared) : emptyPage());
   return nights.length;
 }
 
