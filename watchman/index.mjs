@@ -5,16 +5,18 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { keepWatch } from './watchman.mjs';
 
-const USAGE = `Usage: npm run night -- [--plug <1 to 9>]
+const USAGE = `Usage: npm run night -- [--plug <1 to 9> [--during repair]]
   Runs "watch" and starts it again when it dies, until the hours of the night are over.
-  --plug <number>  also kill it that many times, in the first third of the night`;
+  --plug <number>  also kill it that many times, in the first third of the night, each time in another flight
+  --during repair  kill it only while Tirion is at work on a repair`;
 
-/** The command line as { plug }, or null when it makes no sense. */
+/** The command line as { plug, during }, or null when it makes no sense. */
 export function parseArguments(argv) {
   try {
-    const { plug = '0' } = parseArgs({ args: argv, options: { plug: { type: 'string' } } }).values;
-    const isUsable = argv.length === 0 || /^[1-9]$/.test(plug);
-    return isUsable ? { plug: Number(plug) } : null;
+    const options = { plug: { type: 'string' }, during: { type: 'string' } };
+    const { plug = '0', during = null } = parseArgs({ args: argv, options }).values;
+    const isUsable = argv.length === 0 || (/^[1-9]$/.test(plug) && (during === null || during === 'repair'));
+    return isUsable ? { plug: Number(plug), during } : null;
   } catch {
     return null;
   }

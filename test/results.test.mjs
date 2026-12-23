@@ -113,10 +113,10 @@ test('the planned kills are told with what the log says after each', (t) => {
     tower('16:20:12.500', 'shift-resume'), step('16:20:13', 'mechanic-repair'), step('16:30:00', 'mechanic-repair', 'step-done'),
     step('16:40:00', 'new-step'),
   ]);
-  const killed = (time, name, plannedAt) => watch(time, 'killed', { step: name, flight: 'pr1-aaaaaaaa', plannedAt: at(plannedAt) });
+  const killed = (time, name, plannedAt, data) => watch(time, 'killed', { step: name, flight: 'pr1-aaaaaaaa', ...data, plannedAt: at(plannedAt) });
   const watchman = lines([
     watch('16:00:01', 'planned', { kills: [at('16:15:00'), at('16:35:00'), at('17:00:00')] }),
-    killed('16:20:00', 'mechanic-repair', '16:15:00'), killed('16:40:01', 'new-step', '16:35:00'),
+    killed('16:20:00', 'mechanic-repair', '16:15:00', { during: 'repair' }), killed('16:40:01', 'new-step', '16:35:00'),
     watch('22:30:00', 'skipped', { plannedAt: at('17:00:00'), why: 'no step was running any more' }),
   ]);
   const files = { '-watchman.jsonl': `${watchman}{"at"` };

@@ -1,7 +1,11 @@
 const iso = (ms) => new Date(ms).toISOString();
 
-/** Kills the child `count` times, at moments that are written down first. `random(max)` draws a whole number below `max`. */
-export function createPlug({ count, now, random, note }) {
+/**
+ * Kills the child `count` times, at moments that are written down first, and each time in another flight.
+ * `during` is "repair" when only repairs are to be hit. `random(max)` draws a whole number below `max`.
+ */
+export function createPlug({ count, during, now, random, note }) {
+  const hit = new Set();
   let planned = [];
   let endsAt = 0;
 
@@ -24,11 +28,12 @@ export function createPlug({ count, now, random, note }) {
     pull(child, stepNow) {
       if (planned.length === 0 || now() < planned[0] || now() >= endsAt) return false;
       const running = stepNow();
-      if (!running || !child.kill('SIGKILL')) return false;
+      if (!running || hit.has(running.flight) || !child.kill('SIGKILL')) return false;
+      hit.add(running.flight);
       note('killed', { pid: child.pid, ...running, plannedAt: iso(planned.shift()) });
       return true;
     },
-    skipRest(why) {
+    skipRest(why = `no ${during ?? 'step'} was running any more in a flight that was not killed yet`) {
       for (const at of planned.splice(0)) note('skipped', { plannedAt: iso(at), why });
     },
   };

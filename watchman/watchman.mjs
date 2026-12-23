@@ -62,9 +62,9 @@ function launch({ spawn, env, args }) {
 const openingOf = (shift) => shift && `${shift.runId} ${shift.restarts}`;
 
 /** Keeps one night running until it is over. Resolves to the exit code. */
-export async function keepWatch({ plug: count, env, file, print, spawn, sleep, now, random, signals }) {
+export async function keepWatch({ plug: count, during, env, file, print, spawn, sleep, now, random, signals }) {
   const diary = createDiary({ now, print });
-  const plug = createPlug({ count, now, random, note: diary.note });
+  const plug = createPlug({ count, during, now, random, note: diary.note });
   const stop = new AbortController();
   const onSignal = (signal) => stop.abort(signal);
   let night = null;
@@ -110,7 +110,7 @@ export async function keepWatch({ plug: count, env, file, print, spawn, sleep, n
       while (!planned && !wake.aborted) {
         await nap(SECOND_MS, wake);
         look();
-        planned = opened && !wake.aborted && plug.pull(child, () => runningStep(night, startedAt));
+        planned = opened && !wake.aborted && plug.pull(child, () => runningStep(night, { since: startedAt, now: now(), during }));
       }
       if (!planned && !gone.aborted) await endChild(child, gone);
     } catch (error) {
@@ -124,7 +124,7 @@ export async function keepWatch({ plug: count, env, file, print, spawn, sleep, n
   }
 
   function finish(code, why) {
-    plug.skipRest(code === 0 ? 'no step was running any more' : why);
+    plug.skipRest(code === 0 ? undefined : why);
     diary.note('done', { code, why });
     return code;
   }

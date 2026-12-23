@@ -70,7 +70,8 @@ function setup(t, lives, { hours = 3 } = {}) {
         else save({ runId: RUN_ID, startedAt: iso(), endsAt: iso(clock.now() + hours * HOUR), finishedAt: null, restarts: 0 });
         log('tower', saved.restarts > 0 ? 'shift-resume' : 'shift-start');
       },
-      step: (name = 'mechanic-repair') => log(name, 'step-start', { flight: 'pr7-aaaaaaaa' }),
+      step: (name = 'mechanic-repair', flight = 'pr7-aaaaaaaa') => log(name, 'step-start', { flight }),
+      tirion: (event, flight) => log('mechanic', event, { flight }),
       stepDone: (name = 'mechanic-repair') => log(name, 'step-done', { flight: 'pr7-aaaaaaaa' }),
       close: () => save({ finishedAt: iso() }),
     });
@@ -117,16 +118,22 @@ const ends = (child) => {
   child.after(5 * SECOND, () => { child.close(); child.exit(0); });
 };
 /** A whole night in which a step is always running. */
-const flies = (child) => {
+const fliesOn = (flight) => (child) => {
   child.after(2 * SECOND, child.open);
-  child.after(10 * SECOND, child.step);
+  child.after(10 * SECOND, () => child.step('mechanic-repair', flight));
   child.after(3 * HOUR, () => { child.close(); child.exit(0); });
 };
+const flies = fliesOn('pr7-aaaaaaaa');
 
-test('only --plug with a small number is understood', async (t) => {
-  assert.deepEqual(parseArguments([]), { plug: 0 });
-  assert.deepEqual(parseArguments(['--plug', '3']), { plug: 3 });
-  for (const argv of [['3'], ['--plug'], ['--plug', '0'], ['--plug', '1x'], ['--plug', '10'], ['--fast']]) {
+test('only --plug with a small number is understood, and --during repair with it', async (t) => {
+  assert.deepEqual(parseArguments([]), { plug: 0, during: null });
+  assert.deepEqual(parseArguments(['--plug', '3']), { plug: 3, during: null });
+  assert.deepEqual(parseArguments(['--plug', '3', '--during', 'repair']), { plug: 3, during: 'repair' });
+  const wrong = [
+    ['3'], ['--plug'], ['--plug', '0'], ['--plug', '1x'], ['--plug', '10'], ['--fast'],
+    ['--during', 'repair'], ['--plug', '3', '--during'], ['--plug', '3', '--during', 'review'], ['--plug', '3', '--during', ''],
+  ];
+  for (const argv of wrong) {
     assert.equal(parseArguments(argv), null, argv.join(' '));
   }
   const { said, started, start } = setup(t, [ends]);
@@ -269,7 +276,8 @@ test('Ctrl+C during a pause starts nothing either', async (t) => {
 });
 
 test('the plug is pulled at the moments written down before, and the child is started again at once', async (t) => {
-  const { clock, started, kills, diary, named, pauses, start } = setup(t, [flies]);
+  const flights = ['pr7-aaaaaaaa', 'pr8-aaaaaaaa', 'pr9-aaaaaaaa'];
+  const { clock, started, kills, diary, named, pauses, start } = setup(t, [...flights.map(fliesOn), flies]);
   const begin = clock.now();
   assert.equal(await start(['--plug', '3']), 0);
   const events = diary().map(({ event }) => event);
@@ -279,12 +287,63 @@ test('the plug is pulled at the moments written down before, and the child is st
   for (const at of planned) assert.ok(Date.parse(at) >= begin && Date.parse(at) <= begin + HOUR + 2 * SECOND, at);
   assert.deepEqual(kills.map(({ pid, signal }) => [pid, signal]), [[100, 'SIGKILL'], [101, 'SIGKILL'], [102, 'SIGKILL']]);
   assert.deepEqual(named('killed').map(({ pid, flight, step, plannedAt }) => [pid, flight, step, plannedAt]), planned.map((at, index) =>
-    [100 + index, 'pr7-aaaaaaaa', 'mechanic-repair', at]));
+    [100 + index, flights[index], 'mechanic-repair', at]));
+  assert.ok(named('killed').every((line) => !('during' in line)), 'nobody asked for a repair');
   assert.deepEqual(started.slice(1).map(({ at }) => at), kills.map(({ at }) => at), 'no pause');
   assert.deepEqual(named('ended').map(({ planned: isPlanned }) => isPlanned), [true, true, true, false]);
   // All three were due at once: the step that the killed child left open in the log is not one that runs.
   assert.ok(pauses().slice(1).every((ms) => ms >= 10 * SECOND));
   assert.equal(named('skipped').length, 0);
+});
+
+test('a flight is killed once, and the next kill waits for another flight', async (t) => {
+  const goesOn = (child) => {
+    child.after(2 * SECOND, child.open);
+    child.after(10 * SECOND, child.step);
+    child.after(5 * MINUTE, child.stepDone);
+    child.after(6 * MINUTE, () => child.step('inspector-head', 'pr8-aaaaaaaa'));
+  };
+  const { started, kills, named, start } = setup(t, [flies, goesOn, fliesOn('pr8-aaaaaaaa')]);
+  assert.equal(await start(['--plug', '3']), 0);
+  assert.deepEqual(named('killed').map(({ flight, step }) => [flight, step]), [['pr7-aaaaaaaa', 'mechanic-repair'], ['pr8-aaaaaaaa', 'inspector-head']]);
+  assert.ok(kills[1].at >= started[1].at + 6 * MINUTE);
+  assert.deepEqual(named('skipped').map(({ plannedAt }) => plannedAt), named('planned')[0].kills.slice(2));
+});
+
+test('with --during repair a kill waits until Tirion has been at work for five seconds', async (t) => {
+  const [first, second, third] = ['pr7-aaaaaaaa', 'pr8-aaaaaaaa', 'pr9-aaaaaaaa'];
+  /** Tirion begins one second after its step does. */
+  const repairs = (child, from, seconds, flight) => {
+    child.after(from, () => child.step('mechanic-repair', flight));
+    child.after(from + SECOND, () => child.tirion('start', flight));
+    child.after(from + (1 + seconds) * SECOND, () => child.tirion('finish', flight));
+  };
+  const lives = [(child) => {
+    child.after(2 * SECOND, child.open);
+    child.after(100 * MINUTE, () => child.step('inspector-head', first));
+    repairs(child, 105 * MINUTE, 3, first);
+    repairs(child, 110 * MINUTE, 60, first);
+  }, (child) => {
+    child.after(2 * SECOND, child.open);
+    repairs(child, 10 * SECOND, 60, first);
+    repairs(child, 2 * MINUTE, 60, second);
+  }, (child) => {
+    child.after(2 * SECOND, child.open);
+    child.after(10 * SECOND, () => child.step('inspector-head', third));
+    child.after(10 * MINUTE, () => { child.close(); child.exit(0); });
+  }];
+  const { started, kills, named, start } = setup(t, lives);
+  assert.equal(await start(['--plug', '3', '--during', 'repair']), 0);
+  for (const at of named('planned')[0].kills) assert.ok(Date.parse(at) <= started[0].at + HOUR + 2 * SECOND, `${at} is in the first third`);
+  assert.deepEqual(named('killed').map(({ flight, step, during }) => [flight, step, during]), [
+    [first, 'mechanic-repair', 'repair'], [second, 'mechanic-repair', 'repair'],
+  ]);
+  const begun = [started[0].at + 110 * MINUTE + SECOND, started[1].at + 2 * MINUTE + SECOND];
+  for (const [index, { at }] of kills.entries()) {
+    assert.ok(at >= begun[index] + 5 * SECOND && at <= begun[index] + 7 * SECOND, `kill ${index + 1}`);
+  }
+  assert.equal(named('skipped').length, 1);
+  assert.match(named('skipped')[0].why, /no repair/);
 });
 
 test('a kill waits for a step, and is skipped when none comes', async (t) => {
