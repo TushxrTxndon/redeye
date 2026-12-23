@@ -1,4 +1,8 @@
+<a href="https://tushxrtxndon.github.io/redeye/#tour"><img src="art/banner.svg" width="100%" alt="An anime title page with two large red eyes, the night controller Akane and three small planes."></a>
+
 # Redeye in five minutes
+
+**Short on time? [Take the tour](https://tushxrtxndon.github.io/redeye/#tour).** Five stops in your browser, nothing to install, and every number in it is counted from the log of the real night.
 
 Redeye watches a repository at night, looks for pull requests with failing checks, tries to repair them, and offers each
 repair as a draft pull request that a person has to merge.
@@ -13,7 +17,7 @@ The proof for each claim, and what we have not shown yet, is in [EVIDENCE.md](EV
 | Omega | [What each part does, with the numbers of the night](OMEGA.md), and [the crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) |
 | All three together | [One repair of a failing test](https://github.com/TushxrTxndon/arrow-mirror/pull/32): Omega ran it, Tirion wrote it, and the author heard of it only after the gate had passed. [Another one](https://github.com/TushxrTxndon/arrow-mirror/pull/49) was refused by SonarQube first. It passed on the second try without a new test, so read [what we say about it](../README.md#the-night-of-23-december-2026) |
 | Would a team leave it running? | [What it may not do, with the test for each rule](TRUST.md). [How well it tells an honest repair from one that cheats](REVIEWER.md). Or ask about [a repository of your own](../README.md#try-it-on-your-own-repository), without any setup |
-| The morning report | [The last night](https://tushxrtxndon.github.io/redeye/). Press "The night in 20 seconds" |
+| The morning report | [The last night](https://tushxrtxndon.github.io/redeye/). Press "The night in 20 seconds", or [take the tour](https://tushxrtxndon.github.io/redeye/#tour). Click the eyes to go back to the night |
 
 ## Pull the plug yourself
 

@@ -1,5 +1,7 @@
 <div align="center">
 
+<a href="https://tushxrtxndon.github.io/redeye/"><img src="docs/art/banner.svg" width="100%" alt="An anime title page: two large red eyes whose irises are a radar, the night controller Akane in front of the rising sun, and three small planes: one asleep, one smiling, one wide awake."></a>
+
 # Redeye
 
 **The night shift for red pull requests.**<br>
@@ -17,7 +19,7 @@ It finds out whose fault each failure is, repairs the ones that are really broke
 > "Good morning. 42 red pull requests. 17 were never at fault. [...] This is not the pilots' fault."<br>
 > <sub>From the [announcement of the night](runs/20261222-224152-402f-handover.txt), read aloud by a computer voice: [hear all 34 seconds](https://tushxrtxndon.github.io/redeye/#handover).</sub>
 
-[**Open the morning report**](https://tushxrtxndon.github.io/redeye/) &nbsp;&nbsp; [**Try it on your repository**](#try-it-on-your-own-repository) &nbsp;&nbsp; [**Pull the plug**](#pull-the-plug-yourself) &nbsp;&nbsp; [**For judges**](docs/JUDGES.md)
+[**Take the tour, nothing to install**](https://tushxrtxndon.github.io/redeye/#tour) &nbsp;&nbsp; [**Open the morning report**](https://tushxrtxndon.github.io/redeye/) &nbsp;&nbsp; [**Pull the plug**](#pull-the-plug-yourself) &nbsp;&nbsp; [**For judges**](docs/JUDGES.md)
 
 </div>
 
@@ -27,6 +29,29 @@ anybody can fix anything.
 Redeye does that overnight. It runs the tests of each red pull request twice and those of its base once. What the base breaks
 too is nobody's fault. What is really broken goes to Tirion, and the repair has to pass the tests and SonarQube. In the morning
 there are draft pull requests to look at and one report that says what needs you. A person merges.
+
+<img src="docs/art/planes.svg" width="560" alt="Three small planes: one asleep, one smiling, one with a wide open red eye.">
+
+In the report every pull request is a plane, and its face says how its night ended:
+
+| Face | Meaning |
+| --- | --- |
+| Asleep | Not at fault. It was broken already, so nobody has to touch it |
+| Smiling | Repaired. A draft waits for a person to read it |
+| Wide awake | It needs a person |
+
+## Check it yourself
+
+From the easiest to the most thorough. The first two need nothing but a browser.
+
+| | Do this | What you see |
+| --- | --- | --- |
+| 1 | [Take the tour of the report](https://tushxrtxndon.github.io/redeye/#tour) | Akane, the night controller, shows you the real night in five stops. Click her eyes, and it is night again |
+| 2 | [Open the crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) and pick a run | GitHub's own machines kill Redeye again and again, and it goes on where it was |
+| 3 | `npm run drill`, after [three commands of setup](#pull-the-plug-yourself) | The same on your computer, without an account or a key |
+| 4 | `npm run whose -- owner/repo` | Whose fault the red pull requests of [any public repository](#try-it-on-your-own-repository) are |
+
+<img src="docs/art/act-1.svg" width="100%" alt="">
 
 ## The night of 23 December 2026
 
@@ -163,6 +188,8 @@ To check it: [the summary](runs/20261222-224152-402f-summary.json), [the log](ru
 These numbers are not added to those of the night. The run's id is 20261223-112556-4bed. All 16 pull requests are done, but the shift itself ends at 14:25 UTC
 (19:55 in India) on 23 December: its log, summary and watchman's record are added to `runs/` after that, and until then the drafts on GitHub are the proof.
 
+<img src="docs/art/act-2.svg" width="100%" alt="">
+
 ## One repair, from red to draft
 
 <img src="docs/flight.svg" width="100%" alt="An animated drawing of how a repair goes. A plane passes six stops: the Inspector, the Navigator, Tirion, the tests, SonarQube and the draft pull request. SonarQube refuses the first try, the plane goes round and passes the second time. A person merges.">
@@ -246,6 +273,8 @@ An example of what it prints, shortened:
       PR 41  Fix the parser for dates without a year
              lint. Also red on main: build (3.8), build (3.9)
 
+<img src="docs/art/act-3.svg" width="100%" alt="">
+
 ## Pull the plug yourself
 
 You need git and Node 22.18 or later, but no account and no key. In PowerShell, write `npm.cmd` if `npm` is refused.
@@ -279,6 +308,8 @@ The first one that Redeye repaired and published took four minutes on 23 Decembe
    GitHub's checks on that very commit, and then left one comment on the original.
 
 </details>
+
+<img src="docs/art/act-4.svg" width="100%" alt="">
 
 ## How Tirion, SonarQube and Omega work together
 
