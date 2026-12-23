@@ -1,0 +1,73 @@
+# How Tirion and SonarQube built Redeye
+
+Tirion is Sonar's coding agent. It wrote most of this repository, in many sessions with a written work order each. Claude Code
+wrote the work orders, reviewed the result, ran the tests and committed. SonarQube Cloud then judged every push.
+
+## What SonarQube refused, and what Tirion did about it
+
+You can open each of these.
+
+| SonarQube said | Where | What it was | What Tirion changed |
+| --- | --- | --- | --- |
+| Gate failed | [Pull request 1](https://github.com/TushxrTxndon/redeye/pull/1), rule S8707 | `blackbox` opened any path it was given on the command line | Only a night's id is read from the command line now. The file that is opened comes from the listing of `runs/` ([d28d9c2](https://github.com/TushxrTxndon/redeye/commit/d28d9c2), 2 min 19 s, $0.43) |
+| Gate failed | [Pull request 5](https://github.com/TushxrTxndon/redeye/pull/5), rules S2076, S6350, S6549, S8541, S8544 | The lint recipe read its commands from a data file, and its image installed packages that were not locked | The commands are constants, and the image installs packages by their hashes ([7fdbdb2](https://github.com/TushxrTxndon/redeye/commit/7fdbdb2)). Pull request 5 was closed, and the repaired recipe went to `main` |
+| Four issues | [b5d4a3f](https://github.com/TushxrTxndon/redeye/commit/b5d4a3f), rules S4036, S2871, S8786 | A system program was looked up through PATH, ids were sorted without a fixed order, and one pattern could take very long | All repaired in one session |
+
+On 23 December 2026 SonarQube's public record of `main` listed no finding that somebody had accepted or marked as a false positive.
+
+## Where Tirion was wrong or left a gap, and how we noticed
+
+- **A line that would always read "not checked".** In [1fef3a2](https://github.com/TushxrTxndon/redeye/commit/1fef3a2) Tirion built the
+  list of checks behind each repair, and said itself that the "Tests" line would always read "not checked". Our two short nights in
+  `runs/` do not hold the number of test runs that this line needs, so there it still does.
+- **A drill that it could not prove.** Tirion's sandbox blocks the process list of Windows, so it could not finish its own crash drill.
+  It called the drill "not proven" instead of weakening a check. Run outside the sandbox, all 17 kills passed.
+- **A gap in our own guards.** While it built the lint recipe, Tirion pointed out that a repair could write `# fmt: off` and turn the
+  formatter green without repairing anything. The guards did not refuse that during the night of 23 December.
+
+## Sessions
+
+Commits that carry a `Tirion-Session` line, newest last. List them yourself: `git log --grep Tirion-Session`.
+
+| Commit | What it built | Tirion session |
+| --- | --- | --- |
+| [15dbe8a](https://github.com/TushxrTxndon/redeye/commit/15dbe8a) | state: room for notes, checks, refused patches and the image id | `sess_c992955106ff2b8d` |
+| [e40144b](https://github.com/TushxrTxndon/redeye/commit/e40144b) | config: check everything a night needs before it starts | `sess_c992955106ff2b8d` |
+| [46e81b3](https://github.com/TushxrTxndon/redeye/commit/46e81b3) | voice: read the morning handover aloud after a chime | `sess_fc826f3eb804c58c` |
+| [44da1ff](https://github.com/TushxrTxndon/redeye/commit/44da1ff) | notify: one Discord message with what needs a person | `sess_fc826f3eb804c58c` |
+| [bfcb067](https://github.com/TushxrTxndon/redeye/commit/bfcb067) | sonar: diagnose one exact commit | `sess_9c8d20311a1535b4` |
+| [323a759](https://github.com/TushxrTxndon/redeye/commit/323a759) | ci: SonarQube in a job of its own | `sess_9c8d20311a1535b4` |
+| [1940a0e](https://github.com/TushxrTxndon/redeye/commit/1940a0e) | drill: find Omega's version where Node finds the package | `sess_e254582c6eff88bc` |
+| [a12ac9a](https://github.com/TushxrTxndon/redeye/commit/a12ac9a) | targets: run Redeye on its own repository | `sess_9c8d20311a1535b4` |
+| [2c82021](https://github.com/TushxrTxndon/redeye/commit/2c82021) | guards: know when a repair takes the pull request back | `sess_eaa92dfb8d5afa96` |
+| [e92db99](https://github.com/TushxrTxndon/redeye/commit/e92db99) | repairs: refuse a repair that takes the pull request back | `sess_eaa92dfb8d5afa96` |
+| [1dc0a78](https://github.com/TushxrTxndon/redeye/commit/1dc0a78) | eval: score the verdicts against GitHub's own results | `sess_7c16ae5cff7f706c` |
+| [0470bc3](https://github.com/TushxrTxndon/redeye/commit/0470bc3) | github: read why a red check failed, in GitHub's own words | `sess_4eaececfaf0922d9` |
+| [a6deaf9](https://github.com/TushxrTxndon/redeye/commit/a6deaf9) | inspector: a held pull request says what broke the base | `sess_4eaececfaf0922d9` |
+| [1ad201a](https://github.com/TushxrTxndon/redeye/commit/1ad201a) | decisions: name the one cause behind many held pull requests | `sess_4eaececfaf0922d9` |
+| [93d58e2](https://github.com/TushxrTxndon/redeye/commit/93d58e2) | verdict: a test that disappears is not a repair | `sess_db582a0393a04f90` |
+| [14aad10](https://github.com/TushxrTxndon/redeye/commit/14aad10) | report: say first what is broken, whose fault it is and what to do | `sess_9985f1bac5a9f710` |
+| [d7deeb2](https://github.com/TushxrTxndon/redeye/commit/d7deeb2) | sonar: act only on a failed analysis of this commit, and keep every verdict | `sess_809c3e573d1621dc` |
+| [034387c](https://github.com/TushxrTxndon/redeye/commit/034387c) | effects: one row in Omega's ledger for every write to GitHub | `sess_ac9d8ce95cb2eede` |
+| [675f19f](https://github.com/TushxrTxndon/redeye/commit/675f19f) | blackbox: check the headline against GitHub's public record | `sess_4696e4f30be01afe` |
+| [fc72082](https://github.com/TushxrTxndon/redeye/commit/fc72082) | dispatcher: land only what is safe to announce | `sess_cf2f98c8eac23c1c` |
+| [185bb07](https://github.com/TushxrTxndon/redeye/commit/185bb07) | effects: keep Omega's rows with each flight, and count them in the report | `sess_ac9d8ce95cb2eede` |
+| [cd344b5](https://github.com/TushxrTxndon/redeye/commit/cd344b5) | doctor: find the test image by its id when Docker loses its name | `sess_148c8e83c79720ee` |
+| [631c9a0](https://github.com/TushxrTxndon/redeye/commit/631c9a0) | trace: Omega's own trace of a night, that anyone may read | `sess_9187434155c7a173` |
+| [16a28f8](https://github.com/TushxrTxndon/redeye/commit/16a28f8) | guards: Tirion's own scanner and doctor watch the night too | `sess_8402f7ceabd634c6` |
+| [84cf226](https://github.com/TushxrTxndon/redeye/commit/84cf226) | budget: no new repair attempt once a flight or the night is used up | `sess_7e66ff42059fe25a` |
+| [aa84ca2](https://github.com/TushxrTxndon/redeye/commit/aa84ca2) | inspector: a repair of failing tests has to pass twice | `sess_d5fa73319b82e483` |
+| [ec21013](https://github.com/TushxrTxndon/redeye/commit/ec21013) | watchman: start Redeye again when it dies, and pull the plug on purpose | `sess_e3b183ea3a5cade5` |
+| [1fef3a2](https://github.com/TushxrTxndon/redeye/commit/1fef3a2) | report: how each published repair was checked | `sess_ae0dce7e16f8a6d3` |
+| [7fdbdb2](https://github.com/TushxrTxndon/redeye/commit/7fdbdb2) | recipes: constant commands, locked packages and type checks | `sess_3832ee82194c87f6` |
+| [304e769](https://github.com/TushxrTxndon/redeye/commit/304e769) | repairs: when Tirion changes nothing, pass on its reason | `sess_64ee504641914820` |
+
+Earlier commits say "Written by Tirion" without a session. For some of them we still have the ids from Tirion's own result files:
+
+| Commit | What it built | Tirion session | Time and Tirion's own cost estimate |
+| --- | --- | --- | --- |
+| [796bf38](https://github.com/TushxrTxndon/redeye/commit/796bf38) | `blackbox`, the check of a night against public records | `sess_4f659ec252cace0a` | 13 min 4 s, $2.92 |
+| [d28d9c2](https://github.com/TushxrTxndon/redeye/commit/d28d9c2) | The repair that SonarQube asked for | `sess_411dd606e461836a` | 2 min 19 s, $0.43 |
+| [b9c2235](https://github.com/TushxrTxndon/redeye/commit/b9c2235) | `drill`, the crash test for everybody | `sess_a035d14070ec477b`, `sess_26f4fdc280eeda31` | 30 min 16 s, $5.58 |
+
+These rows were copied by hand from files outside this repository, so they are our word and not a proof.
