@@ -118,6 +118,14 @@ test('the comment links the fix and counts the attempts', () => {
   assert.match(landedComment({ flight, fix, repairs: [1, 2] }), /2 attempts\./);
 });
 
+test('the comment says when the gate passed without a new test after a refusal for coverage', () => {
+  const refused = { gate: { state: 'failed', conditions: [{ metric: 'new_coverage', actual: '60', threshold: '80' }] } };
+  const said = /^SonarQube refused an earlier try for too little coverage, and this one passed without a new test\. Check that the changed lines are tested\.$/m;
+  assert.match(landedComment({ flight, fix, repairs: [refused, {}] }), said);
+  assert.doesNotMatch(landedComment({ flight, fix: { ...fix, newTest: 'tests/a.py' }, repairs: [refused, {}] }), said);
+  assert.doesNotMatch(landedComment({ flight, fix, repairs: [{}] }), said);
+});
+
 test('the fix PR and the comment link the repair alone, and say whose changes the draft holds too', () => {
   const { body } = fixPullRequest({ flight, commit, failures: ['A'], issues: [], ran: 3, session: 's1' });
   const comment = landedComment({ flight, fix, repairs: [1] });

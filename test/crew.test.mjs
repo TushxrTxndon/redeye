@@ -209,34 +209,119 @@ test('green here and red on the base too is inherited, and names the checks', as
   assert.match(file.why, /unit/);
 });
 
-/** The fake GitHub has no notes of its own. `answer` is what it says about the red jobs of the base. */
-function flyWithNotes(t, answer, change) {
-  const crew = setup(t, { ...green, tipChecks: ['unit', 'x'] }, change);
+const noteOf = (text) => ({ line: text.split('\n')[0], whole: text.replaceAll('\n', ' '), where: '.github' });
+
+/** The fake GitHub has no notes of its own. `here` and `base` are what the jobs of the two commits say, by name, or an Error. */
+function flyWithNotes(t, here, base, failedChecks = Object.keys(base)) {
+  const crew = setup(t, { ...green, tipChecks: [...failedChecks, 'x'], flight: { failedChecks } });
   const asked = [];
-  crew.world.parts.github.failureNotes = async (question) => {
-    asked.push(question);
-    return answer();
+  const says = { [HEAD]: here, [TIP]: base };
+  crew.world.parts.github.failureNotes = async ({ sha, names }) => {
+    asked.push({ sha, names });
+    if (says[sha] instanceof Error) throw says[sha];
+    return new Map(names.map((name) => [name, (says[sha][name] ?? []).map(noteOf)]));
   };
-  return { ...crew, asked };
+  return { ...crew, asked, says };
 }
 
 test('a check that is red on the base too says why, in the words of GitHub', async (t) => {
   const notes = ["The version '3.8' was not found for Ubuntu 26.04.", 'Second.'];
-  const { asked, fly } = flyWithNotes(t, () => notes);
+  const { asked, fly } = flyWithNotes(t, { unit: notes }, { unit: notes });
   const file = await fly();
   assert.deepEqual([file.status, file.notes], ['holding', notes]);
-  assert.deepEqual(asked, [{ sha: TIP, names: ['unit'] }], 'the jobs of the base are asked, not those of the PR');
+  assert.deepEqual(asked, [{ sha: TIP, names: ['unit'] }, { sha: HEAD, names: ['unit'] }]);
   assert.equal(file.why, `Not this pull request. The same checks are red on main: unit. GitHub says: ${notes[0]}`);
 });
 
+const NO_PYTHON = "The version '3.8' was not found for Ubuntu 26.04.";
+const ASSERTION = 'AssertionError: assert 3 == 4';
+const EXIT = 'Process completed with exit code 1.';
+const UNCHECKED = 'Only the names match; the cause was not checked.';
+
+test('another error in a job that is red on the base too does not hold the flight, and both errors are named', async (t) => {
+  const { fly } = flyWithNotes(t, { 'build (3.8)': [NO_PYTHON, ASSERTION, EXIT] }, { 'build (3.8)': [EXIT, NO_PYTHON] });
+  const file = await fly();
+  assert.deepEqual([file.status, file.verdict, file.notes], ['diverted', 'green', []]);
+  assert.equal(file.why, `build (3.8) is red on main too, but for another reason. Here: ${ASSERTION}. On main: ${NO_PYTHON}`);
+});
+
+test('the note of one job does not confirm another job', async (t) => {
+  const { fly } = flyWithNotes(t, { a: ['No space left.'], b: ['No network.'] }, { a: ['No network.'], b: ['No space left.'] });
+  const file = await fly();
+  assert.equal(file.status, 'diverted');
+  assert.equal(file.why, 'a is red on main too, but for another reason. Here: No space left. On main: No network. For another reason too: b.');
+});
+
+test('a job whose notes say nothing, or cannot be read, is held by its name alone', async (t) => {
+  for (const [here, base] of [
+    [[], [NO_PYTHON]], [[EXIT], [NO_PYTHON]], [[ASSERTION], [EXIT]], [[EXIT], [EXIT]], [['The operation was canceled.'], [NO_PYTHON]],
+    [["Error: The process '/usr/bin/python' failed with exit code 1"], ["Error: The process '/usr/bin/python' failed with exit code 1"]],
+  ]) {
+    const file = await flyWithNotes(t, { unit: here }, { unit: base }).fly();
+    assert.deepEqual([file.status, file.notes], ['holding', base]);
+    assert.ok(file.why.endsWith(`unit. ${UNCHECKED}`), file.why);
+  }
+  const unread = await flyWithNotes(t, new Error('HTTP 502'), { unit: [NO_PYTHON] }).fly();
+  assert.deepEqual([unread.status, unread.notes], ['holding', [NO_PYTHON]]);
+  assert.ok(unread.why.endsWith(UNCHECKED), unread.why);
+});
+
+test('a job that was not checked is told apart from one that was', async (t) => {
+  const file = await flyWithNotes(t, { a: [NO_PYTHON], lint: [EXIT] }, { a: [NO_PYTHON], lint: [EXIT] }).fly();
+  assert.equal(file.status, 'holding');
+  assert.ok(file.why.endsWith(`: a, lint. lint: ${UNCHECKED} For the others GitHub says: ${NO_PYTHON}`), file.why);
+});
+
+const sameCause = async (t, here, base) => (await flyWithNotes(t, { unit: [here] }, { unit: [base] }).fly()).status === 'holding';
+
+test('what differs from run to run does not make another error', async (t) => {
+  for (const [here, base] of [
+    ['2026-12-21T16:30:01.123Z Timed out after 12.3s in /tmp/build-a1/src', '2026-12-22T04:02:59Z Timed out after 9s in /tmp/build-b2/src'],
+    ['Timed out at 16:30:01 after 2m13s', 'Timed out at 04:02:59 after 1m9s'],
+    ['No answer in 12 seconds', 'No answer in 3.5 seconds'],
+    ['Lost C:\\Users\\runner\\AppData\\Local\\Temp\\x1\\a.txt', 'Lost C:\\Users\\runner\\AppData\\Local\\Temp\\y2\\a.txt'],
+    ['Lost /var/folders/ab/cd/T/x1', 'Lost /var/folders/ef/gh/T/y2'],
+    ['Lost /home/runner/work/_temp/x1.sh', 'Lost /home/runner/work/_temp/y2.sh'],
+    ['No artifact for a1b2c3d', `No artifact for ${'9f'.repeat(20)}`],
+    ['Request 0f8fad5b-d9cb-469f-a165-70867728950e failed', 'Request 7c9e6679-7425-40de-944b-e07fc1f90ae7 failed'],
+    ['Run 20457190311 is gone, pid 812', 'Run 20457190399 is gone, pid 77'],
+    ['assert <Foo object at 0x7f12ab> == 3', 'assert <Foo object at 0x7f99cd> == 3'],
+  ]) assert.equal(await sameCause(t, here, base), true, here);
+});
+
+test('versions, names and compared values do make another error', async (t) => {
+  for (const [here, base] of [
+    [NO_PYTHON, NO_PYTHON.replace('3.8', '3.9')], ['TypeError: x', 'ValueError: x'], ['FAILED test_a', 'FAILED test_b'],
+    ['assert 3 == 4', 'assert 3 == 5'], ['2 tests failed', '3 tests failed'],
+    // A repository about time compares times.
+    ['assert 2013-05-05T12:30:45Z == x', 'assert 2013-05-06T12:30:45Z == x'], ['expected 5s, got 6s', 'expected 5s, got 7s'],
+    ['Two lines\nassert a', 'Two lines\nassert b'],
+  ]) assert.equal(await sameCause(t, here, base), false, here);
+  const file = await flyWithNotes(t, { unit: ['Two lines\nassert a'] }, { unit: ['Two lines\nassert b'] }).fly();
+  assert.match(file.why, /Here: Two lines assert a\. On main: Two lines assert b\.$/);
+});
+
+test('the jobs of a base commit are asked once for all flights, and again only when that failed', async (t) => {
+  const notes = { unit: [NO_PYTHON], lint: ['No network.'] };
+  const { asked, says, newCrew } = flyWithNotes(t, notes, new Error('HTTP 502'), ['unit', 'lint']);
+  const crew = newCrew();
+  const flyOne = (number, ...failedChecks) => crew.fly(flightOf(number, { id: `pr${number}-aaaaaaaa`, failedChecks }));
+  assert.deepEqual((await flyOne(7, 'unit')).notes, []);
+  says[TIP] = notes;
+  assert.deepEqual((await flyOne(8, 'unit')).notes, notes.unit);
+  assert.deepEqual((await flyOne(9, 'unit')).notes, notes.unit);
+  assert.deepEqual((await flyOne(10, 'unit', 'lint')).notes, [NO_PYTHON, 'No network.']);
+  assert.deepEqual(asked.filter(({ sha }) => sha === TIP).map(({ names }) => names), [['unit'], ['unit'], ['lint']]);
+});
+
 test('without a note the flight still holds, and says that only the names match', async (t) => {
-  const why = 'Not this pull request. The same checks are red on main: unit. Only the names match; the cause was not checked.';
-  const silent = flyWithNotes(t, () => []);
+  const why = `Not this pull request. The same checks are red on main: unit. ${UNCHECKED}`;
+  const silent = flyWithNotes(t, { unit: [] }, { unit: [] });
   const file = await silent.fly();
   assert.deepEqual([file.status, file.notes, file.why], ['holding', [], why]);
   assert.ok(!silent.events.some(([, event]) => event === 'notes-failed'));
 
-  const down = flyWithNotes(t, () => { throw new Error('HTTP 502'); });
+  const down = flyWithNotes(t, new Error('HTTP 502'), new Error('HTTP 502'), ['unit']);
   const held = await down.fly();
   assert.deepEqual([held.status, held.notes, held.why], ['holding', [], why]);
   const [agent, , { flight, error }] = down.events.find(([, event]) => event === 'notes-failed');
@@ -528,7 +613,7 @@ test('when the change of the author lacked tests already, there is no second try
   assert.deepEqual([file.status, file.gate.state, file.coverageBefore], ['diverted', 'failed', { share: 42.857142857142854 }]);
   assert.ok(file.why.endsWith(` ${NEEDS_A_TEST}`), file.why);
   assert.deepEqual(file.repairs.map(({ refusedBy, reasons, gate }) => [refusedBy, reasons, gate.state]), [['Dispatcher', [NEEDS_A_TEST], 'failed']]);
-  assert.deepEqual(world.named('coverage').map(({ detail }) => detail), [{ pullRequest: 7 }]);
+  assert.deepEqual(world.named('coverage').map(({ detail }) => detail), [{ pullRequest: 7, sha: HEAD }]);
   for (const [name, times] of [['repair', 1], ['gate', 1], ['comment', 0]]) assert.equal(world.named(name).length, times, name);
 });
 
@@ -734,6 +819,82 @@ test('a PR that moved on while the gate ran is rebooked without a comment', asyn
   assert.deepEqual([world.named('gate').length, world.named('comment').length], [1, 0]);
 });
 
+const headWith = (names, answered) => ({ state: 'failed', failed: ['unit'], names, answered, silent: [] });
+const silentOn = (...silent) => ({ state: 'passed', failed: [], silent });
+
+test('a check that gave a result to the author and none on the fix ends the flight without a comment', async (t) => {
+  const JOB = 'build (3.12)';
+  const headChecks = headWith([JOB, 'lint', 'unit'], [JOB, 'lint', 'unit']);
+  for (const [silent, why] of [
+    [[{ name: JOB, outcome: 'cancelled' }], "GitHub's check build (3.12) was cancelled on the fix, so nothing vouches for it."],
+    [[{ name: JOB, outcome: 'skipped' }], "GitHub's check build (3.12) was skipped on the fix, so nothing vouches for it."],
+    [[{ name: JOB, outcome: 'odd' }], "GitHub's check build (3.12) gave no result on the fix, so nothing vouches for it."],
+    [
+      [{ name: JOB, outcome: 'neutral' }, { name: 'lint', outcome: 'stale' }],
+      "GitHub's checks gave no result on the fix, so nothing vouches for it: build (3.12) ended neutral, lint went stale.",
+    ],
+  ]) {
+    const { world, fly } = setup(t, { headChecks, fixChecks: [silentOn(...silent)] });
+    const file = await fly();
+    assert.deepEqual([file.status, file.why, file.ci], ['diverted', why, null]);
+    assert.equal(world.named('comment').length, 0);
+  }
+});
+
+test('a check that gave the author no result either does not matter', async (t) => {
+  const optional = { name: 'deploy', outcome: 'skipped' };
+  const file = await setup(t, { headChecks: headWith(['deploy', 'unit'], ['unit']), fixChecks: [silentOn(optional)] }).fly();
+  assert.equal(file.status, 'landed', file.why);
+});
+
+test('a check that is red on the fix alone counts before one that was cancelled', async (t) => {
+  const failFast = { ...redOn('lint'), silent: [{ name: 'unit', outcome: 'cancelled' }] };
+  const file = await setup(t, { fixChecks: [failFast, silentOn()] }).fly();
+  assert.deepEqual([file.status, file.repairs[0].refusedBy], ['landed', 'Dispatcher']);
+});
+
+/** A flight that was killed after the checks and before the comment. `fixOnDisk` is the draft as GitHub has it. */
+async function stopBeforeComment(t) {
+  const crew = setup(t);
+  const { github } = crew.world.parts;
+  const { isCurrent } = github;
+  github.isCurrent = async (flight) => {
+    if (crew.world.named('checks').length > 0) throw new Error('cut off');
+    return isCurrent(flight);
+  };
+  await assert.rejects(crew.fly(), /cut off/);
+  github.isCurrent = isCurrent;
+  const store = join(crew.root, 'fix-prs.json');
+  const changeDraft = (change) => {
+    const [[branch, pr]] = Object.entries(JSON.parse(readFileSync(store, 'utf8')));
+    writeFileSync(store, JSON.stringify({ [branch]: { ...pr, ...change } }));
+  };
+  return { ...crew, changeDraft };
+}
+
+test('a draft that somebody changed after it was checked is not recommended, also after a restart', async (t) => {
+  for (const change of [{ base: 'release' }, { isDraft: false }, { state: 'CLOSED' }, { state: 'MERGED' }]) {
+    const { world, fly, changeDraft } = await stopBeforeComment(t);
+    changeDraft(change);
+    const file = await fly();
+    assert.deepEqual([file.status, file.why], ['diverted', 'Somebody changed the fix PR after it was checked, so Redeye does not recommend it.']);
+    assert.deepEqual([world.named('checks').length, world.named('comment').length], [1, 0]);
+  }
+  const pushed = await stopBeforeComment(t);
+  writeFileSync(join(pushed.root, 'branches.json'), JSON.stringify({ [OURS]: OLD }));
+  assert.match((await pushed.fly()).why, /^Somebody changed the fix PR after it was checked/);
+  const calm = await stopBeforeComment(t);
+  assert.equal((await calm.fly()).status, 'landed');
+});
+
+test('a PR that moved on while Redeye was down before the comment is rebooked', async (t) => {
+  const { world, fly } = await stopBeforeComment(t);
+  world.plan.current = false;
+  const file = await fly();
+  assert.deepEqual([file.status, file.ci.sha], ['rebooked', '1'.repeat(40)]);
+  assert.equal(world.named('comment').length, 0);
+});
+
 // Assembled at run time so secret scanners do not flag this file. The second name is cut inside its token.
 const TOKEN = `ghp_${'a'.repeat(36)}`;
 const LEAKS = [`reads C:\\Users\\amy\\app with ${TOKEN}`, `${'x'.repeat(185)} ${TOKEN}`];
@@ -756,6 +917,11 @@ test('what the Reviewer and the checks say is scrubbed before it is cut short', 
   const refused = await setup(t, { answers: [JSON.stringify({ honest: false, reason })] }).fly();
   const red = await setup(t, { fixChecks: [redOn(...LEAKS)] }).fly();
   for (const { repairs } of [refused, red]) assert.doesNotMatch(repairs[0].reasons.join(' '), /ghp_/);
+});
+
+test('what GitHub says about two errors is scrubbed before it is cut short', async (t) => {
+  const { why } = await flyWithNotes(t, { unit: [`${'x'.repeat(100)} ${TOKEN}`] }, { unit: [LEAKS[0]] }).fly();
+  assert.match(why, /Here: x+ \*\*\*\. On main: reads ~\\app with \*\*\*\.$/);
 });
 
 test('what Tirion says is scrubbed before it is cut short', async (t) => {

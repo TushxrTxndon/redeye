@@ -68,7 +68,10 @@ const DEFAULTS = {
   fixState: 'OPEN',
   fixIsDraft: true,
   fixBase: 'main',
-  fixChecks: [{ state: 'passed', failed: [] }],
+  // `silent` are the checks that ended without a result, as { name, outcome }.
+  fixChecks: [{ state: 'passed', failed: [], silent: [] }],
+  // GitHub's checks of the author's commit. Those in `answered` gave a result.
+  headChecks: { state: 'failed', failed: ['unit'], names: ['lint', 'unit'], answered: ['lint', 'unit'], silent: [] },
   // What each call of a model used, in millionths of a dollar.
   used: { navigate: 10_000, repair: 100_000, review: 10_000, announce: 10_000 },
 };
@@ -154,12 +157,16 @@ export function createWorld(root, scenario = {}, onCall = async () => {}) {
   const github = {
     listFlights: () => act('poll', null, planned('polls')).then((flights) => flights ?? plan.flights),
     checksFor: async (sha) =>
-      (sha === TIP ? { state: 'failed', failed: plan.tipChecks, names: plan.tipChecks } : { state: 'failed', failed: ['unit'], names: ['lint', 'unit'] }),
-    waitForChecks: (request) => act('checks', request, planned('fixChecks')),
+      (sha === TIP ? { state: 'failed', failed: plan.tipChecks, names: plan.tipChecks, answered: plan.tipChecks, silent: [] } : plan.headChecks),
+    waitForChecks: (request) => act('checks', request, (turn) => ({ silent: [], ...planned('fixChecks')(turn) })),
     baseTip: async () => TIP,
     async isCurrent() {
       looks += 1;
       return pick(plan.current, looks - 1);
+    },
+    async isUntouched({ number, sha }) {
+      const [branch, pr] = Object.entries(readOr(join(root, 'fix-prs.json'), {})).find(([, known]) => known.number === number);
+      return pr.state === 'OPEN' && pr.isDraft && pr.base === 'main' && branches()[branch] === sha;
     },
     openFix: async ({ branch, title, body }) => {
       const store = join(root, 'fix-prs.json');

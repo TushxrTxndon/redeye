@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { untestedNote } from './decisions.mjs';
 import { failuresLeft } from './flight.mjs';
 
 const MAX_TESTS = 20;
@@ -233,6 +234,7 @@ export function landedComment({ flight, fix, repairs, stillRed = [], stillFound 
     `${stillRed.length > 0 ? 'The repaired tests' : 'The tests'} pass and the SonarQube gate is green on ${fix.sha.slice(0, 8)}, after ${repairs.length} `
     + `${repairs.length === 1 ? 'attempt' : 'attempts'}. Nothing was pushed to your branch; merging is up to you.`,
     fix.newTest && `Tirion added the test file ${code(fix.newTest)}, because SonarQube asked for more coverage.`,
+    untestedNote({ fix, repairs }),
     stillRedNote(stillRed),
     stillFound.length > 0 && `The gate passed, but SonarQube still finds ${nameSome(stillFound, 5, code)}.`,
     checksNote(ci),

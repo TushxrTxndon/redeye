@@ -159,26 +159,47 @@ test('diagnose does not take a failed request for a verdict', async () => {
   await assert.rejects(sonar.diagnose({ pullRequest: 7, sha: 'abc' }), /403/);
 });
 
-const measured = (...measures) => () => reply({ component: { key: 'org_repo', measures } });
+const OF_AUTHOR = { pullRequest: 41, sha: 'abc' };
+/** `measure` answers what is asked about the share, once the analysis of `commits`, one after the other, was looked up. */
+const sharing = (measure, commits = ['abc']) => {
+  const left = [...commits];
+  return (url) => {
+    if (!url.pathname.endsWith('/list')) return measure();
+    return reply({ pullRequests: [{ key: '41', commit: { sha: left.length > 1 ? left.shift() : left[0] } }] });
+  };
+};
+const measured = (...measures) => sharing(() => reply({ component: { key: 'org_repo', measures } }));
 
 test('coverage reads the share of a pull request from each place where SonarQube puts it', async () => {
   const metric = 'new_coverage';
   for (const measure of [{ metric, period: { index: 1, value: '42.9' } }, { metric, periods: [{ index: 1, value: '42.9' }] }, { metric, value: '42.9' }]) {
     const { sonar, calls } = setup(measured(measure));
-    assert.equal(await sonar.coverage({ pullRequest: 41 }), 42.9);
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].url.pathname, '/api/measures/component');
-    assert.equal(calls[0].url.search, '?component=org_repo&pullRequest=41&metricKeys=new_coverage');
+    assert.equal(await sonar.coverage(OF_AUTHOR), 42.9);
+    assert.deepEqual(pathsOf(calls), ['list', 'component', 'list']);
+    assert.equal(calls[1].url.pathname, '/api/measures/component');
+    assert.equal(calls[1].url.search, '?component=org_repo&pullRequest=41&metricKeys=new_coverage');
   }
-  assert.equal(await setup(measured({ metric, period: { value: '0.0' } })).sonar.coverage({ pullRequest: 41 }), 0);
+  assert.equal(await setup(measured({ metric, period: { value: '0.0' } })).sonar.coverage(OF_AUTHOR), 0);
+});
+
+test('coverage of another commit is not known, also when the analysis changes during the read', async () => {
+  const share = () => reply({ component: { measures: [{ metric: 'new_coverage', value: '42.9' }] } });
+  for (const [commits, asked] of [[['old'], ['list']], [['abc', 'new'], ['list', 'component', 'list']]]) {
+    const { sonar, calls } = setup(sharing(share, commits));
+    assert.equal(await sonar.coverage(OF_AUTHOR), null);
+    assert.deepEqual(pathsOf(calls), asked);
+  }
+  assert.equal(await setup(sharing(share)).sonar.coverage({ pullRequest: 41 }), null, 'without a commit');
 });
 
 test('coverage is null when SonarQube has no share, no such pull request or no answer', async () => {
   const answers = [
-    measured(), measured({ metric: 'new_coverage' }), measured({ value: '' }), () => reply(null), () => reply({}, 404), () => reply({}, 503),
-    () => new Response('<html>'), () => { throw new Error('connect ETIMEDOUT'); },
+    measured(), measured({ metric: 'new_coverage' }), measured({ value: '' }),
+    ...[
+      () => reply(null), () => reply({}, 404), () => reply({}, 503), () => new Response('<html>'), () => { throw new Error('connect ETIMEDOUT'); },
+    ].flatMap((answer) => [answer, sharing(answer)]),
   ];
-  for (const answer of answers) assert.equal(await setup(answer).sonar.coverage({ pullRequest: 41 }), null);
+  for (const answer of answers) assert.equal(await setup(answer).sonar.coverage(OF_AUTHOR), null);
 });
 
 test('the token goes as a Bearer header only when there is one, and redirects are not followed', async () => {

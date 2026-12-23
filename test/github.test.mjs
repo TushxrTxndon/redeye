@@ -151,17 +151,42 @@ const statuses = (...list) => [{ statuses: list }];
 const rest = (name, conclusion, status = 'completed') => ({ name, status, conclusion });
 
 for (const [title, checkRuns, commitStatuses, expected] of [
-  ['none', runs(), statuses(), { state: 'none', failed: [], names: [] }],
-  ['passed', runs(rest('a', 'success')), statuses({ context: 's', state: 'success' }), { state: 'passed', failed: [], names: ['a', 's'] }],
-  ['failed', runs(rest('b', 'failure')), statuses({ context: 'a', state: 'error' }), { state: 'failed', failed: ['a', 'b'], names: ['a', 'b'] }],
-  ['pending run', runs(rest('b', 'failure'), rest('c', null, 'in_progress')), statuses(), { state: 'pending', failed: ['b'], names: ['b', 'c'] }],
-  ['pending status', runs(), statuses({ context: 's', state: 'pending' }), { state: 'pending', failed: [], names: ['s'] }],
+  ['none', runs(), statuses(), { state: 'none', failed: [], names: [], answered: [] }],
+  ['passed', runs(rest('a', 'success')), statuses({ context: 's', state: 'success' }), { state: 'passed', failed: [], names: ['a', 's'], answered: ['a', 's'] }],
+  ['failed', runs(rest('b', 'failure')), statuses({ context: 'a', state: 'error' }), { state: 'failed', failed: ['a', 'b'], names: ['a', 'b'], answered: ['a', 'b'] }],
+  ['pending run', runs(rest('b', 'failure'), rest('c', null, 'in_progress')), statuses(), { state: 'pending', failed: ['b'], names: ['b', 'c'], answered: ['b'] }],
+  ['pending status', runs(), statuses({ context: 's', state: 'pending' }), { state: 'pending', failed: [], names: ['s'], answered: [] }],
 ]) {
   test(`checksFor reports ${title}`, async () => {
     const { github } = fake(checkRuns, commitStatuses);
-    assert.deepEqual(await github.checksFor(SHA), expected);
+    assert.deepEqual(await github.checksFor(SHA), { ...expected, silent: [] });
   });
 }
+
+test('checksFor tells the checks that ended without a result from those that passed', async () => {
+  const ended = ['cancelled', 'skipped', 'neutral', 'stale', null].map((conclusion, i) => rest(`${i}`, conclusion));
+  const { github } = fake(runs(...ended, rest('ok', 'success')), statuses());
+  const { answered, silent } = await github.checksFor(SHA);
+  assert.deepEqual(answered, ['ok']);
+  assert.deepEqual(silent.map(({ outcome }) => outcome), ['cancelled', 'skipped', 'neutral', 'stale', '']);
+});
+
+test('of several runs of one check the newest counts, by its start or else by its id', async () => {
+  const at = (id, conclusion, started_at, extra = {}) => ({ id, ...rest('a', conclusion), started_at, ...extra });
+  const [early, late] = ['2026-12-21T16:30:00Z', '2026-12-21T17:30:00Z'];
+  for (const [checks, state, silent] of [
+    [[at(1, 'success', early), at(2, 'cancelled', late)], 'passed', 1],
+    [[at(2, 'cancelled', early), at(1, 'success', late)], 'passed', 0],
+    [[at(1, 'failure', early), at(2, 'success', early)], 'passed', 0],
+    [[at(2, 'failure', null), at(1, 'success', early)], 'failed', 0],
+    // The checks of two apps are two checks, also under one name.
+    [[at(1, 'failure', early, { app: { id: 1 } }), at(2, 'success', late, { app: { id: 2 } })], 'failed', 0],
+    [[at(1, 'success', early, { app: { id: 1 } }), at(2, 'skipped', late, { app: { id: 2 } })], 'passed', 0],
+  ]) {
+    const found = await fake(runs(...checks), statuses()).github.checksFor(SHA);
+    assert.deepEqual([found.state, found.silent.length], [state, silent]);
+  }
+});
 
 test('checksFor rejects anything but a 40 hex sha', async () => {
   const { github, calls } = fake();
@@ -190,7 +215,7 @@ test('waitForChecks waits until every expected check has finished', async () => 
   const { naps, github } = waiting(
     [], [rest('lint', 'success')], [rest('lint', 'success'), rest('unit', null, 'in_progress')], [rest('lint', 'success'), rest('unit', 'failure')],
   );
-  assert.deepEqual(await github.waitForChecks({ sha: SHA, expected: ['lint', 'unit'] }), { state: 'failed', failed: ['unit'] });
+  assert.deepEqual(await github.waitForChecks({ sha: SHA, expected: ['lint', 'unit'] }), { state: 'failed', failed: ['unit'], silent: [] });
   assert.deepEqual(naps, [15_000, 15_000, 15_000]);
 });
 
@@ -204,20 +229,30 @@ test('waitForChecks takes no silence for a pass, and gives up in the end', async
 
 test('waitForChecks passes at once when all is green, also with a check that the PR did not have', async () => {
   const { naps, github } = waiting([rest('lint', 'success'), rest('new', 'skipped')]);
-  assert.deepEqual(await github.waitForChecks({ sha: SHA, expected: ['lint'] }), { state: 'passed', failed: [] });
+  assert.deepEqual(await github.waitForChecks({ sha: SHA, expected: ['lint'] }), {
+    state: 'passed', failed: [], silent: [{ name: 'new', outcome: 'skipped' }],
+  });
   assert.deepEqual(naps, []);
 });
 
 const job = (id, name, conclusion = 'failure') => ({ id, ...rest(name, conclusion) });
 const annotation = (message, annotation_level = 'failure') => ({ annotation_level, message, title: 'Error', path: '.github' });
 
-test('failureNotes reads why the named red jobs failed, one line each and no line twice', async () => {
+test('failureNotes reads why the named red jobs failed, each job by itself', async () => {
   const { github, calls } = fake(
     runs(job(1, 'b'), job(2, 'a'), job(3, 'a', 'success'), job(4, 'other')),
-    [[annotation('Node 16 is old', 'warning'), annotation('\n  3.8 was not\tfound \r\nat setup.js:1')], [annotation('3.8 was not found')]],
-    [[annotation('3.9 was not found'), annotation('3.8 was not found'), annotation(''), annotation(null)]],
+    [[annotation('Node 16 is old', 'warning'), annotation('\n  3.8 was not\tfound \r\nat setup.js:1')], [annotation('3.7 was not found')]],
+    [[annotation('3.9 was not found'), annotation(''), annotation(null)]],
   );
-  assert.deepEqual(await github.failureNotes({ sha: SHA, names: ['a', 'b', 'a status'] }), ['3.8 was not found', '3.9 was not found']);
+  const where = 'Error .github';
+  assert.deepEqual([...await github.failureNotes({ sha: SHA, names: ['a', 'b', 'a status'] })], [
+    ['a', [
+      { line: '3.8 was not found', whole: '3.8 was not found at setup.js:1', where },
+      { line: '3.7 was not found', whole: '3.7 was not found', where },
+    ]],
+    ['b', [{ line: '3.9 was not found', whole: '3.9 was not found', where }]],
+    ['a status', []],
+  ]);
   assert.deepEqual(calls.map(({ args }) => args.at(-1)), [
     `repos/acme/app/commits/${SHA}/check-runs?per_page=100`,
     'repos/acme/app/check-runs/2/annotations?per_page=100',
@@ -225,12 +260,16 @@ test('failureNotes reads why the named red jobs failed, one line each and no lin
   ]);
 });
 
-test('failureNotes stops at five notes and cuts a long one', async () => {
-  const many = ['x'.repeat(9000), '2', '3', '4', '5', '6'].map((message) => annotation(message));
-  const { github, calls } = fake(runs(job(1, 'a'), job(2, 'b')), [many]);
-  const notes = await github.failureNotes({ sha: SHA, names: ['a', 'b'] });
-  assert.deepEqual(notes.map(({ length }) => length), [500, 1, 1, 1, 1]);
-  assert.equal(calls.length, 2, 'the second job is not asked any more');
+test('failureNotes cuts the line that is shown, and keeps the whole note to compare it', async () => {
+  const { github } = fake(runs(job(1, 'a')), [[annotation('x'.repeat(9000))]]);
+  const [{ line, whole }] = (await github.failureNotes({ sha: SHA, names: ['a'] })).get('a');
+  assert.deepEqual([line.length, whole.length], [500, 9000]);
+});
+
+test('failureNotes asks only the newest red run of a job', async () => {
+  const { github, calls } = fake(runs(job(1, 'a'), job(2, 'a')), [[annotation('new')]]);
+  assert.equal((await github.failureNotes({ sha: SHA, names: ['a'] })).get('a')[0].line, 'new');
+  assert.match(calls[1].args.at(-1), /check-runs\/2\//);
 });
 
 test('failureNotes rejects a bad sha before calling gh, and passes a failure of gh on', async () => {
@@ -265,6 +304,17 @@ test('isCurrent holds only for an open PR at the same commit', async () => {
   assert.deepEqual(answers, [true, false, false]);
   assert.deepEqual(calls[0].args, ['pr', 'view', '7', '--repo', 'acme/app', '--json', 'state,headRefOid']);
   await assert.rejects(github.isCurrent({ number: '--web', sha: SHA }), /number/);
+});
+
+test('isUntouched holds only for an open draft on our base at the same commit', async () => {
+  const good = { state: 'OPEN', isDraft: true, baseRefName: 'main', headRefOid: SHA };
+  const changes = [{}, { state: 'CLOSED' }, { isDraft: false }, { baseRefName: 'release' }, { headRefOid: 'b'.repeat(40) }];
+  const { github, calls } = fake(...changes.map((change) => ({ ...good, ...change })));
+  const answers = [];
+  for (let i = 0; i < changes.length; i += 1) answers.push(await github.isUntouched({ number: 9, sha: SHA }));
+  assert.deepEqual(answers, [true, false, false, false, false]);
+  assert.deepEqual(calls[0].args, ['pr', 'view', '9', '--repo', 'acme/app', '--json', 'state,isDraft,baseRefName,headRefOid']);
+  await assert.rejects(github.isUntouched({ number: '--web', sha: SHA }), /number/);
 });
 
 test('createGithub rejects a repo that is not owner/name', () => {

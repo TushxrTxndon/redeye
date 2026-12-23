@@ -121,6 +121,17 @@ test('a landed draft tells what changed, how much, and both checks', () => {
   assert.match(lineOf(1, 'landed', { ...LANDED, repairs: twice }), /7 changed lines in src\/add\.mjs, src\/sub\.mjs\./);
 });
 
+test('a landed draft without a new test says so when SonarQube had refused a try for its coverage', () => {
+  const CHECK = 'SonarQube refused an earlier try for too little coverage, and this one passed without a new test. Check that the changed lines are tested.';
+  const gateOn = (metric, state = 'failed') => ({ state, conditions: [{ metric, actual: '60.0', threshold: '80' }] });
+  const lineAfter = (gate, fix = LANDED.fix) => lineOf(1, 'landed', { ...LANDED, fix, repairs: [repair({ refusedBy: 'Dispatcher', gate }), repair()] });
+  assert.ok(lineAfter(gateOn('new_coverage')).endsWith(` SonarQube gate passed. ${CHECK}`));
+  assert.ok(!lineAfter(gateOn('new_coverage'), { ...LANDED.fix, newTest: 'tests/a.py' }).includes(CHECK));
+  for (const gate of [gateOn('new_violations'), gateOn('new_coverage', 'passed'), null, { state: 'failed' }, { state: 'failed', conditions: [null] }]) {
+    assert.ok(!lineAfter(gate).includes(CHECK));
+  }
+});
+
 test('a refused repair tells the shortcut and the rule that stopped it', () => {
   const refused = (reasons, refusedBy = 'Mechanic') => ({ repairs: [repair({ refusedBy, reasons })], why: 'It broke. No repair was good enough.' });
   const [action] = night([flight(1, 'diverted', refused(['test/add.test.mjs: protected path']))]).actions;

@@ -117,10 +117,16 @@ export function createSonar({
     return await isAnalysed({ pullRequest, sha }) ? { ...verdict, findings: found } : pending;
   }
 
-  /** The tested share of the new lines of a pull request in percent, or null. It only explains a verdict, so no failure gets out. */
-  async function coverage({ pullRequest }) {
+  /**
+   * The tested share of the new lines of a pull request at the commit `sha` in percent, or null, also when another commit was
+   * analysed. It only explains a verdict, so no failure gets out.
+   */
+  async function coverage({ pullRequest, sha }) {
     try {
-      return shareIn(await get('api/measures/component', { component: project, pullRequest, metricKeys: 'new_coverage' }));
+      if (!await isAnalysed({ pullRequest, sha })) return null;
+      const share = shareIn(await get('api/measures/component', { component: project, pullRequest, metricKeys: 'new_coverage' }));
+      // A new analysis may have arrived while we read.
+      return await isAnalysed({ pullRequest, sha }) ? share : null;
     } catch {
       return null;
     }
