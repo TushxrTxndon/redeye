@@ -204,6 +204,16 @@ test('every local link and file of a page exists', () => {
   }
 });
 
+test('every page links its icon, which loads nothing itself', () => {
+  for (const name of ['index.html', ...readdirSync(join(site, 'nights')).map((file) => `nights/${file}`)]) {
+    const [, icon] = /<link rel="icon" type="image\/svg\+xml" href="([^"]*)">\n<link rel="stylesheet"/.exec(read(site, name)) ?? assert.fail(`${name} has no icon`);
+    assert.ok(existsSync(join(site, dirname(name), icon)), icon);
+  }
+  const svg = read(site, 'favicon.svg');
+  assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 32 32">/);
+  assert.doesNotMatch(svg.replace('http://www.w3.org/2000/svg', ''), /https?:|<script|<text|href/);
+});
+
 test('the same nights give the same bytes', () => {
   const again = join(root, 'again');
   buildSite({ runs, out: again });
@@ -332,6 +342,7 @@ test('no script or style is inline and nothing is loaded from elsewhere', () => 
   const page = read(site, 'index.html');
   const policy = /Content-Security-Policy" content="([^"]*)"/.exec(page)[1];
   assert.match(policy, /default-src &#39;none&#39;/);
+  assert.match(policy, /; img-src &#39;self&#39;;/);
   assert.doesNotMatch(policy, /unsafe|https?:|\*/);
   assert.doesNotMatch(page, /<style|<[^>]*\s(?:style|on[a-z]+)=|src="https?:/);
   const scripts = readdirSync(site).filter((name) => name.endsWith('.mjs'));
@@ -345,11 +356,12 @@ test('no script or style is inline and nothing is loaded from elsewhere', () => 
 
 test('invented flights are marked, recorded ones are not', (t) => {
   for (const name of ['index.html', ...readdirSync(join(site, 'nights')).map((file) => join('nights', file))]) {
-    assert.match(read(site, name), /<title>Sample: /);
+    assert.match(read(site, name), /<title>Sample: Redeye: /);
     assert.match(read(site, name), /<p class="sample">/);
   }
   const { page: real } = siteOf(t, { summary: { shift: {}, results: [] }, log: '' });
   assert.doesNotMatch(real, /[Ss]ample/);
+  assert.match(real, /<title>Redeye: /);
   assert.ok(existsSync(join(runs, SAMPLE_MARK)));
 });
 
@@ -591,6 +603,8 @@ test('without any night the build succeeds and says that the first one is still 
   assert.match(page, /first night has not been recorded yet/);
   assert.match(page, /cd redeye\nnpm ci --ignore-scripts\nnpm run drill</);
   assert.ok(existsSync(join(cwd, 'site', 'style.css')));
+  assert.match(page, /<link rel="icon" type="image\/svg\+xml" href="\.\/favicon\.svg">/);
+  assert.ok(existsSync(join(cwd, 'site', 'favicon.svg')));
 });
 
 /** The style sheet without the parts that count only for a visitor who does not mind motion. */

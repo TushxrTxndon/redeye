@@ -15,7 +15,7 @@ import { storyOf, storySection } from './story.mjs';
 import { clip, count, html, sentence } from './text.mjs';
 import { trustSection } from './trust.mjs';
 
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'";
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'";
 
 // Whoever shows a link to the page asks for its picture from outside, so that needs the full address.
 const SITE = 'https://tushxrtxndon.github.io/redeye/';
@@ -40,7 +40,8 @@ function frame({ title, headline, about, root, sample, scripts = [], isShared = 
 <meta property="og:type" content="article">
 <meta property="og:title" content="${mark}${headline}">
 <meta property="og:description" content="${mark}${about}">
-${isShared && SHARE_TAGS}<link rel="stylesheet" href="${root}style.css">
+${isShared && SHARE_TAGS}<link rel="icon" type="image/svg+xml" href="${root}favicon.svg">
+<link rel="stylesheet" href="${root}style.css">
 ${scripts.map((name) => html`<script type="module" src="${root}${name}"></script>\n`)}</head>
 <body>
 ${skip}${sample && banner}
@@ -310,7 +311,7 @@ ${blackBox(night, others, root)}<p class="last"><strong>Nothing was merged.</str
 </div>${hasScript(night) && flightPath(stops)}</main>
 ${tourGuide(night, root)}`;
   return frame({
-    title: `${night.headline} Redeye, ${night.repo}, ${night.time.day}`, headline: night.headline, about: aboutText(night), root,
+    title: `Redeye: ${night.headline} ${night.repo}, ${night.time.day}`, headline: night.headline, about: aboutText(night), root,
     sample: night.sample, scripts: [...(hasScript(night) ? ['player.mjs'] : []), 'gaze.mjs', 'tour.mjs'], isShared, skip, body,
   });
 }
