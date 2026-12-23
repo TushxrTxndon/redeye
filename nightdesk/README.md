@@ -1,6 +1,7 @@
 # The morning report
 
-Builds the [report site](https://tushxrtxndon.github.io/redeye/) from the nights in `runs/`, and from nothing else.
+Builds the [report site](https://tushxrtxndon.github.io/redeye/) from the nights in `runs/`, and from the
+receipts in `docs/receipts/` for what was checked after a night. It reads nothing else.
 
     npm run nightdesk    # writes site/
 
@@ -20,6 +21,9 @@ record shows. The quick show has time only for the most telling ones; the last t
   `runs/<runId>-review.json`: `{ "by": "…", "at": "2026-12-23T08:00:00Z", "drafts": [{ "number": 32, "verdict": "right", "note": "…" }] }`.
   The verdict is `right`, `wrong` or `unsure`. The page shows verdicts and notes, but not the name. A file with a mistake in it counts as
   no review, and the build says what is wrong.
+- What `npm run examples` showed after the night stands in the card of its pull request, dated and apart, and behind the doubt in the
+  briefing. It changes no number of the night and ends no doubt. A receipt `docs/receipts/examples-*.json` counts only for a fix with the
+  same repository, pull request, draft and full commit. Any other, or a damaged one, is left out, and the build says so.
 - The front page is the longest finished watch. A later, shorter one gets a page of its own.
 - `npm run say -- <runId>` reads `runs/<runId>-handover.txt` aloud into `runs/<runId>-handover.wav` when the night itself did not. It never
   replaces a recording. The page then says that a computer read it, after the night.

@@ -183,10 +183,16 @@ function readReceipts(folder) {
 
 const be = (number, one, many) => (number === 1 ? one : many);
 
-function countsOf(examples) {
+/** How many examples have each verdict. An open one counts only as open. */
+export function countVerdicts(examples) {
   const total = (verdict) => examples.filter((example) => example.verdict === verdict && !example.open).length;
-  const [fixed, unchanged, regressed, inconclusive] = ['fixed', 'unchanged', 'regressed', 'inconclusive'].map(total);
-  const wrong = fixed + total('still wrong');
+  const [fixed, stillWrong, unchanged, regressed, inconclusive] = ['fixed', 'still wrong', 'unchanged', 'regressed', 'inconclusive'].map(total);
+  return { fixed, stillWrong, unchanged, regressed, inconclusive, open: examples.filter(({ open }) => open).length };
+}
+
+function countsOf(examples) {
+  const { fixed, stillWrong, unchanged, regressed, inconclusive } = countVerdicts(examples);
+  const wrong = fixed + stillWrong;
   const parts = [];
   if (wrong > 0) {
     parts.push(`${fixed} of ${wrong} ${be(wrong, 'example that was', 'examples that were')} wrong ${be(fixed, 'is', 'are')} right after the repair`);

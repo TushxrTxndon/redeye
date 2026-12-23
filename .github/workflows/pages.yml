@@ -5,6 +5,7 @@ on:
     paths:
       - 'runs/**'
       - 'nightdesk/**'
+      - 'docs/receipts/examples-*.json'
       - .github/workflows/pages.yml
   workflow_dispatch:
 permissions: {}

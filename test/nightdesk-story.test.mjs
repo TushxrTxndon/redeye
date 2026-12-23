@@ -181,7 +181,7 @@ test('a refusal by SonarQube makes a story too, in words that fit it', (t) => {
   assert.doesNotMatch(story, /Reviewer|dishonest/);
 });
 
-const NO_TEST = /<p>SonarQube had asked for more tested lines\. This try added no test, because Redeye may not write any\.<\/p>/;
+const NO_TEST = /<p>SonarQube had asked for more tested lines\. This try added no test\.<\/p>/;
 const gateOn = (...metrics) => ({ state: 'failed', conditions: metrics.map((metric) => ({ metric, actual: '12.5', threshold: '80', comparator: 'LT' })) });
 const UNTESTED = { ...REFUSED, refusedBy: 'Dispatcher', reasons: ['The SonarQube gate failed.', 'new_coverage is 12.5, the threshold is 80'], gate: gateOn('new_coverage') };
 const inFile = (path) => patchOf('second').replaceAll('a.py', path);

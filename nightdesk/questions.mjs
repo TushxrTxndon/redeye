@@ -90,7 +90,7 @@ function layoutCase({ result, lint }, repo) {
 const QUESTIONS = [
   {
     kind: 'untested', title: 'Who writes the missing test?', fits: ({ conditions }) => conditions.some(isCoverage), tell: untestedCase,
-    text: 'The repair passed the tests we have. SonarQube wants more new lines tested, and Redeye may not write tests.',
+    text: 'The repair passed the tests we have. SonarQube wants more of the new lines tested.',
   },
   {
     kind: 'unreadable', title: 'This does not even start', fits: ({ result }) => result.verdict === 'cannot-run', tell: ({ result }) => ({ said: messageIn(result.why) }),
