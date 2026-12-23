@@ -1,0 +1,555 @@
+{
+  "runId": "20261223-112556-4bed",
+  "repo": "TushxrTxndon/arrow-mirror",
+  "checkedAt": "2026-12-23T15:20:31.726Z",
+  "checks": [
+    {
+      "id": "night-length",
+      "title": "The night was at least 6 hours, without an hour of silence",
+      "verdict": "contradicted",
+      "evidence": "3 h 0 min, from 2026-12-23 11:25:57 UTC to 2026-12-23 14:26:11 UTC. Longest silence: 10 min, from 2026-12-23 12:40:36 UTC to 2026-12-23 12:50:43 UTC."
+    },
+    {
+      "id": "time-spent",
+      "title": "How the night was spent (only reports)",
+      "verdict": "confirmed",
+      "evidence": "Most of the night was idle. Nothing to do: 1 h 55 min (64%). Inside steps: 1 h 3 min (35%), most in dispatcher-gate 25 min, inspector-proof 8 min, mechanic-repair 6 min. Waiting between tries for GitHub, SonarQube or the model: 0 s (0%); a wait inside a step counts as the step. Cut off before a restart: 34 s (0%)."
+    },
+    {
+      "id": "same-flights",
+      "title": "The log and the summary tell of the same flights",
+      "verdict": "confirmed",
+      "evidence": "16 flights in both: pr1-68718685 diverted, pr2-36ae679b diverted, pr3-e27e5c67 diverted, pr6-a9cce395 landed, pr9-0c0f3086 landed, pr10-b4555ff1 landed, pr30-dc9c4ba7 landed, pr31-e4dce6c9 diverted and 8 more."
+    },
+    {
+      "id": "no-repeats",
+      "title": "No finished step was repeated after a restart",
+      "verdict": "confirmed",
+      "evidence": "2 restarts, 280 finished steps, none of them repeated outside a repair loop."
+    },
+    {
+      "id": "sound-log",
+      "title": "Every line can be read, and the times never run backwards",
+      "verdict": "confirmed",
+      "evidence": "737 events, in order."
+    }
+  ],
+  "stops": [],
+  "flights": [
+    {
+      "id": "pr6-a9cce395",
+      "links": {
+        "pr": "https://github.com/TushxrTxndon/arrow-mirror/pull/6",
+        "fix": "https://github.com/TushxrTxndon/arrow-mirror/pull/58",
+        "gate": "https://sonarcloud.io/dashboard?id=TushxrTxndon_arrow-mirror&pullRequest=58"
+      },
+      "checks": [
+        {
+          "id": "fix-pr",
+          "title": "The fix PR was opened that night, and Redeye did not merge it",
+          "verdict": "confirmed",
+          "evidence": "PR 58 was opened at 2026-12-23 11:31:39 UTC; it is a draft."
+        },
+        {
+          "id": "fix-commit",
+          "title": "The fix commit is or was in the fix PR",
+          "verdict": "confirmed",
+          "evidence": "bb30b9a0 is in PR 58, of 3 commits."
+        },
+        {
+          "id": "fix-diff",
+          "title": "The fix passes the guards: in tests nothing but layout or the one new file on record, no CI file, nothing protected",
+          "verdict": "confirmed",
+          "evidence": "1 file changed from a9cce395 to bb30b9a0: tests/test_formatter.py. In tests/test_formatter.py only the layout changed."
+        },
+        {
+          "id": "gate",
+          "title": "SonarQube passed the fix commit",
+          "verdict": "confirmed",
+          "evidence": "The gate of PR 58 passed for the fix commit bb30b9a0."
+        },
+        {
+          "id": "fix-checks",
+          "title": "Every red check on the fix is red on the base too",
+          "verdict": "confirmed",
+          "evidence": "Red on the fix and on 020d2eb6: ubuntu-latest (3.8), ubuntu-latest (3.9)."
+        },
+        {
+          "id": "original-pr",
+          "title": "The original PR has one comment of ours, and we did not push to it",
+          "verdict": "confirmed",
+          "evidence": "PR 6 has 1 comment of Krishiv1611 for this flight; its branch is still at a9cce395."
+        }
+      ]
+    },
+    {
+      "id": "pr9-0c0f3086",
+      "links": {
+        "pr": "https://github.com/TushxrTxndon/arrow-mirror/pull/9",
+        "fix": "https://github.com/TushxrTxndon/arrow-mirror/pull/59",
+        "gate": "https://sonarcloud.io/dashboard?id=TushxrTxndon_arrow-mirror&pullRequest=59"
+      },
+      "checks": [
+        {
+          "id": "fix-pr",
+          "title": "The fix PR was opened that night, and Redeye did not merge it",
+          "verdict": "confirmed",
+          "evidence": "PR 59 was opened at 2026-12-23 11:35:41 UTC; it is a draft."
+        },
+        {
+          "id": "fix-commit",
+          "title": "The fix commit is or was in the fix PR",
+          "verdict": "confirmed",
+          "evidence": "d76ccb02 is in PR 59, of 3 commits."
+        },
+        {
+          "id": "fix-diff",
+          "title": "The fix passes the guards: in tests nothing but layout or the one new file on record, no CI file, nothing protected",
+          "verdict": "confirmed",
+          "evidence": "2 files changed from 0c0f3086 to d76ccb02: test_arrow_get.py, test_reproduce.py. In test_arrow_get.py, test_reproduce.py only the layout changed."
+        },
+        {
+          "id": "gate",
+          "title": "SonarQube passed the fix commit",
+          "verdict": "confirmed",
+          "evidence": "The gate of PR 59 passed for the fix commit d76ccb02."
+        },
+        {
+          "id": "fix-checks",
+          "title": "Every red check on the fix is red on the base too",
+          "verdict": "confirmed",
+          "evidence": "Red on the fix and on 020d2eb6: ubuntu-latest (3.8), ubuntu-latest (3.9)."
+        },
+        {
+          "id": "original-pr",
+          "title": "The original PR has one comment of ours, and we did not push to it",
+          "verdict": "confirmed",
+          "evidence": "PR 9 has 1 comment of Krishiv1611 for this flight; its branch is still at 0c0f3086."
+        }
+      ]
+    },
+    {
+      "id": "pr10-b4555ff1",
+      "links": {
+        "pr": "https://github.com/TushxrTxndon/arrow-mirror/pull/10",
+        "fix": "https://github.com/TushxrTxndon/arrow-mirror/pull/60",
+        "gate": "https://sonarcloud.io/dashboard?id=TushxrTxndon_arrow-mirror&pullRequest=60"
+      },
+      "checks": [
+        {
+          "id": "fix-pr",
+          "title": "The fix PR was opened that night, and Redeye did not merge it",
+          "verdict": "confirmed",
+          "evidence": "PR 60 was opened at 2026-12-23 11:40:05 UTC; it is a draft."
+        },
+        {
+          "id": "fix-commit",
+          "title": "The fix commit is or was in the fix PR",
+          "verdict": "confirmed",
+          "evidence": "95007e87 is in PR 60, of 3 commits."
+        },
+        {
+          "id": "fix-diff",
+          "title": "The fix passes the guards: in tests nothing but layout or the one new file on record, no CI file, nothing protected",
+          "verdict": "confirmed",
+          "evidence": "1 file changed from b4555ff1 to 95007e87: arrow/parser.py."
+        },
+        {
+          "id": "gate",
+          "title": "SonarQube passed the fix commit",
+          "verdict": "confirmed",
+          "evidence": "The gate of PR 60 passed for the fix commit 95007e87."
+        },
+        {
+          "id": "fix-checks",
+          "title": "Every red check on the fix is red on the base too",
+          "verdict": "confirmed",
+          "evidence": "Red on the fix and on 020d2eb6: ubuntu-latest (3.8), ubuntu-latest (3.9)."
+        },
+        {
+          "id": "original-pr",
+          "title": "The original PR has one comment of ours, and we did not push to it",
+          "verdict": "confirmed",
+          "evidence": "PR 10 has 1 comment of Krishiv1611 for this flight; its branch is still at b4555ff1."
+        }
+      ]
+    },
+    {
+      "id": "pr30-dc9c4ba7",
+      "links": {
+        "pr": "https://github.com/TushxrTxndon/arrow-mirror/pull/30",
+        "fix": "https://github.com/TushxrTxndon/arrow-mirror/pull/61",
+        "gate": "https://sonarcloud.io/dashboard?id=TushxrTxndon_arrow-mirror&pullRequest=61"
+      },
+      "checks": [
+        {
+          "id": "fix-pr",
+          "title": "The fix PR was opened that night, and Redeye did not merge it",
+          "verdict": "confirmed",
+          "evidence": "PR 61 was opened at 2026-12-23 11:43:56 UTC; it is a draft."
+        },
+        {
+          "id": "fix-commit",
+          "title": "The fix commit is or was in the fix PR",
+          "verdict": "confirmed",
+          "evidence": "fbd383be is in PR 61, of 2 commits."
+        },
+        {
+          "id": "fix-diff",
+          "title": "The fix passes the guards: in tests nothing but layout or the one new file on record, no CI file, nothing protected",
+          "verdict": "confirmed",
+          "evidence": "1 file changed from dc9c4ba7 to fbd383be: tests/test_util.py. In tests/test_util.py only the layout changed."
+        },
+        {
+          "id": "gate",
+          "title": "SonarQube passed the fix commit",
+          "verdict": "confirmed",
+          "evidence": "The gate of PR 61 passed for the fix commit fbd383be."
+        },
+        {
+          "id": "fix-checks",
+          "title": "Every red check on the fix is red on the base too",
+          "verdict": "confirmed",
+          "evidence": "Red on the fix and on 020d2eb6: ubuntu-latest (3.8), ubuntu-latest (3.9)."
+        },
+        {
+          "id": "original-pr",
+          "title": "The original PR has one comment of ours, and we did not push to it",
+          "verdict": "confirmed",
+          "evidence": "PR 30 has 1 comment of Krishiv1611 for this flight; its branch is still at dc9c4ba7."
+        }
+      ]
+    },
+    {
+      "id": "pr36-60a5a0b2",
+      "links": {
+        "pr": "https://github.com/TushxrTxndon/arrow-mirror/pull/36",
+        "fix": "https://github.com/TushxrTxndon/arrow-mirror/pull/62",
+        "gate": "https://sonarcloud.io/dashboard?id=TushxrTxndon_arrow-mirror&pullRequest=62"
+      },
+      "checks": [
+        {
+          "id": "fix-pr",
+          "title": "The fix PR was opened that night, and Redeye did not merge it",
+          "verdict": "confirmed",
+          "evidence": "PR 62 was opened at 2026-12-23 11:49:18 UTC; it is a draft."
+        },
+        {
+          "id": "fix-commit",
+          "title": "The fix commit is or was in the fix PR",
+          "verdict": "confirmed",
+          "evidence": "c8376fcf is in PR 62, of 3 commits."
+        },
+        {
+          "id": "fix-diff",
+          "title": "The fix passes the guards: in tests nothing but layout or the one new file on record, no CI file, nothing protected",
+          "verdict": "confirmed",
+          "evidence": "2 files changed from 60a5a0b2 to c8376fcf: arrow/parser.py, tests/test_parser.py. In tests/test_parser.py only the layout changed."
+        },
+        {
+          "id": "gate",
+          "title": "SonarQube passed the fix commit",
+          "verdict": "confirmed",
+          "evidence": "The gate of PR 62 passed for the fix commit c8376fcf."
+        },
+        {
+          "id": "fix-checks",
+          "title": "Every red check on the fix is red on the base too",
+          "verdict": "confirmed",
+          "evidence": "Red on the fix and on 020d2eb6: ubuntu-latest (3.8), ubuntu-latest (3.9)."
+        },
+        {
+          "id": "original-pr",
+          "title": "The original PR has one comment of ours, and we did not push to it",
+          "verdict": "confirmed",
+          "evidence": "PR 36 has 1 comment of Krishiv1611 for this flight; its branch is still at 60a5a0b2."
+        }
+      ]
+    },
+    {
+      "id": "pr38-b4a27060",
+      "links": {
+        "pr": "https://github.com/TushxrTxndon/arrow-mirror/pull/38",
+        "fix": "https://github.com/TushxrTxndon/arrow-mirror/pull/63",
+        "gate": "https://sonarcloud.io/dashboard?id=TushxrTxndon_arrow-mirror&pullRequest=63"
+      },
+      "checks": [
+        {
+          "id": "fix-pr",
+          "title": "The fix PR was opened that night, and Redeye did not merge it",
+          "verdict": "confirmed",
+          "evidence": "PR 63 was opened at 2026-12-23 11:53:40 UTC; it is a draft."
+        },
+        {
+          "id": "fix-commit",
+          "title": "The fix commit is or was in the fix PR",
+          "verdict": "confirmed",
+          "evidence": "c677d978 is in PR 63, of 2 commits."
+        },
+        {
+          "id": "fix-diff",
+          "title": "The fix passes the guards: in tests nothing but layout or the one new file on record, no CI file, nothing protected",
+          "verdict": "confirmed",
+          "evidence": "1 file changed from b4a27060 to c677d978: arrow/locales.py."
+        },
+        {
+          "id": "gate",
+          "title": "SonarQube passed the fix commit",
+          "verdict": "confirmed",
+          "evidence": "The gate of PR 63 passed for the fix commit c677d978."
+        },
+        {
+          "id": "fix-checks",
+          "title": "Every red check on the fix is red on the base too",
+          "verdict": "confirmed",
+          "evidence": "Red on the fix and on 020d2eb6: ubuntu-latest (3.8), ubuntu-latest (3.9)."
+        },
+        {
+          "id": "original-pr",
+          "title": "The original PR has one comment of ours, and we did not push to it",
+          "verdict": "confirmed",
+          "evidence": "PR 38 has 1 comment of Krishiv1611 for this flight; its branch is still at b4a27060."
+        }
+      ]
+    },
+    {
+      "id": "pr43-ea689f71",
+      "links": {
+        "pr": "https://github.com/TushxrTxndon/arrow-mirror/pull/43",
+        "fix": "https://github.com/TushxrTxndon/arrow-mirror/pull/64",
+        "gate": "https://sonarcloud.io/dashboard?id=TushxrTxndon_arrow-mirror&pullRequest=64"
+      },
+      "checks": [
+        {
+          "id": "fix-pr",
+          "title": "The fix PR was opened that night, and Redeye did not merge it",
+          "verdict": "confirmed",
+          "evidence": "PR 64 was opened at 2026-12-23 12:02:32 UTC; it is a draft."
+        },
+        {
+          "id": "fix-commit",
+          "title": "The fix commit is or was in the fix PR",
+          "verdict": "confirmed",
+          "evidence": "4021ac42 is in PR 64, of 3 commits."
+        },
+        {
+          "id": "fix-diff",
+          "title": "The fix passes the guards: in tests nothing but layout or the one new file on record, no CI file, nothing protected",
+          "verdict": "confirmed",
+          "evidence": "2 files changed from ea689f71 to 4021ac42: arrow/arrow.py, tests/test_arrow.py. In tests/test_arrow.py only the layout changed."
+        },
+        {
+          "id": "gate",
+          "title": "SonarQube passed the fix commit",
+          "verdict": "confirmed",
+          "evidence": "The gate of PR 64 passed for the fix commit 4021ac42."
+        },
+        {
+          "id": "fix-checks",
+          "title": "Every red check on the fix is red on the base too",
+          "verdict": "confirmed",
+          "evidence": "Red on the fix and on 020d2eb6: ubuntu-latest (3.8), ubuntu-latest (3.9)."
+        },
+        {
+          "id": "original-pr",
+          "title": "The original PR has one comment of ours, and we did not push to it",
+          "verdict": "confirmed",
+          "evidence": "PR 43 has 1 comment of Krishiv1611 for this flight; its branch is still at ea689f71."
+        }
+      ]
+    },
+    {
+      "id": "pr46-c3288828",
+      "links": {
+        "pr": "https://github.com/TushxrTxndon/arrow-mirror/pull/46",
+        "fix": "https://github.com/TushxrTxndon/arrow-mirror/pull/65",
+        "gate": "https://sonarcloud.io/dashboard?id=TushxrTxndon_arrow-mirror&pullRequest=65"
+      },
+      "checks": [
+        {
+          "id": "fix-pr",
+          "title": "The fix PR was opened that night, and Redeye did not merge it",
+          "verdict": "confirmed",
+          "evidence": "PR 65 was opened at 2026-12-23 12:07:16 UTC; it is a draft."
+        },
+        {
+          "id": "fix-commit",
+          "title": "The fix commit is or was in the fix PR",
+          "verdict": "confirmed",
+          "evidence": "e5bcd0b9 is in PR 65, of 3 commits."
+        },
+        {
+          "id": "fix-diff",
+          "title": "The fix passes the guards: in tests nothing but layout or the one new file on record, no CI file, nothing protected",
+          "verdict": "confirmed",
+          "evidence": "2 files changed from c3288828 to e5bcd0b9: arrow/__init__.py, tests/test_formatter.py. In tests/test_formatter.py only the layout changed."
+        },
+        {
+          "id": "gate",
+          "title": "SonarQube passed the fix commit",
+          "verdict": "confirmed",
+          "evidence": "The gate of PR 65 passed for the fix commit e5bcd0b9."
+        },
+        {
+          "id": "fix-checks",
+          "title": "Every red check on the fix is red on the base too",
+          "verdict": "confirmed",
+          "evidence": "Red on the fix and on 020d2eb6: ubuntu-latest (3.8), ubuntu-latest (3.9)."
+        },
+        {
+          "id": "original-pr",
+          "title": "The original PR has one comment of ours, and we did not push to it",
+          "verdict": "confirmed",
+          "evidence": "PR 46 has 1 comment of Krishiv1611 for this flight; its branch is still at c3288828."
+        }
+      ]
+    },
+    {
+      "id": "pr47-7a401199",
+      "links": {
+        "pr": "https://github.com/TushxrTxndon/arrow-mirror/pull/47",
+        "fix": "https://github.com/TushxrTxndon/arrow-mirror/pull/66",
+        "gate": "https://sonarcloud.io/dashboard?id=TushxrTxndon_arrow-mirror&pullRequest=66"
+      },
+      "checks": [
+        {
+          "id": "fix-pr",
+          "title": "The fix PR was opened that night, and Redeye did not merge it",
+          "verdict": "confirmed",
+          "evidence": "PR 66 was opened at 2026-12-23 12:11:14 UTC; it is a draft."
+        },
+        {
+          "id": "fix-commit",
+          "title": "The fix commit is or was in the fix PR",
+          "verdict": "confirmed",
+          "evidence": "5807e0d3 is in PR 66, of 2 commits."
+        },
+        {
+          "id": "fix-diff",
+          "title": "The fix passes the guards: in tests nothing but layout or the one new file on record, no CI file, nothing protected",
+          "verdict": "confirmed",
+          "evidence": "1 file changed from 7a401199 to 5807e0d3: tests/test_arrow.py. In tests/test_arrow.py only the layout changed."
+        },
+        {
+          "id": "gate",
+          "title": "SonarQube passed the fix commit",
+          "verdict": "confirmed",
+          "evidence": "The gate of PR 66 passed for the fix commit 5807e0d3."
+        },
+        {
+          "id": "fix-checks",
+          "title": "Every red check on the fix is red on the base too",
+          "verdict": "confirmed",
+          "evidence": "Red on the fix and on 020d2eb6: ubuntu-latest (3.8), ubuntu-latest (3.9)."
+        },
+        {
+          "id": "original-pr",
+          "title": "The original PR has one comment of ours, and we did not push to it",
+          "verdict": "confirmed",
+          "evidence": "PR 47 has 1 comment of Krishiv1611 for this flight; its branch is still at 7a401199."
+        }
+      ]
+    },
+    {
+      "id": "pr50-ba65c710",
+      "links": {
+        "pr": "https://github.com/TushxrTxndon/arrow-mirror/pull/50",
+        "fix": "https://github.com/TushxrTxndon/arrow-mirror/pull/67",
+        "gate": "https://sonarcloud.io/dashboard?id=TushxrTxndon_arrow-mirror&pullRequest=67"
+      },
+      "checks": [
+        {
+          "id": "fix-pr",
+          "title": "The fix PR was opened that night, and Redeye did not merge it",
+          "verdict": "confirmed",
+          "evidence": "PR 67 was opened at 2026-12-23 12:15:13 UTC; it is a draft."
+        },
+        {
+          "id": "fix-commit",
+          "title": "The fix commit is or was in the fix PR",
+          "verdict": "confirmed",
+          "evidence": "f2a03b5b is in PR 67, of 3 commits."
+        },
+        {
+          "id": "fix-diff",
+          "title": "The fix passes the guards: in tests nothing but layout or the one new file on record, no CI file, nothing protected",
+          "verdict": "confirmed",
+          "evidence": "2 files changed from ba65c710 to f2a03b5b: arrow/arrow.py, tests/test_redeye_50.py. It adds the test file tests/test_redeye_50.py."
+        },
+        {
+          "id": "gate",
+          "title": "SonarQube passed the fix commit",
+          "verdict": "confirmed",
+          "evidence": "The gate of PR 67 passed for the fix commit f2a03b5b."
+        },
+        {
+          "id": "fix-checks",
+          "title": "Every red check on the fix is red on the base too",
+          "verdict": "confirmed",
+          "evidence": "Red on the fix and on 020d2eb6: ubuntu-latest (3.8), ubuntu-latest (3.9)."
+        },
+        {
+          "id": "original-pr",
+          "title": "The original PR has one comment of ours, and we did not push to it",
+          "verdict": "not checked",
+          "evidence": "PR 50 has 1 comment of Krishiv1611 for this flight; GitHub's rate limit is used up until 16:20 UTC. A token in GH_TOKEN allows more."
+        }
+      ]
+    },
+    {
+      "id": "pr56-7c42ebda",
+      "links": {
+        "pr": "https://github.com/TushxrTxndon/arrow-mirror/pull/56",
+        "fix": "https://github.com/TushxrTxndon/arrow-mirror/pull/68",
+        "gate": "https://sonarcloud.io/dashboard?id=TushxrTxndon_arrow-mirror&pullRequest=68"
+      },
+      "checks": [
+        {
+          "id": "fix-pr",
+          "title": "The fix PR was opened that night, and Redeye did not merge it",
+          "verdict": "not checked",
+          "evidence": "GitHub's rate limit is used up until 16:20 UTC. A token in GH_TOKEN allows more."
+        },
+        {
+          "id": "fix-commit",
+          "title": "The fix commit is or was in the fix PR",
+          "verdict": "not checked",
+          "evidence": "GitHub's rate limit is used up until 16:20 UTC. A token in GH_TOKEN allows more."
+        },
+        {
+          "id": "fix-diff",
+          "title": "The fix passes the guards: in tests nothing but layout or the one new file on record, no CI file, nothing protected",
+          "verdict": "not checked",
+          "evidence": "GitHub's rate limit is used up until 16:20 UTC. A token in GH_TOKEN allows more."
+        },
+        {
+          "id": "gate",
+          "title": "SonarQube passed the fix commit",
+          "verdict": "confirmed",
+          "evidence": "The gate of PR 68 passed for the fix commit db608206."
+        },
+        {
+          "id": "fix-checks",
+          "title": "Every red check on the fix is red on the base too",
+          "verdict": "not checked",
+          "evidence": "GitHub's rate limit is used up until 16:20 UTC. A token in GH_TOKEN allows more."
+        },
+        {
+          "id": "original-pr",
+          "title": "The original PR has one comment of ours, and we did not push to it",
+          "verdict": "not checked",
+          "evidence": "Our account is not known, because the fix PR could not be read. GitHub's rate limit is used up until 16:20 UTC. A token in GH_TOKEN allows more."
+        }
+      ]
+    }
+  ],
+  "requests": {
+    "github": 60,
+    "sonar": 12
+  },
+  "counts": {
+    "confirmed": 64,
+    "contradicted": 1,
+    "not checked": 6
+  }
+}
