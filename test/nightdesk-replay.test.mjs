@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { tellMoments } from '../nightdesk/moments.mjs';
 import { boardAt, clock, flip, lengthOf, span } from '../nightdesk/replay.mjs';
+import { stepWords } from '../nightdesk/words.mjs';
 
 const START = Date.parse('2026-12-21T18:00:00Z');
 /** Log lines as [seconds since the start, agent, event, more]. */
@@ -87,7 +89,7 @@ test('a restart tells only what the log shows', () => {
   const open = [...order, [10, 'repair', 'step-start', on('a')]];
 
   const clean = cutAfter(open, [[15, 'repair', 'step-start', on('a')]]);
-  assert.match(clean.note, /Power cut.*4 s.*repair was cut off.*no finished step was repeated/);
+  assert.match(clean.note, /Power cut.*4 s.*Repair was cut off.*no finished step was repeated/);
   assert.equal(clean.loud, true);
 
   const repeated = cutAfter(open, [[15, 'order', 'step-start', on('a')]]);
@@ -100,6 +102,28 @@ test('a restart tells only what the log shows', () => {
   assert.doesNotMatch(cutAfter(open, [[15, 'tower', 'shift-resume'], [16, 'repair', 'step-start', on('a')]]).note, /repeated/);
   // Nobody was in the air, so it may have been stopped on purpose.
   assert.doesNotMatch(cutAfter([[1, 'tower', 'flight-waits', on('a')]], []).note, /Power cut/);
+});
+
+test('a power cut is told in one sentence: planned or not, how long, and what went on', () => {
+  const lines = log(
+    [0, 'tower', 'flight-start', on('a')], [1, 'mechanic-repair', 'step-start', on('a')], [10, 'tower', 'shift-resume'], [11, 'mechanic-repair', 'step-start', on('a')],
+  );
+  const captionOf = (kills) => tellMoments(lines, kills).find(({ caption }) => caption).caption;
+  assert.match(captionOf([{ at: START + 5000, plannedAt: START + 4000 }]), /^Planned power cut: [^.]*9 s[^.]*Tirion's repair, cut off half-way, started again\.$/);
+  assert.match(captionOf([]), /^Power cut, not planned as far as the record shows: [^.]*\.$/);
+  assert.match(cutAfter([], []).caption, /the log does not show what went on\.$/);
+  assert.match(cutAfter([[1, 'tower', 'flight-waits', on('a')]], []).caption, /^Restart.*no flight was in the air\.$/);
+  assert.match(cutAfter([[1, 'order', 'step-done', on('a')]], [[15, 'order', 'step-start', on('a')]]).caption, /finished before\.$/);
+});
+
+test('every step of the crew has a name in plain words', () => {
+  const source = readFileSync(new URL('../src/crew.mjs', import.meta.url), 'utf8');
+  const steps = [...source.split('const DESCRIPTIONS')[1].split('};')[0].matchAll(/^ {2}'([a-z-]+)':/gm)].map(([, name]) => name);
+  assert.ok(steps.length >= 15);
+  for (const step of [...steps, 'navigator', 'reviewer']) assert.ok(!stepWords(step).called.includes(step) || !step.includes('-'), step);
+  for (const step of steps) assert.notEqual(stepWords(step).called, step);
+  assert.equal(stepWords('mechanic-repair').called, "Tirion's repair");
+  assert.equal(stepWords('surveyor-map').called, 'surveyor-map');
 });
 
 test('the time a restart took is counted from the last line, a routine poll too', () => {

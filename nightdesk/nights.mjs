@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { readJson } from '../src/files.mjs';
 import { readEvents } from '../src/log.mjs';
 import { byCodeUnit } from '../src/order.mjs';
-import { isRecord, listOf } from './text.mjs';
+import { clip, isRecord, listOf } from './text.mjs';
+import { wavSeconds } from './voice.mjs';
 
 // The run id becomes a file name and an address on the site, so only plain ones are taken.
 const SUMMARY = /^(\w[\w-]*)-summary\.json$/;
@@ -42,6 +43,26 @@ function readCheck(path, runId, warn) {
   return asked.length > 0 ? { at, asked, confirmed, contradicted, notChecked } : null;
 }
 
+const timeOf = (value) => (typeof value === 'string' ? Date.parse(value) : Number.NaN);
+
+/** The kills that the watchman planned to test the restart, as its diary has them, or null when it planned none. */
+function readKills(path, warn) {
+  let diary;
+  try {
+    diary = existsSync(path) ? readEvents(path).filter(isRecord) : [];
+  } catch (error) {
+    warn(error.message);
+    return null;
+  }
+  const planned = diary.filter(({ event }) => event === 'planned').flatMap(({ kills }) => listOf(kills)).map(timeOf).filter(Number.isFinite);
+  const done = diary.filter(({ event }) => event === 'killed')
+    .map(({ at, plannedAt }) => ({ at: timeOf(at), plannedAt: timeOf(plannedAt) }))
+    .filter(({ at, plannedAt }) => Number.isFinite(at) && Number.isFinite(plannedAt));
+  const skipped = diary.filter(({ event }) => event === 'skipped')
+    .map(({ kills, why }) => ({ kills: isCount(kills) ? kills : 1, why: clip(why) }));
+  return planned.length + done.length + skipped.length > 0 ? { planned, done, skipped } : null;
+}
+
 function readNight(dir, runId, warn) {
   const path = (ending) => join(dir, `${runId}${ending}`);
   const summary = readJson(path('-summary.json'), null);
@@ -54,6 +75,8 @@ function readNight(dir, runId, warn) {
     ...readLog(path('.jsonl'), warn),
     hasLog: existsSync(path('.jsonl')),
     recording: recording ?? null,
+    seconds: recording === '.wav' ? wavSeconds(readFileSync(path(`-handover${recording}`))) : null,
+    kills: readKills(path('-watchman.jsonl'), warn),
     transcript: existsSync(transcript) ? readFileSync(transcript, 'utf8') : '',
     check: readCheck(path('-blackbox.json'), runId, warn),
     sample: existsSync(join(dir, SAMPLE_MARK)),
