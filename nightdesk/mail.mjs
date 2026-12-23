@@ -179,7 +179,7 @@ function shortMail(night) {
   const sizeOf = ({ lines }) => encodedSize(lines.join('\r\n'));
   const write = () => ({ title: facts.title, text: shortText(facts) });
   while (gmailAddress(write()).length >= MAX_ADDRESS && groups.some(({ lines }) => lines.length > 0)) {
-    const longest = groups.reduce((most, group) => (sizeOf(group) > sizeOf(most) ? group : most));
+    const longest = groups.reduce((most, group) => (sizeOf(group) > sizeOf(most) ? group : most), groups[0]);
     longest.lines.pop();
     longest.left += 1;
   }
