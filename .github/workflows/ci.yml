@@ -27,7 +27,7 @@ jobs:
           "$RUNNER_TEMP/python/bin/pip" install --disable-pip-version-check --only-binary :all: --no-deps coverage==7.10.7
           mkdir "$RUNNER_TEMP/python-coverage"
           printf '%s\n' '[run]' 'parallel = True' "data_file = $RUNNER_TEMP/python-coverage/data" \
-            "include = $GITHUB_WORKSPACE/recipes/*" > "$RUNNER_TEMP/coverage.ini"
+            "include = $GITHUB_WORKSPACE/recipes/*, $GITHUB_WORKSPACE/eval/*" > "$RUNNER_TEMP/coverage.ini"
           packages=$("$RUNNER_TEMP/python/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
           echo 'import coverage; coverage.process_startup()' > "$packages/redeye-coverage.pth"
           echo "$RUNNER_TEMP/python/bin" >> "$GITHUB_PATH"

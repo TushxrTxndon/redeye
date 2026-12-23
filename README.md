@@ -49,13 +49,17 @@ spans of several years, months or hours to start at a fixed point, and a test fa
 ```
 
 **And one to be careful with: [draft 49](https://github.com/TushxrTxndon/arrow-mirror/pull/49).** Tirion repaired a method that would have crashed on every call. SonarQube refused
-the repair, because only 12.5% of the new lines were tested. The second try passed, but not with a test, which Redeye may not write:
-it moved code that was tested already. `time_diff()` still has no test. A green gate is not a review, and that is why a person merges.
+the repair, because only 12.5% of the new lines were tested. The second try passed, but not with a test, which Redeye could not write
+that night: it moved code that was tested already. `time_diff()` still has no test. A green gate is not a review, and that is why a person merges.
+
+So we checked both repairs ourselves the next day, with [examples whose answers come from the documentation and the official time
+zones](docs/EXAMPLES.md). All 11 that were wrong on the authors' commits are right after the repairs, and the 7 that were right stayed right.
 
 | Checked | Result |
 | --- | --- |
 | Whose fault was it? Compared with GitHub's own job results | [41 of 42 right, 1 undecided, nobody blamed wrongly](docs/SCORECARD.md) |
 | Redeye's claims about the night, against the public records of GitHub and SonarQube | [62 of 62 confirmed](runs/20261222-224152-402f-blackbox.json) |
+| Did the two repairs above change the right behaviour? 18 examples with a known answer, on the exact commits | [11 of 11 wrong ones are right, 7 of 7 right ones stayed right](docs/EXAMPLES.md) |
 | Cost of the night | $7.04, by Tirion's own estimate. Claude Opus 5.6 at low effort |
 
 What you should know before you read the numbers:
