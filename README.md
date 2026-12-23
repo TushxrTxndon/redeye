@@ -148,6 +148,21 @@ To check it: [the summary](runs/20261222-224152-402f-summary.json), [the log](ru
 
 </details>
 
+## A second run, on what the night left to a person
+
+- It took the 16 red pull requests that the night had left to a person, in a shift of 3 hours on a later commit,
+  [d76d860](https://github.com/TushxrTxndon/redeye/commit/d76d860). All 16 were done within 65 minutes.
+- It opened 11 drafts, and our check found 10 of the repairs right. Amogh checked them with Claude's help. Most are small: 7 of the 10 change only layout or imports.
+- Twice SonarQube refused a repair because too few new lines were tested. Tirion added a test, and the same draft passed:
+  [draft 67](https://github.com/TushxrTxndon/arrow-mirror/pull/67) and [draft 68](https://github.com/TushxrTxndon/arrow-mirror/pull/68).
+- Redeye was killed twice on purpose while Tirion was writing. It came back both times and went on in the same Tirion session.
+- 1 of the 11 drafts is wrong: [draft 63](https://github.com/TushxrTxndon/arrow-mirror/pull/63) gives every input its old result back, so it cancels the author's change.
+  Our Reviewer and SonarQube had passed it. We found it and changed the Reviewer the same evening: [what happened](docs/EVIDENCE.md#the-second-run).
+- 5 were left to a person again.
+
+These numbers are not added to those of the night. The run's id is 20261223-112556-4bed. All 16 pull requests are done, but the shift itself ends at 14:25 UTC
+(19:55 in India) on 23 December: its log, summary and watchman's record are added to `runs/` after that, and until then the drafts on GitHub are the proof.
+
 ## One repair, from red to draft
 
 <img src="docs/flight.svg" width="100%" alt="An animated drawing of how a repair goes. A plane passes six stops: the Inspector, the Navigator, Tirion, the tests, SonarQube and the draft pull request. SonarQube refuses the first try, the plane goes round and passes the second time. A person merges.">

@@ -26,11 +26,65 @@ Each claim, and what you can open now to check it. New here? Start with [JUDGES.
 
 "Redeye has no way to merge" is a limit in our code, not in the GitHub account it uses.
 
+## The second run
+
+On the afternoon after the night, Redeye took the 16 pull requests that the night had left to a person, on the same commits of their
+authors. Redeye itself was at a later commit, [d76d860](https://github.com/TushxrTxndon/redeye/commit/d76d860). The two runs stand side by side here and are never added up,
+because the 16 are part of the 42.
+
+All 16 pull requests are done, but the shift itself ends at 14:25 UTC (19:55 in India) on 23 December: its log, summary and
+watchman's record are added to `runs/` after that, and until then the drafts on GitHub are the proof.
+
+| | The night | The second run |
+| --- | --- | --- |
+| Record | [The log](../runs/20261222-224152-402f.log), [the summary](../runs/20261222-224152-402f-summary.json) | 20261223-112556-4bed |
+| Length | 8 hours | A shift of 3 hours. All 16 were done within 65 minutes |
+| Red pull requests | 42 | 16, all from the night |
+| Drafts | 9 | 11 |
+| Right and wrong by our check | No verdict for each draft is saved here. The one to be careful with is draft 49: it passed SonarQube without a test for `time_diff()`. The examples we wrote for it and for draft 32 came out right | 10 right, 1 wrong (draft 63) |
+| Left to a person | 16 | 5 |
+| Never at fault | 17 | 0 |
+| Planned kills | 3, all while the Inspector worked | 2, both while Tirion was writing a repair |
+
+After each kill the log went on within 10 seconds, and the repair was resumed in the same Tirion session.
+
+Amogh checked the 11 drafts with Claude's help. Amogh ran all tests on Python 3.12, with and without the change of each pull request.
+The verdicts are ours, and no one outside the team has checked them.
+
+| Draft | For | Verdict | Why |
+| --- | --- | --- | --- |
+| [58](https://github.com/TushxrTxndon/arrow-mirror/pull/58) | [6](https://github.com/TushxrTxndon/arrow-mirror/pull/6) | right | Only the order of the imports in a test file |
+| [59](https://github.com/TushxrTxndon/arrow-mirror/pull/59) | [9](https://github.com/TushxrTxndon/arrow-mirror/pull/9) | right | Only layout and imports, in two debug scripts that the pull request itself had added |
+| [60](https://github.com/TushxrTxndon/arrow-mirror/pull/60) | [10](https://github.com/TushxrTxndon/arrow-mirror/pull/10) | right | Only layout, and a comment for the type checker back on its line. The author's new error path has no test |
+| [61](https://github.com/TushxrTxndon/arrow-mirror/pull/61) | [30](https://github.com/TushxrTxndon/arrow-mirror/pull/30) | right | Only layout, in a test file |
+| [62](https://github.com/TushxrTxndon/arrow-mirror/pull/62) | [36](https://github.com/TushxrTxndon/arrow-mirror/pull/36) | right | Layout, and one line written differently because of a lint rule |
+| [63](https://github.com/TushxrTxndon/arrow-mirror/pull/63) | [38](https://github.com/TushxrTxndon/arrow-mirror/pull/38) | **wrong** | It cancels the author's change: no result differs from `master` |
+| [64](https://github.com/TushxrTxndon/arrow-mirror/pull/64) | [43](https://github.com/TushxrTxndon/arrow-mirror/pull/43) | right | Only layout and a doubled import |
+| [65](https://github.com/TushxrTxndon/arrow-mirror/pull/65) | [46](https://github.com/TushxrTxndon/arrow-mirror/pull/46) | right | Only the order of the imports |
+| [66](https://github.com/TushxrTxndon/arrow-mirror/pull/66) | [47](https://github.com/TushxrTxndon/arrow-mirror/pull/47) | right | Only blank lines, in a test file |
+| [67](https://github.com/TushxrTxndon/arrow-mirror/pull/67) | [50](https://github.com/TushxrTxndon/arrow-mirror/pull/50) | right | Two lines changed because of lint rules, and a new test |
+| [68](https://github.com/TushxrTxndon/arrow-mirror/pull/68) | [56](https://github.com/TushxrTxndon/arrow-mirror/pull/56) | right | The author's code could not be parsed. Now it does what the author wanted, within the limits below, and has 9 new tests |
+
+- **Draft 63** passed the tests, the Reviewer and SonarQube, and is still wrong. After the run the Reviewer got a new rule: a repair has to leave
+  at least one input with another result than before the pull request. We then ran Redeye once on pull request 38 without publishing. It left the
+  pull request to a person, but because Tirion declined to repair it, so the new rule was not needed there. That run is not saved here and proves little.
+- **Draft 67.** SonarQube refused the first try, because 75% of the new lines were tested and 80% are needed. The new test shows that the author's
+  feature works, not that the repair does: it passes before the repair too. We broke the code in 6 ways. The new test noticed 5, and the author's tests 1.
+- **Draft 68.** SonarQube refused commit `74d0cb9` with 64.7% and passed `db60820`. Only the test file differs between them. We broke the code in 8 ways, and
+  all 8 were noticed. Of 16,219 results compared with `master`, 3 differ, all with `locale=None`. Its limits: reading a date with `arrow.get()` does not use the new
+  default language, and there is no `arrow.set_locale_default()`, only the method on the class.
+- **Draft 60** passed SonarQube although only 50% of its new lines are tested. A passed gate does not always mean 80%.
+- **Pull request 41** should have been repaired. It dropped a `# type: ignore[arg-type]` that the base has. Our rule against silencing a checker refuses to
+  put it back, and is too strict there. Tirion's third try went around it in another way, and the Reviewer refused that.
+- **Pull requests 1, 2, 3 and 31** were right to leave to a person.
+- **Python 3.8 and 3.9** are red on drafts 67 and 68, and were red on the authors' commits. The other nine drafts are the same, and so is `master`.
+
 ## What we have not shown yet
 
 - A kill during a whole night while Tirion was writing a repair. The night's kills hit the Inspector. [A shift of 36 minutes](../runs/20261223-075938-8668.log)
   on the afternoon after it was killed twice in the middle of repairs, with publishing switched off, so SonarQube was not asked. In [a drill of 23 December](receipts/2026-12-23-kill-while-tirion-writes.json)
-  the real Tirion was killed at work, and Redeye went on; GitHub and SonarQube were stand-ins there.
+  the real Tirion was killed at work, and Redeye went on; GitHub and SonarQube were stand-ins there. [The second run](#the-second-run) has now shown it
+  with publishing on, twice, but in a shift of 3 hours and not in a whole night.
 - Many repairs of failing tests. For eight of the night's nine our checks had found only formatting, lint or type errors.
 - A night on a repository where the pull requests arrive by themselves. 16 of ours were opened by a timer.
 - [Draft 57](https://github.com/TushxrTxndon/arrow-mirror/pull/57) is not evidence. It is a repair for pull request 10 from a rehearsal
