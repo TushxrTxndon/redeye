@@ -141,3 +141,16 @@ test('the comment says what is known about the checks of GitHub', () => {
   assert.match(commentWith({ sha: commit, alsoRedOnBase: [] }), /^None of GitHub's checks is red on the fix\.$/m);
   assert.match(commentWith(null), /^GitHub's checks on the fix: not checked\.$/m);
 });
+
+test('the comment tells a red check with the same error as on the base from one of which only the name matches', () => {
+  const noteWith = (alsoRedOnBase, unchecked) =>
+    landedComment({ flight, fix, repairs: [1], ci: { sha: commit, alsoRedOnBase, unchecked } }).trimEnd().split('\n').at(-1);
+  const both = "GitHub's checks that are red on the fix are red on the base too: `a`, `b`.";
+  assert.equal(noteWith(['a', 'b'], []), `${both} They fail with the same error as on the base.`);
+  assert.equal(noteWith(['a', 'b'], ['a', 'b']), `${both} Only the names match; the cause was not checked.`);
+  assert.equal(
+    noteWith(['a', 'b'], ['b']), `${both} For \`b\` only the names match; the cause was not checked. The others fail with the same error as on the base.`,
+  );
+  assert.equal(noteWith([], []), "None of GitHub's checks is red on the fix.");
+  assert.ok(noteWith(['a', '`@amy`'], ['`@amy`']).includes('For ` @amy ` only the names match'));
+});

@@ -191,10 +191,18 @@ const bullets = (items) => listed(items.map((item) => `- ${code(item)}`), MAX_TE
 
 const stillRedNote = (stillRed) => stillRed.length > 0 && `Still red, and red on the base too: ${nameSome(stillRed, 5, code)}.`;
 
+/** Whether the checks fail with the same error as on the base. A file of an older Redeye does not say, so nothing is claimed for it. */
+function causesNote({ alsoRedOnBase, unchecked }) {
+  if (!unchecked) return '';
+  if (unchecked.length === 0) return ' They fail with the same error as on the base.';
+  if (unchecked.length === alsoRedOnBase.length) return ' Only the names match; the cause was not checked.';
+  return ` For ${nameSome(unchecked, 5, code)} only the names match; the cause was not checked. The others fail with the same error as on the base.`;
+}
+
 function checksNote(ci) {
   if (!ci) return "GitHub's checks on the fix: not checked.";
   if (ci.alsoRedOnBase.length === 0) return "None of GitHub's checks is red on the fix.";
-  return `GitHub's checks that are red on the fix are red on the base too: ${nameSome(ci.alsoRedOnBase, 5, code)}.`;
+  return `GitHub's checks that are red on the fix are red on the base too: ${nameSome(ci.alsoRedOnBase, 5, code)}.${causesNote(ci)}`;
 }
 
 const TIMES = { 1: 'once', 2: 'twice' };

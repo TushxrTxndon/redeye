@@ -53,7 +53,7 @@ test('a PR that broke a test is repaired, proven, reviewed, published and linked
   assert.deepEqual(world.named('push')[0].detail, { sha: commit, branch: 'redeye/pr7-aaaaaaaa' });
   assert.deepEqual(world.named('gate')[0].detail, { pullRequest: 100, sha: commit });
   assert.deepEqual(world.named('checks')[0].detail, { sha: commit, expected: ['lint', 'unit'] });
-  assert.deepEqual(file.ci, { sha: commit, alsoRedOnBase: [] });
+  assert.deepEqual(file.ci, { sha: commit, alsoRedOnBase: [], unchecked: [] });
   const { number, marker, body } = world.named('comment')[0].detail;
   assert.deepEqual([number, marker], [7, 'pr7-aaaaaaaa']);
   assert.match(body, /pull\/100/);
@@ -787,8 +787,78 @@ const redOn = (...failed) => ({ state: 'failed', failed });
 test('a check that is red on the fix and on the base too does not stop the landing, and the comment names it', async (t) => {
   const { world, fly } = setup(t, { fixChecks: [redOn('3.8')], tipChecks: ['3.8', 'other'] });
   const file = await fly();
-  assert.deepEqual([file.status, file.ci], ['landed', { sha: '1'.repeat(40), alsoRedOnBase: ['3.8'] }]);
-  assert.match(world.named('comment')[0].detail.body, /red on the fix are red on the base too: `3\.8`\./);
+  assert.deepEqual([file.status, file.ci], ['landed', { sha: '1'.repeat(40), alsoRedOnBase: ['3.8'], unchecked: ['3.8'] }]);
+  assert.match(world.named('comment')[0].detail.body, /red on the fix are red on the base too: `3\.8`\. Only the names match; the cause was not checked\./);
+});
+
+const FIX = '1'.repeat(40);
+/** A first fix on which these jobs are red, as on the base. `here` and `base` are what they say, by name, or an Error. */
+function redOnBoth(here, base, names = Object.keys(base)) {
+  const told = (says) => (says instanceof Error ? says
+    : Object.fromEntries(Object.entries(says).map(([name, notes]) => [name, notes.map(noteOf)])));
+  return { fixChecks: [redOn(...names), { state: 'passed', failed: [] }], tipChecks: [...names, 'x'], notes: { [FIX]: told(here), [TIP]: told(base) } };
+}
+
+test('another error on the fix in a job that is red on the base too refuses the repair, and the next order names both errors', async (t) => {
+  const { world, fly } = setup(t, redOnBoth({ '3.8': [NO_PYTHON, ASSERTION, EXIT], lint: [ASSERTION] }, { '3.8': [EXIT, NO_PYTHON], lint: ['No network.'] }));
+  const file = await fly();
+  const reason = `3.8 is red on main too, but for another reason. On the fix: ${ASSERTION}. On main: ${NO_PYTHON} For another reason too: lint.`;
+  assert.deepEqual([file.repairs[0].refusedBy, file.repairs[0].reasons], ['Dispatcher', [reason]]);
+  assert.ok(world.named('repair')[1].detail.order.includes(reason));
+  assert.deepEqual([file.status, file.ci], ['landed', { sha: '2'.repeat(40), alsoRedOnBase: [], unchecked: [] }]);
+  assert.equal(world.named('comment').length, 1);
+});
+
+test('another error on the fix counts before a check that was cancelled', async (t) => {
+  const scenario = redOnBoth({ '3.8': [ASSERTION] }, { '3.8': [NO_PYTHON] });
+  scenario.fixChecks[0].silent = [{ name: 'unit', outcome: 'cancelled' }];
+  const file = await setup(t, scenario).fly();
+  assert.deepEqual([file.status, file.repairs[0].refusedBy], ['landed', 'Dispatcher']);
+});
+
+test('the same error on the fix and on the base does not stop the landing, and the comment says that it is the same', async (t) => {
+  const { world, fly } = setup(t, redOnBoth({ '3.8': [NO_PYTHON, EXIT] }, { '3.8': [NO_PYTHON] }));
+  const file = await fly();
+  assert.deepEqual([file.status, file.repairs.length, file.ci], ['landed', 1, { sha: FIX, alsoRedOnBase: ['3.8'], unchecked: [] }]);
+  assert.match(world.named('comment')[0].detail.body, /too: `3\.8`\. They fail with the same error as on the base\./);
+});
+
+test('a job of the fix without a telling note lands, and the comment says that only the names match', async (t) => {
+  const { world, fly } = setup(t, redOnBoth({ '3.8': [NO_PYTHON], lint: [EXIT] }, { '3.8': [NO_PYTHON], lint: [ASSERTION] }));
+  const file = await fly();
+  assert.deepEqual([file.status, file.ci], ['landed', { sha: FIX, alsoRedOnBase: ['3.8', 'lint'], unchecked: ['lint'] }]);
+  assert.match(world.named('comment')[0].detail.body, /For `lint` only the names match; the cause was not checked\./);
+});
+
+test('notes that cannot be read, on either side, neither end the flight nor count as the same error', async (t) => {
+  const offline = new Error('HTTP 502');
+  const says = { '3.8': [NO_PYTHON] };
+  for (const [here, base] of [[offline, says], [says, offline], [offline, offline]]) {
+    const { world, events, fly } = setup(t, redOnBoth(here, base, ['3.8']));
+    const file = await fly();
+    assert.deepEqual([file.status, file.ci], ['landed', { sha: FIX, alsoRedOnBase: ['3.8'], unchecked: ['3.8'] }]);
+    assert.match(world.named('comment')[0].detail.body, /Only the names match; the cause was not checked\./);
+    const [agent, , { flight, error }] = events.find(([, event]) => event === 'notes-failed');
+    assert.deepEqual([agent, flight, error.message], ['dispatcher', 'pr7-aaaaaaaa', 'HTTP 502']);
+  }
+});
+
+test('the Dispatcher asks for the notes of the base once for all flights', async (t) => {
+  const scenario = redOnBoth({ '3.8': [NO_PYTHON] }, { '3.8': [NO_PYTHON] });
+  scenario.notes['2'.repeat(40)] = scenario.notes[FIX];
+  const { world, newCrew } = setup(t, { ...scenario, fixChecks: [redOn('3.8')] });
+  const crew = newCrew();
+  for (const number of [7, 8]) assert.deepEqual((await crew.fly(flightOf(number))).ci.unchecked, []);
+  assert.deepEqual(world.named('notes').map(({ detail }) => detail.sha), [TIP, FIX, '2'.repeat(40)]);
+});
+
+test('a file of an older Redeye does not say which causes were checked, so the comment does not either', async (t) => {
+  const { root, world, fly } = setup(t, redOnBoth({ '3.8': [NO_PYTHON] }, { '3.8': [NO_PYTHON] }));
+  const { ci: { unchecked, ...ci }, ...file } = await fly();
+  assert.deepEqual(unchecked, []);
+  const dispatcher = createDispatcher({ ...world.parts, config: configOf(root), scrub: createScrub({ root }), effects: { note() {} } });
+  assert.equal((await dispatcher.comment({ ...file, ci })).status, 'landed');
+  assert.match(world.named('comment')[1].detail.body, /^GitHub's checks that are red on the fix are red on the base too: `3\.8`\.$/m);
 });
 
 test('a check that is red on the fix alone refuses the repair, and the next order names it', async (t) => {
@@ -798,8 +868,9 @@ test('a check that is red on the fix alone refuses the repair, and the next orde
   const [first] = file.repairs;
   assert.deepEqual([first.refusedBy, first.reasons], ['Dispatcher', ["GitHub's checks are red on the fix, but not on the base: lint."]]);
   assert.match(world.named('repair')[1].detail.order, /not on the base: lint\./);
-  assert.deepEqual(file.ci, { sha: '2'.repeat(40), alsoRedOnBase: [] });
+  assert.deepEqual(file.ci, { sha: '2'.repeat(40), alsoRedOnBase: [], unchecked: [] });
   assert.equal(world.named('comment').length, 1);
+  assert.equal(world.named('notes').length, 0, 'one check of its own is enough');
 });
 
 test('checks that stay red on the fix, or never finish, never land', async (t) => {
@@ -922,6 +993,13 @@ test('what the Reviewer and the checks say is scrubbed before it is cut short', 
 test('what GitHub says about two errors is scrubbed before it is cut short', async (t) => {
   const { why } = await flyWithNotes(t, { unit: [`${'x'.repeat(100)} ${TOKEN}`] }, { unit: [LEAKS[0]] }).fly();
   assert.match(why, /Here: x+ \*\*\*\. On main: reads ~\\app with \*\*\*\.$/);
+});
+
+test('two errors on the fix and the names of their jobs are scrubbed before they are cut short', async (t) => {
+  const says = (note) => Object.fromEntries(LEAKS.map((name) => [name, [note]]));
+  const { repairs } = await setup(t, redOnBoth(says(`${'x'.repeat(100)} ${TOKEN}`), says(LEAKS[0]))).fly();
+  const [reason] = repairs[0].reasons;
+  assert.match(reason, /^reads ~\\app with \*\*\* is red.+On the fix: x+ \*\*\*\. On main: reads ~\\app with \*\*\*\. For another reason too: x+ \*\*\*\.$/);
 });
 
 test('what Tirion says is scrubbed before it is cut short', async (t) => {

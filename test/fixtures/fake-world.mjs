@@ -72,6 +72,8 @@ const DEFAULTS = {
   fixChecks: [{ state: 'passed', failed: [], silent: [] }],
   // GitHub's checks of the author's commit. Those in `answered` gave a result.
   headChecks: { state: 'failed', failed: ['unit'], names: ['lint', 'unit'], answered: ['lint', 'unit'], silent: [] },
+  // Why jobs are red, as failureNotes tells it: by commit and then by name. An Error is thrown.
+  notes: {},
   // What each call of a model used, in millionths of a dollar.
   used: { navigate: 10_000, repair: 100_000, review: 10_000, announce: 10_000 },
 };
@@ -159,6 +161,10 @@ export function createWorld(root, scenario = {}, onCall = async () => {}) {
     checksFor: async (sha) =>
       (sha === TIP ? { state: 'failed', failed: plan.tipChecks, names: plan.tipChecks, answered: plan.tipChecks, silent: [] } : plan.headChecks),
     waitForChecks: (request) => act('checks', request, (turn) => ({ silent: [], ...planned('fixChecks')(turn) })),
+    failureNotes: ({ sha, names }) => act('notes', { sha, names }, () => {
+      const says = reply(plan.notes[sha] ?? {});
+      return new Map(names.map((name) => [name, says[name] ?? []]));
+    }),
     baseTip: async () => TIP,
     async isCurrent() {
       looks += 1;

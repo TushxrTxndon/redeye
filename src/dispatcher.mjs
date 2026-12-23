@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { createCauses } from './causes.mjs';
 import { end, go, noteRepair, refuse, remote } from './flight.mjs';
 import { describeCondition, describeIssue, fixPullRequest, landedComment, MAX_ISSUES, nameSome, oneLine, readReview } from './orders.mjs';
 import { addedTest } from './repairs.mjs';
@@ -44,7 +45,8 @@ function nothingVouches(silent) {
 }
 
 /** Applies the Reviewer's answer and publishes what it approved. Text is scrubbed before it is cut, or half a secret could slip through. */
-export function createDispatcher({ config, scrub, git, github, sonar, effects }) {
+export function createDispatcher({ config, scrub, log, git, github, sonar, effects }) {
+  const causes = createCauses({ agent: 'dispatcher', here: 'On the fix', baseBranch: config.target.base, scrub, log, github });
   const firstBranch = ({ id }) => `redeye/${id}`;
   // Not known before the first push, nor in the file of an older Redeye.
   const branchOf = ({ flight, fixBranch }) => fixBranch ?? firstBranch(flight);
@@ -120,26 +122,36 @@ export function createDispatcher({ config, scrub, git, github, sonar, effects })
   async function redOnBase() {
     const tip = await remote('GitHub', () => github.baseTip());
     const { failed } = await remote('GitHub', () => github.checksFor(tip));
-    return failed;
+    return { tip, failed };
   }
 
   /**
-   * Waits for GitHub's own checks of the fix. Only what is red on the base too may be red there, and what gave the author a
-   * result has to give one here too.
+   * Why checks that are red on the fix send it back, or null, and which of them were compared with the base by their name only.
+   * When one is red on the fix alone, nobody has to ask for the errors of the others.
+   */
+  async function judgeRed({ flight, fix }, failed) {
+    if (failed.length === 0) return { reason: null, unchecked: [] };
+    const base = await redOnBase();
+    const own = failed.filter((name) => !base.failed.includes(name));
+    if (own.length > 0) return { reason: `GitHub's checks are red on the fix, but not on the base: ${nameSome(scrub(own))}.` };
+    const jobs = await causes.compareJobs({ id: flight.id, sha: fix.sha, tip: base.tip, names: failed });
+    return { reason: causes.anotherReason(jobs), unchecked: jobs.filter(({ cause }) => !cause).map(({ name }) => name) };
+  }
+
+  /**
+   * Waits for GitHub's own checks of the fix. Only what is red on the base too, and not for another reason, may be red there,
+   * and what gave the author a result has to give one here too.
    */
   async function verify(file) {
     const { flight, fix } = file;
     const { names: expected, answered } = await remote('GitHub', () => github.checksFor(flight.sha));
     const { state, failed, silent } = await remote('GitHub', () => github.waitForChecks({ sha: fix.sha, expected }));
     if (state === 'timeout') return end(file, 'diverted', "GitHub's checks gave no verdict in time.");
-    const inherited = failed.length > 0 ? await redOnBase() : [];
-    const own = failed.filter((name) => !inherited.includes(name));
-    if (own.length > 0) {
-      return refuse(file, 'Dispatcher', [`GitHub's checks are red on the fix, but not on the base: ${nameSome(scrub(own))}.`]);
-    }
+    const { reason, unchecked } = await judgeRed(file, failed);
+    if (reason) return refuse(file, 'Dispatcher', [reason]);
     const lost = silent.filter(({ name }) => answered.includes(name));
     if (lost.length > 0) return end(file, 'diverted', nothingVouches(scrub(lost)));
-    return go(file, 'comment', { ci: { sha: fix.sha, alsoRedOnBase: failed } });
+    return go(file, 'comment', { ci: { sha: fix.sha, alsoRedOnBase: failed, unchecked } });
   }
 
   async function comment(file) {
