@@ -286,6 +286,50 @@ test('one large button plays the recording, and says how long it is', async () =
   assert.match(ids.length.textContent, /cannot play/);
 });
 
+/** The commands of a page, as far as the copy button touches them. `clipboard` is what the browser offers, if anything. */
+function commands(clipboard) {
+  const code = Object.assign(element('black a.py && git push'), { after(...nodes) { this.next = nodes; } });
+  code.dataset.command = 'PR 6';
+  const timers = [];
+  const picked = [];
+  const window = {
+    navigator: { clipboard }, getSelection: () => ({ selectAllChildren: (node) => picked.push(node) }),
+    setTimeout: (callback) => timers.push(callback), clearTimeout: (id) => { timers[id - 1] = null; },
+  };
+  const ids = { questions: element('', { '[data-command]': code }) };
+  startPage({ getElementById: (id) => ids[id] ?? null, createElement: (tag) => Object.assign(element(), { tag }) }, window);
+  const [button, status] = code.next;
+  const click = async () => {
+    button.fire('click');
+    await new Promise((resolve) => { setImmediate(resolve); });
+  };
+  return { code, button, status, timers, picked, click };
+}
+
+test('a command gets a button that copies it, says so for a moment and tells a screen reader', async () => {
+  const copied = [];
+  const { code, button, status, timers, picked, click } = commands({ writeText: async (text) => { copied.push(text); } });
+  assert.deepEqual([button.tag, button.type, button.textContent], ['button', 'button', 'Copy the command']);
+  assert.equal(button.attributes['aria-label'], 'Copy the command for PR 6');
+  assert.deepEqual([status.attributes.role, status.textContent, copied], ['status', '', []], 'nothing is copied without a click');
+  await click();
+  assert.deepEqual([copied, button.textContent, status.textContent], [[code.textContent], 'Copied', 'Copied the command for PR 6.']);
+  await click();
+  assert.equal(timers[0], null, 'a second click starts the moment again');
+  timers[1]();
+  assert.deepEqual([button.textContent, status.textContent, picked.length], ['Copy the command', '', 0]);
+});
+
+test('without the clipboard the command is selected instead', async () => {
+  for (const clipboard of [undefined, { writeText: () => Promise.reject(new Error('not allowed')) }]) {
+    const { code, button, status, picked, click } = commands(clipboard);
+    await click();
+    assert.deepEqual(picked, [code]);
+    assert.equal(button.textContent, 'Selected, copy it now');
+    assert.match(status.textContent, /The command for PR 6 is selected/);
+  }
+});
+
 test('printing unfolds the cards', () => {
   const page = open();
   page.window.fire('beforeprint');

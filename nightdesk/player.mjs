@@ -164,9 +164,51 @@ export function startPlayer(document, window) {
   wake();
 }
 
-/** A night without a log has nothing to replay, and one without a recording nothing to hear. */
+const COPIED_MS = 2000;
+
+/** A button behind a command that copies it. Where the browser does not let a page do that, it selects the text instead. */
+function addCopyButton(document, window, code) {
+  const name = 'Copy the command';
+  const about = code.dataset.command;
+  const [button, status] = ['button', 'span'].map((tag) => document.createElement(tag));
+  let timer;
+
+  function show(word, spoken) {
+    button.textContent = word;
+    status.textContent = spoken;
+  }
+
+  async function copy() {
+    window.clearTimeout(timer);
+    try {
+      await window.navigator.clipboard.writeText(code.textContent);
+      show('Copied', `Copied the command for ${about}.`);
+    } catch {
+      window.getSelection().selectAllChildren(code);
+      show('Selected, copy it now', `The command for ${about} is selected. Copy it with the keyboard.`);
+    }
+    timer = window.setTimeout(() => show(name, ''), COPIED_MS);
+  }
+
+  button.type = 'button';
+  button.className = 'copy';
+  button.setAttribute('aria-label', `${name} for ${about}`);
+  status.className = 'hidden';
+  status.setAttribute('role', 'status'); // read out politely, without taking the focus from the button
+  show(name, '');
+  button.addEventListener('click', copy);
+  code.after(button, status);
+}
+
+function startCopying(document, window) {
+  const commands = document.getElementById('questions')?.querySelectorAll('[data-command]') ?? [];
+  for (const code of commands) addCopyButton(document, window, code);
+}
+
+/** A night without a log has nothing to replay, one without a recording nothing to hear, and one without a command nothing to copy. */
 export function startPage(document, window) {
   startListening(document);
+  startCopying(document, window);
   if (document.getElementById('night')) startPlayer(document, window);
 }
 

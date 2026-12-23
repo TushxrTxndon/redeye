@@ -5,6 +5,7 @@ import { fieldText, signsOf } from './field.mjs';
 import { headlineFor } from './headline.mjs';
 import { tellMoments } from './moments.mjs';
 import { placeFor } from './places.mjs';
+import { questionsOf, sublineOf } from './questions.mjs';
 import { recordsOf } from './records.mjs';
 import { boardAt, clock, lengthOf, span } from './replay.mjs';
 import { fourRuns } from './runs.mjs';
@@ -264,6 +265,23 @@ function undecidedOf(flights) {
   return [...Map.groupBy(undecided, ({ action }) => action.line)].map(([line, group]) => ({ line, label: group[0].action.label, flights: group }));
 }
 
+/** The questions with the flights of the page. `flights` stand in the order of `results`. A case that has nothing of its own to say is told by its reason. */
+function askedOf(results, flights, repo) {
+  const shownFor = new Map(results.map((result, index) => [result, flights[index]]));
+  return questionsOf(results, { repo }).map((question) => ({
+    ...question,
+    flights: question.flights.map(({ result, said, also, paths, command }) => {
+      const flight = shownFor.get(result);
+      return { flight, said: said || (paths.length === 0 ? flight.action.line : ''), also, paths, command };
+    }),
+  }));
+}
+
+/** What stands under the headline, or '' where the headline has said it all. */
+function underHeadline(headline, counts, questions) {
+  return counts.red === 0 || headline.includes('Nobody has to get up') ? '' : sublineOf(counts, questions);
+}
+
 /** Older flights of pull requests that flew again, except those that have a ticket. */
 const earlierOf = (flights, shown) => flights.filter((flight) => flight.place !== 'gate' && !shown.has(flight));
 
@@ -300,14 +318,14 @@ export function describeNight(night) {
   const booked = flightsOf(night, rows, unfinished, moments);
   const flights = inBoardOrder(booked, rows);
   const names = new Map(flights.map(({ id, pr }) => [id, pr.text]));
-  const decision = decide({ shift, results: [...results, ...unfinished.map(({ result }) => result)] });
-  const labels = decision.actions.map(({ label }) => label);
-  const toDos = booked.filter(({ isNewest, action }) => isNewest && action?.needs)
-    .toSorted((a, b) => labels.indexOf(a.action.label) - labels.indexOf(b.action.label));
-  const [reviews, needs] = [toDos.filter(({ place }) => place === 'gate'), toDos.filter(({ place }) => place !== 'gate')];
+  const all = [...results, ...unfinished.map(({ result }) => result)];
+  const decision = decide({ shift, results: all });
+  const reviews = booked.filter(({ isNewest, action, place }) => isNewest && action?.needs && place === 'gate');
+  const questions = askedOf(all, booked, shift.repo);
+  const asked = questions.flatMap((question) => question.flights.map(({ flight }) => flight));
   const stops = stopsOf(decision, booked, shift);
   const undecided = undecidedOf(flights);
-  const earlier = earlierOf(flights, new Set([...needs, ...[...stops, ...undecided].flatMap((group) => group.flights)]));
+  const earlier = earlierOf(flights, new Set([...asked, ...[...stops, ...undecided].flatMap((group) => group.flights)]));
   const headline = headlineFor(decision, reviews.length);
   const announcement = announcementOf(night, decision, headline);
   const { counts } = decision;
@@ -317,8 +335,8 @@ export function describeNight(night) {
     recording: announcement.recording,
     seconds: night.seconds,
     isWatch: shift.command === 'watch' && Number.isFinite(Date.parse(shift.finishedAt)),
-    headline,
-    counts, signs, stops, undecided, earlier, needs, reviews,
+    headline, subline: underHeadline(headline, counts, questions),
+    counts, signs, stops, undecided, earlier, questions, reviews,
     fieldText: fieldText({ flights, counts, signs, reviews: reviews.length }),
     records: recordsOf({ flights, stops, moments }),
     kills: killsText(night.kills),

@@ -2,10 +2,10 @@ import { boardSection, controls } from './board.mjs';
 import { card, innerCard, refusalBox } from './card.mjs';
 import { drawField } from './field.mjs';
 import { unbroken } from './headline.mjs';
-import { findingList, link, list, section, stamps } from './parts.mjs';
+import { findingList, link, list, section } from './parts.mjs';
 import { passOf } from './pass.mjs';
 import { playTime } from './replay.mjs';
-import { count, html } from './text.mjs';
+import { clip, count, html, sentence } from './text.mjs';
 
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'";
 
@@ -39,7 +39,8 @@ ${body}
 /** The headline over the sky, the picture, and what moves it. */
 const hero = (night) => html`<figure class="field"><div class="stage"><div class="masthead">
 <p>Redeye, ${night.repo}, <time${night.time.iso && html` datetime="${night.time.iso}"`}>${night.time.day}, ${night.time.hours}</time></p>
-<h1>${unbroken(night.headline)}</h1></div>
+<h1>${unbroken(night.headline)}</h1>
+${night.subline && html`<p class="subline">${unbroken(night.subline)}</p>`}</div>
 ${drawField(night)}</div>
 ${controls(night)}<figcaption id="field-text">${night.fieldText}</figcaption></figure>
 `;
@@ -47,29 +48,36 @@ ${controls(night)}<figcaption id="field-text">${night.fieldText}</figcaption></f
 const seeIt = (refused) => html`<details class="see"><summary>See it</summary>
 ${refusalBox(refused, false)}</details>`;
 
-function needsItem(flight) {
-  const { action, pr, fix, anchor, story, runs, repairs, isRefused } = flight;
-  return html`<li id="${anchor}" data-needs="${action.label}"><div><p class="result"><strong class="label">${action.label}</strong> ${link(pr)}: ${action.line}</p>${findingList(action.findings)}</div>
-<div class="more"><p class="story">${story}</p>
-${stamps(runs)}
-${fix && html`<p>${link(fix)}</p>`}<div class="looks">${isRefused && seeIt(repairs.at(-1).refused)}${innerCard(flight)}</div></div></li>
+/** The command to copy or, where none is safe to copy, the names of the files. The script puts a button behind it. */
+function commandLine({ flight, command, paths }) {
+  if (command) return html`<p class="take"><code class="command" data-command="${flight.pr.text}">${command}</code></p>\n`;
+  return paths.length > 0 && html`<p>In ${paths.map((path) => clip(path, 100)).join(', ')}.</p>\n`;
+}
+
+function caseItem(asked) {
+  const { flight, said, also } = asked;
+  const { action, pr, fix, title, anchor, story, repairs, isRefused } = flight;
+  const first = html`${said !== action.line && html`<p>${action.line}</p>\n`}<p class="story">${story}</p>\n`;
+  return html`<li id="${anchor}" data-needs="${action.label}"><p class="result">${link(pr)}: ${title}${fix && html` (${link(fix)})`}</p>
+${said && html`<p>${said}</p>\n`}${findingList(action.findings)}${also.length > 0 && html`<p class="dim">Also: ${sentence(also.join('; '))}</p>\n`}${commandLine(asked)}<div class="looks">${isRefused && seeIt(repairs.at(-1).refused)}${innerCard(flight, first)}</div></li>
 `;
 }
 
-const HINTS = new Map([
-  ['Decide', 'Decide: Redeye had a repair, and a rule stopped it. Take it from there, or ask the author.'],
-  ['Look', 'Look: Redeye has no repair to show. Start with the reason given.'],
-]);
+// The kinds are words of nightdesk/questions.mjs, never of a pull request.
+const questionItem = ({ kind, title, text, flights }) => html`<li data-kind="${kind}"><div class="question"><h3>${title}</h3>
+<p class="dim">${count(flights.length, 'PR')}</p>
+<p>${text}</p></div>
+<ul class="needs">${flights.map(caseItem)}</ul></li>
+`;
 
 const reviewItem = ({ pr, fix, anchor }) => html`<span data-needs="Review"><a href="#${anchor}">${pr.text}</a>${fix && html` (${link(fix)})`}</span>`;
 
-function needsSection({ needs, reviews, earlier }) {
-  const labels = new Set(needs.map(({ action }) => action.label));
-  const hints = [...HINTS].filter(([label]) => labels.has(label)).map(([, hint]) => html`<p class="hint">${hint}</p>\n`);
+function needsSection({ questions, reviews, earlier }) {
+  const title = questions.length > 0 ? `Needs you: ${count(questions.length, 'question')}` : 'Needs you';
   const drafts = reviews.length > 0 && html`<p class="drafts"><strong class="label">Review</strong> ${reviews.length === 1 ? 'One repair is' : `${reviews.length} repairs are`} waiting as a draft for your eyes: ${reviews.map((flight, index) => html`${index > 0 && html`, `}${reviewItem(flight)}`)}.</p>\n`;
   const none = reviews.length === 0 && html`<p>Nothing needs you. Finish the coffee first.</p>`;
   const before = earlier.length > 0 && html`<h3>Earlier flights of pull requests that flew again</h3>\n${earlier.map(card)}`;
-  return section('needs', 'Needs you', html`${needs.length > 0 ? html`${hints}<ul class="needs">${needs.map(needsItem)}</ul>` : none}
+  return section('needs', title, html`${questions.length > 0 ? html`<ol class="questions" id="questions">${questions.map(questionItem)}</ol>` : none}
 ${drafts}${before}`, true);
 }
 
@@ -184,6 +192,10 @@ function aboutText({ signs, repo, time }) {
   return `${numbers.join(' ')} Redeye on ${repo}, ${time.day}. Nothing was merged.`;
 }
 
+/** Something to replay, to hear or to copy. */
+const hasScript = ({ moments, recording, questions }) =>
+  moments.length > 0 || Boolean(recording) || questions.some(({ flights }) => flights.some(({ command }) => command));
+
 /** The page of one night. `night` and `others` come from `describeNight`. */
 export function nightPage(night, others, root) {
   const body = html`<a class="skip" href="#needs">Skip the picture</a>
@@ -193,7 +205,7 @@ ${needsSection(night)}${boardSection(night)}${repairedSection(night, root)}${the
 </div></main>`;
   return frame({
     title: `${night.headline} Redeye, ${night.repo}, ${night.time.day}`, headline: night.headline, about: aboutText(night), root,
-    sample: night.sample, script: night.moments.length > 0 || Boolean(night.recording), body,
+    sample: night.sample, script: hasScript(night), body,
   });
 }
 

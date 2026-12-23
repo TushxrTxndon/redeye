@@ -44,9 +44,9 @@ function facts(flight) {
   return html`<dl>${all.filter(Boolean).map(([name, value]) => html`<div><dt>${name}</dt><dd>${value}</dd></div>\n`)}</dl>`;
 }
 
-/** The record of a flight that already has a place of its own on the page. */
-export const innerCard = (flight) => html`<details class="card"><summary>How we know<span class="hidden">, ${flight.pr.text}</span></summary>
-${facts(flight)}</details>
+/** The record of a flight that already has a place of its own on the page. `first` is what a reader needs before the facts. */
+export const innerCard = (flight, first = false) => html`<details class="card"><summary>How we know<span class="hidden">, ${flight.pr.text}</span></summary>
+${first}${facts(flight)}</details>
 `;
 
 /** A flight that is one line in a list until somebody opens it. */

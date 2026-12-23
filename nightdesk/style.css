@@ -28,6 +28,7 @@ a:hover { background: var(--yellow); color: var(--ink); }
 .masthead { position: absolute; z-index: 1; left: 3.75%; top: 3.2%; width: 43%; color: var(--white); pointer-events: none; }
 .masthead p { font-size: clamp(.8rem, 1.2cqw, 1.2rem); line-height: 1.4; }
 .masthead h1 { margin-top: .12em; font-size: 3.4cqw; line-height: 1.07; letter-spacing: -.025em; text-wrap: balance; }
+.masthead .subline { margin-top: .5em; font-size: 1.6cqw; font-weight: 700; line-height: 1.3; text-wrap: balance; }
 .crop { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--plain); font-weight: 700; }
 .crop-tall { display: none; }
 .stop-night { stop-color: var(--night); }
@@ -91,7 +92,7 @@ h2 { margin-bottom: 1.1rem; font-size: clamp(1.7rem, 3.4vw, 2.6rem); line-height
 .plate-title { width: fit-content; padding: .18em .5em .22em; border-radius: 4px; background: var(--yellow); }
 h3 { margin: 0 0 .5rem; font-size: 1.3rem; line-height: 1.3; }
 p, li, blockquote, .part > ul { max-width: 62ch; }
-.part > :is(.needs, .records) > li { max-width: none; }
+.part > .records > li { max-width: none; }
 p + p { margin-top: .75rem; }
 ul, ol { padding-left: 1.25rem; }
 li { margin: .4rem 0; }
@@ -102,14 +103,22 @@ summary::marker { color: var(--violet); }
 :is(.pass, .card, .needs > li, .stop, .part) { scroll-margin-top: 1.5rem; }
 :is(.pass, .card, .needs > li):target { outline: 4px solid var(--yellow); outline-offset: 6px; }
 
-.hint { color: var(--violet); }
-.needs { max-width: none; margin-top: 1.5rem; padding: 0; list-style: none; }
-.part > .needs { max-width: none; }
-.part > .needs > li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: .5rem 3rem; margin: 0; padding: .8rem 0 .5rem; border-top: 2px solid var(--ink); }
-.needs .runs { margin: .55rem 0 .4rem; }
+.questions { padding: 0; list-style: none; counter-reset: question; }
+.questions > li { display: grid; grid-template-columns: 2.5rem minmax(0, 4fr) minmax(0, 8fr); gap: .5rem 1.5rem; max-width: none; margin: 0; padding: 1.1rem 0; border-top: 2px solid var(--ink); counter-increment: question; }
+.questions > li::before { content: counter(question); font: 700 2.4rem/1 var(--mono); }
+.questions h3 { margin-bottom: .25rem; }
+.needs { padding: 0; list-style: none; }
+.needs > li { max-width: none; margin: 0; padding: .6rem 0 .3rem; }
+.needs > li:first-child { padding-top: 0; }
+.needs > li + li { border-top: 1px solid var(--violet); }
+.needs p { margin-top: 0; }
+.needs .result { max-width: none; font-weight: 700; }
 .needs .looks summary { padding: .25rem 0; }
-.needs .result { font-size: 1.2rem; line-height: 1.5; }
-.result .label, .drafts .label { display: inline-block; margin-right: .35rem; padding: 0 .45em; background: var(--ink); color: var(--yellow); }
+.take { display: flex; flex-wrap: wrap; gap: .5rem; align-items: stretch; max-width: none; padding: .3rem 0; }
+/* One click selects all of it, also without the script. */
+.command { flex: 1 1 20rem; min-width: 0; padding: .5rem .75rem; background: var(--white); font: 700 .9rem/1.5 var(--mono); user-select: all; }
+.copy { min-width: 12.5rem; min-height: 2.75rem; padding: .4rem .9rem; font-size: 1rem; }
+.drafts .label { display: inline-block; margin-right: .35rem; padding: 0 .45em; background: var(--ink); color: var(--yellow); }
 .drafts { margin-top: 1.25rem; }
 .drafts a { white-space: nowrap; }
 
@@ -238,13 +247,16 @@ audio { width: 100%; }
   .crop-tall { display: block; }
   .masthead { left: 4%; top: 1.1rem; width: 92%; }
   .masthead h1 { font-size: 9.2cqw; }
+  .masthead .subline { font-size: 4.6cqw; }
   .pass { grid-template-columns: minmax(0, 1fr); }
   .stub { border-top: 3px dashed var(--paper); border-left: 0; }
   .stub::before, .stub::after { top: -.95rem; bottom: auto; }
   .stub::before { left: -.8rem; }
   .stub::after { right: -.8rem; left: auto; }
   .stub dl { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 .75rem; }
-  .slim, .more-passes, .part > .needs > li, .part > .records, .flights { grid-template-columns: minmax(0, 1fr); }
+  .slim, .more-passes, .part > .records, .flights { grid-template-columns: minmax(0, 1fr); }
+  .questions > li { grid-template-columns: 2rem minmax(0, 1fr); gap: .5rem .75rem; }
+  .questions .needs { grid-column: 1 / -1; }
   table, caption, tbody { display: block; }
   thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1rem; padding: .6rem 1rem; border-top: 1px solid #39415f; }
@@ -270,7 +282,6 @@ audio { width: 100%; }
   .part { margin-top: 2.2rem; }
   .part > .records > li { padding: .5rem 0; }
   .part > ul > li { margin-bottom: .5rem; }
-  .needs .result { font-size: 1.0625rem; }
   .ticket { padding: 1rem; }
   .stub { padding: 1rem; }
   .stub dd { font-size: 1.1rem; }
@@ -283,14 +294,14 @@ audio { width: 100%; }
 @media print {
   html { background: none; }
   body { font-size: 9.5pt; }
-  .skip, #controls, .player { display: none; }
+  .skip, #controls, .player, .copy { display: none; }
   figcaption { margin-top: .5rem; }
   .stage { max-width: none; }
   .day { padding: 0; }
   .part { margin-top: 1.5rem; }
   h2, h3 { break-after: avoid; }
   .plate-title { padding: 0; background: none; }
-  .result .label, .drafts .label { padding: 0; background: none; color: inherit; }
+  .drafts .label { padding: 0; background: none; color: inherit; }
   .part .hall, caption { background: none; color: inherit; }
   .flap, .flap[data-tone] { min-width: 0; background: none; color: inherit; letter-spacing: 0; }
   .holder, thead th { color: inherit; }
@@ -299,4 +310,7 @@ audio { width: 100%; }
   .button { border: 1px solid; }
   details::details-content { display: block; content-visibility: visible; }
   tr, li, .stub, .card dl > div { break-inside: avoid; }
+  /* A question and its cases are longer than a sheet. */
+  .questions > li { display: block; }
+  .questions > li, .needs > li { break-inside: auto; }
 }

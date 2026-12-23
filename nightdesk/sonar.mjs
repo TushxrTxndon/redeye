@@ -68,7 +68,15 @@ function knownWords(condition) {
   return AMOUNTS.has(key) && isBound('GT') ? amountWords(AMOUNTS.get(key), facts) : null;
 }
 
-const conditionWords = (condition) => knownWords(condition) ?? asRecorded(condition);
+export const conditionWords = (condition) => knownWords(condition) ?? asRecorded(condition);
+
+/** A refused share of tested lines in few words. */
+export function coverageWords(condition) {
+  const [actual, threshold] = [numberIn(condition.actual), numberIn(condition.threshold)];
+  const share = Number.isNaN(actual) ? 'The tested share is not recorded' : `${short(actual, threshold)}% tested`;
+  const limit = Number.isNaN(threshold) ? 'the limit is not recorded' : `${threshold}% needed`;
+  return `${share}, ${limit}`;
+}
 
 const withoutComma = (text) => (text.endsWith(',') ? text.slice(0, -1) : text);
 
