@@ -116,7 +116,7 @@ function cardAt(top) {
 /** A page of 4000 with acts at 1000, 2000 and 3000 in a window of 800. */
 function open({ still = false } = {}) {
   const [listeners, frames, watched] = [{}, [], new Set()];
-  const plane = { style: {} };
+  const plane = { style: { setProperty(name, value) { this[name] = value; } } };
   const path = { hidden: true, clientHeight: 400, querySelector: () => plane };
   const cards = [cardAt(500), cardAt(2000), cardAt(3000)];
   const window = {
@@ -145,7 +145,7 @@ function open({ still = false } = {}) {
     frames.shift()();
     return plane.style.transform;
   };
-  return { path, cards, watched, window, frames, scroll };
+  return { path, plane, cards, watched, window, frames, scroll };
 }
 
 test('the plane flies down with the page, and stands still for a reader who wants no motion', () => {
@@ -156,6 +156,23 @@ test('the plane flies down with the page, and stands still for a reader who want
   const still = open({ still: true });
   still.frames.shift()();
   assert.deepEqual([0, 1600].map(still.scroll), ['translateY(400px)', 'translateY(400px)']);
+});
+
+test('the nose of the plane points where the reader scrolls, and a tremble does not turn it', () => {
+  const page = open();
+  page.frames.shift()();
+  const noseAt = (y) => {
+    page.scroll(y);
+    return page.plane.style['--nose'];
+  };
+  assert.deepEqual([100, 99, 100, 100].map((y) => noseAt(y)), ['0deg', '0deg', '0deg', '0deg'], 'less than 2 px, and a stop');
+  assert.deepEqual([98, 99, 98].map((y) => noseAt(y)), ['180deg', '180deg', '180deg']);
+  assert.deepEqual([99, 100].map((y) => noseAt(y)), ['180deg', '0deg'], 'small steps add up');
+  assert.deepEqual([3200, 3230, 3200].map((y) => noseAt(y)), ['0deg', '0deg', '0deg'], 'the page springs back at its end');
+  assert.equal(page.scroll(1600), 'translateY(200px)', 'the turn does not touch the position');
+  assert.match(style, /\.path-plane path \{ rotate: var\(--nose, 0deg\);/);
+  assert.match(style, /@media screen and \(prefers-reduced-motion: no-preference\) \{\n {2}\.path-plane path \{ transition: rotate \.25s/);
+  assert.equal(style.split('transition: rotate').length, 2, 'no transition outside of that');
 });
 
 test('a card slides in once when it is seen, and one that is in the window already stands there', () => {

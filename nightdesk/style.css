@@ -396,7 +396,11 @@ input[type="range"] { flex: 1; min-width: 0; height: 3rem; accent-color: var(--v
   .flight-path a:is(:hover, :focus-visible)::after { opacity: 1; }
   .path-plane { position: absolute; left: -.2rem; top: -.8rem; width: 1.6rem; height: 1.6rem; overflow: visible; }
   .briefing:has(~ .flight-path:not([hidden])) { padding-right: 1.9rem; }
-  .path-plane path { fill: var(--white); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
+  /* The script moves the svg and sets --nose; only the drawing in it turns, around the middle of the view box. */
+  .path-plane path { rotate: var(--nose, 0deg); fill: var(--white); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .path-plane path { transition: rotate .25s ease-out; }
 }
 
 h2 { margin-bottom: .8rem; font-size: clamp(1.5rem, 2.8vw, 2.1rem); line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; }

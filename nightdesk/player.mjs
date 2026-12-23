@@ -360,13 +360,23 @@ export function pathAt(points, y) {
   return (next - 1 + (y - from) / (points[next] - from)) / (points.length - 1);
 }
 
-/** The small plane at the edge flies down as the reader scrolls. Without motion it stands at the end of its way. */
+const TURN_FROM = 2; // px: a smaller movement does not turn the plane
+
+/** The small plane at the edge flies along as the reader scrolls, its nose in the direction of the scrolling. Without motion it stands at the end of its way. */
 function startFlightPath(document, window) {
   const path = document.getElementById('flight-path');
   const plane = path.querySelector('.path-plane');
   const acts = [...document.querySelectorAll('.act')];
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let isAsked = false;
+  let turnedAt = window.scrollY;
+
+  /** Small steps add up, because `turnedAt` stays where it is until they are worth a turn. */
+  function turn(y) {
+    if (Math.abs(y - turnedAt) < TURN_FROM) return;
+    plane.style.setProperty('--nose', y > turnedAt ? '0deg' : '180deg');
+    turnedAt = y;
+  }
 
   function draw() {
     isAsked = false;
@@ -377,6 +387,7 @@ function startFlightPath(document, window) {
     const points = [0, ...acts.map((act) => act.getBoundingClientRect().top + window.scrollY), height];
     const part = motion.matches ? 1 : pathAt(points, y);
     plane.style.transform = `translateY(${Math.round(part * path.clientHeight)}px)`;
+    turn(Math.max(0, Math.min(window.scrollY, room))); // a page that springs back at its end does not turn the plane
   }
 
   function ask() {
