@@ -14,6 +14,10 @@ Redeye does that overnight. It works through a repository's red pull requests, f
 Tirion repair the ones that are really broken, and proves each repair with the tests and SonarQube. In the morning there are
 draft pull requests to look at and one report that says what needs you. A person merges.
 
+<!-- night:start -->
+
+<!-- night:end -->
+
 [Morning reports](https://tushxrtxndon.github.io/redeye/), where the night plays again · [For judges](docs/JUDGES.md) · [Evidence for each claim](docs/EVIDENCE.md) · [What it may not do](docs/TRUST.md) · [How Tirion built it](docs/TIRION.md)
 
 ## Does it qualify?
@@ -139,6 +143,7 @@ If Redeye dies at night, `npm run night` starts it again, and it goes on after t
 - `npm run blackbox` checks a recorded night against the public records of GitHub and SonarQube.
 - `npm run eval` scores a recorded night against the answer key.
 - `npm run nightdesk` builds the report site in `site/` from the nights in `runs/`.
+- `npm run results` prints the result of a recorded night as Markdown, and `npm run results -- --write` puts it into this file.
 
 ## How it was built
 

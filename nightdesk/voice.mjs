@@ -66,6 +66,17 @@ function readSpeech(file) {
   return { data, rate };
 }
 
+/** How long a WAV file plays, or null when it does not say so. */
+export function wavSeconds(file) {
+  try {
+    const chunks = chunksOf(file);
+    const seconds = chunks.get('data').length / chunks.get('fmt ').readUInt32LE(8);
+    return Number.isFinite(seconds) ? seconds : null;
+  } catch {
+    return null;
+  }
+}
+
 function tone({ hertz, seconds }, rate) {
   const samples = Buffer.alloc(Math.round(seconds * rate) * SAMPLE_BYTES);
   for (let at = 0; at < samples.length; at += SAMPLE_BYTES) {

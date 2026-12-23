@@ -1,5 +1,7 @@
 import { plainly } from '../src/decisions.mjs';
-import { span } from './replay.mjs';
+import { placeFor } from './places.mjs';
+import { clock, span } from './replay.mjs';
+import { inOneLine, tellSonar } from './sonar.mjs';
 import { clip, count, listOf, sentence } from './text.mjs';
 import { stepWords, wordFor } from './words.mjs';
 
@@ -9,6 +11,8 @@ const BEAT = { note: 150, status: 700, loud: 2500, longest: 2500 };
 
 const said = (value) => clip(typeof value === 'object' ? JSON.stringify(value) : value);
 const because = (text, reason) => sentence(reason ? `${text}: ${reason}` : text);
+const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+const plain = (text) => clip(inOneLine(tellSonar(typeof text === 'object' ? said(text) : text)), 900);
 const nameOf = (event) => clip(event.agent, 60) || 'unnamed step';
 
 /** What each flight in the air was doing when the log broke off, and every step it had finished. */
@@ -27,25 +31,48 @@ function inTheAir(events) {
   return [...air].map(([flight, last]) => ({ flight, ...last, finished: finished.get(flight) ?? new Set() }));
 }
 
-/** How a flight went on after a cut, or '' when the log does not show it. */
+/** How a flight went on after a cut, as { note, short }, or null when the log does not show it. `short` ends a sentence. */
 function wentOn({ flight, step, open, finished }, after) {
   const first = after.find((event) => event.event === 'step-start' && event.flight === flight)?.agent;
-  if (!first) return '';
-  const name = clip(first, 60);
-  if (open && first === step) return `${name} was cut off half-way and started again, no finished step was repeated.`;
-  if (finished.has(first)) return `It went on with ${name}, which had been finished before.`;
-  return `It went on with ${name}, no finished step was repeated.`;
+  if (!first) return null;
+  const name = stepWords(first).called;
+  if (open && first === step) {
+    return { note: `${capital(name)} was cut off half-way and started again, no finished step was repeated.`, short: `${name}, cut off half-way, started again` };
+  }
+  if (finished.has(first)) return { note: `It went on with ${name}, which had been finished before.`, short: `it went on with ${name}, which had been finished before` };
+  return { note: `It went on with ${name}, no finished step was repeated.`, short: `it went on with ${name}` };
+}
+
+/** The kill of the watchman that this restart came from, or undefined when nobody had planned it. */
+function killBefore({ events, index, kills, time }) {
+  const last = events.slice(0, index).findLast((event) => event.event === 'shift-resume');
+  const since = Date.parse(last?.at) || 0;
+  return kills.findLast(({ at }) => at > since && at <= time);
+}
+
+function cutWords(cut, kill) {
+  if (kill) return `Planned power cut. The watchman pulled the plug at ${clock(kill.at)}, to test the restart. It had set the time before: ${clock(kill.plannedAt)}.`;
+  return cut.length > 0 ? 'Power cut.' : 'Restart.';
+}
+
+/** The restart in one sentence, for the moment in which the field is dark: planned or not, how long, and what went on. */
+function cutCaption({ cut, kill, gap, went }) {
+  const unplanned = cut.length > 0 ? 'Power cut, not planned as far as the record shows' : 'Restart, not planned as far as the record shows';
+  const unseen = cut.length > 0 ? 'the log does not show what went on' : 'no flight was in the air';
+  return `${kill ? 'Planned power cut' : unplanned}: Redeye was back ${span(gap)} after the last line in the log, and ${went[0]?.short ?? unseen}.`;
 }
 
 /** The log has no line for the cut itself, only the last line before it and the first one after it. */
-function restart(event, { events, index, gap }) {
+function restart(event, { events, index, gap, kills, time }) {
   const later = events.slice(index + 1);
   const end = later.findIndex((other) => other.event === 'shift-resume');
   const after = end === -1 ? later : later.slice(0, end);
   const cut = inTheAir(events.slice(0, index));
   const back = `Back ${span(gap)} after the last line in the log.`;
-  const facts = cut.map((flight) => wentOn(flight, after)).filter(Boolean);
-  return { note: [cut.length > 0 ? 'Power cut.' : 'Restart.', back, ...facts].join(' '), loud: true, trouble: 'restart' };
+  const went = cut.map((flight) => wentOn(flight, after)).filter(Boolean);
+  const kill = killBefore({ events, index, kills, time });
+  const note = [cutWords(cut, kill), back, ...went.map((flight) => flight.note)].join(' ');
+  return { note, caption: cutCaption({ cut, kill, gap, went }), loud: true, trouble: 'restart', kill, back: gap, hit: clip(cut[0]?.flight, 100) };
 }
 
 function stepDone(event) {
@@ -58,14 +85,17 @@ function stepDone(event) {
 /** The role in the name of a step: `inspector-head` is work of the Inspector. */
 function roleIn(step) {
   const [role] = clip(step, 40).split('-');
-  return role.charAt(0).toUpperCase() + role.slice(1);
+  return capital(role);
 }
+
+/** Who did not answer. An agent has the name of its role, and only a step has a hyphen in its name. */
+const roleOf = (event) => (/^[a-z]{1,40}$/.test(event.agent) ? `the ${roleIn(event.agent)}` : nameOf(event));
 
 /** Until the first hand-over only the steps tell who has the flight; from then on the hand-overs do. */
 function stepStart(event, { handed }) {
   const { during, doing } = stepWords(event.agent);
   const holder = handed.has(clip(event.flight, 100)) ? undefined : roleIn(event.agent);
-  return { note: sentence(doing), holder, ...(during && { status: during, tone: '' }) };
+  return { note: sentence(doing), holder, place: 'work', ...(during && { status: during, tone: '' }) };
 }
 
 function handedOver({ from, to, attempt, what }) {
@@ -75,7 +105,7 @@ function handedOver({ from, to, attempt, what }) {
     what: sentence(said(what ?? '')) || 'The log does not say what.',
     attempt: Number.isInteger(attempt) ? attempt : 0,
   };
-  return { note: `${relay.route}: ${relay.what}`, holder: taker || undefined, relay };
+  return { note: `${relay.route}: ${sentence(plain(what ?? '')) || relay.what}`, holder: taker || undefined, relay };
 }
 
 function announced({ headline, handover }) {
@@ -93,12 +123,12 @@ function morningTold({ voice, discord }) {
 
 function booked({ checks }) {
   const names = listOf(checks).map((name) => clip(name, 60)).join(', ');
-  return { status: 'Booked', tone: 'on-time', note: because('Booked', names && `red checks ${names}`) };
+  return { status: 'Booked', tone: 'on-time', place: 'approach', note: because('Booked', names && `red checks ${names}`) };
 }
 
 function done({ status, why }) {
   const word = wordFor(status);
-  return { ...word, holder: '', note: because(word.status, plainly(said(why))) };
+  return { ...word, holder: '', place: placeFor(word.tone), note: because(word.status, plainly(plain(why))) };
 }
 
 const repairName = ({ attempt }) => `repair ${said(attempt) || 'without a number'}`;
@@ -112,8 +142,8 @@ const TELL = new Map([
   ['nothing-to-do', ({ why }) => ({ note: because('Nothing to do', said(why)) })],
   ['poll-failed', ({ error }) => ({ note: because('GitHub did not answer', said(error)), trouble: 'poll' })],
   ['flight-booked', booked],
-  ['flight-start', ({ resumes }) => ({ status: 'Boarding', tone: '', note: resumes > 0 ? 'Going on where it stopped.' : 'Boarding.' })],
-  ['flight-waits', ({ error }) => ({ status: 'Waiting', tone: 'turbulence', note: because('Has to wait', said(error)), trouble: 'wait' })],
+  ['flight-start', ({ resumes }) => ({ status: 'Boarding', tone: '', place: 'work', note: resumes > 0 ? 'Going on where it stopped.' : 'Boarding.' })],
+  ['flight-waits', ({ error }) => ({ status: 'Waiting', tone: 'turbulence', place: 'approach', note: because('Has to wait', said(error)), trouble: 'wait' })],
   ['flight-failed', ({ error }) => ({ note: because('Redeye could not go on', said(error)), trouble: 'failed' })],
   ['flight-done', done],
   ['step-start', stepStart],
@@ -121,7 +151,7 @@ const TELL = new Map([
   ['handoff', handedOver],
   ['announced', announced],
   ['morning-told', morningTold],
-  ['no-answer', (event) => ({ note: because(`No answer from ${nameOf(event)}`, said(event.error)), trouble: 'answer' })],
+  ['no-answer', (event) => ({ note: because(`No answer from ${roleOf(event)}`, said(event.error)), trouble: 'answer' })],
   ['cleanup-failed', ({ error }) => ({ note: because('A work folder could not be removed', said(error)), trouble: 'cleanup' })],
   ['mechanic/start', (event) => ({ note: `Tirion starts ${repairName(event)}.` })],
   ['mechanic/finish', (event) => ({ note: because(`Tirion ended ${repairName(event)}`, said(event.state)) })],
@@ -150,11 +180,12 @@ function beat(moment, gap) {
 }
 
 /**
- * The log as moments the board can show: { at, cue, flight, status, tone, holder, note, relay, loud, trouble, gap, quiet }.
+ * The log as moments the board can show: { at, cue, flight, status, tone, place, holder, note, caption, relay, loud, trouble, gap, quiet }.
  * `holder` is the role that has the flight from then on, '' when nobody has, and missing when that stays as it was.
+ * `place` is where its plane goes, and missing when it stays. `kills` are those that the watchman carried out as planned.
  * Routine polls are left out and counted, so that a night of nothing but polls is told as a quiet one.
  */
-export function tellMoments(events) {
+export function tellMoments(events, kills = []) {
   const times = steadyTimes(events);
   const moments = [];
   const handed = new Set();
@@ -169,7 +200,7 @@ export function tellMoments(events) {
     const gap = moments.length > 0 ? at - moments.at(-1).at : 0;
     const sinceLastLine = index > 0 ? at - times[index - 1] : 0;
     const tell = TELL.get(`${event.agent}/${event.event}`) ?? TELL.get(event.event) ?? byName;
-    const told = tell(event, { events, index, gap: sinceLastLine, handed });
+    const told = tell(event, { events, index, gap: sinceLastLine, handed, kills, time: at });
     if (told.relay && told.holder) handed.add(clip(event.flight, 100));
     if (moments.length > 0) cue += Math.round(beat(moments.at(-1), gap));
     moments.push({ at, cue, flight: clip(event.flight, 100), ...told, gap, quiet: quietNote(gap, polls) });

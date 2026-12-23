@@ -6,7 +6,8 @@ import { emptyPage, nightPage, recordingPath } from './page.mjs';
 import { describeNight } from './report.mjs';
 import { count } from './text.mjs';
 
-const ASSETS = ['style.css', 'player.mjs', 'replay.mjs'];
+const FONTS = ['b612-latin-400-normal.woff2', 'b612-latin-700-normal.woff2', 'b612-mono-latin-700-normal.woff2', 'OFL.txt'];
+const ASSETS = ['style.css', 'player.mjs', 'picture.mjs', 'listen.mjs', 'places.mjs', 'replay.mjs', ...FONTS.map((name) => `fonts/${name}`)];
 
 function copy(from, to) {
   mkdirSync(dirname(to), { recursive: true });
@@ -19,15 +20,16 @@ const frontOf = (nights) => nights.find(({ isWatch }) => isWatch) ?? nights[0];
 /** Builds the site from what is in `runs`, and nothing else, so the same nights give the same bytes. */
 export function buildSite({ runs, out, warn }) {
   const nights = readNights(runs, warn).map(describeNight)
-    .map((night) => ({ ...night, hasTrace: existsSync(join(runs, `${night.runId}-trace.jsonl`)) }));
+    .map((night) => ({ ...night, hasTrace: existsSync(join(runs, `${night.runId}-trace.jsonl`)), hasDiary: existsSync(join(runs, `${night.runId}-watchman.jsonl`)) }));
   for (const name of ASSETS) copy(join(import.meta.dirname, name), join(out, name));
   for (const night of nights) {
-    const { runId, hasLog, hasTrace, recording } = night;
+    const { runId, hasLog, hasTrace, hasDiary, recording } = night;
     const others = nights.filter((other) => other !== night);
     writeAtomic(join(out, 'nights', `${runId}.html`), nightPage(night, others, '../'));
     copy(join(runs, `${runId}-summary.json`), join(out, 'raw', `${runId}-summary.json`));
     if (hasLog) copy(join(runs, `${runId}.jsonl`), join(out, 'raw', `${runId}.jsonl`));
     if (hasTrace) copy(join(runs, `${runId}-trace.jsonl`), join(out, 'raw', `${runId}-trace.jsonl`));
+    if (hasDiary) copy(join(runs, `${runId}-watchman.jsonl`), join(out, 'raw', `${runId}-watchman.jsonl`));
     if (recording) copy(join(runs, `${runId}-handover${recording}`), join(out, recordingPath(night)));
   }
   const front = frontOf(nights);
