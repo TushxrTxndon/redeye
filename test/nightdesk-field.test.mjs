@@ -8,6 +8,7 @@ import { buildSite } from '../nightdesk/index.mjs';
 import { tellMoments } from '../nightdesk/moments.mjs';
 import { readNights } from '../nightdesk/nights.mjs';
 import { layoutOf, PLANE, planesAt, spotsAt } from '../nightdesk/places.mjs';
+import { clock } from '../nightdesk/replay.mjs';
 import { describeNight } from '../nightdesk/report.mjs';
 import { wavSeconds } from '../nightdesk/voice.mjs';
 import { CROWD_ID, writeCrowd } from './fixtures/sample-nights.mjs';
@@ -156,8 +157,69 @@ test('a boarding pass has the change, the numbers of its repairs and one button'
   assert.match(passFor(412), /base <strong>passed.*PR <strong>failed.*again <strong>failed.*repaired <strong>passed/s);
   const refused = passFor(423);
   assert.match(refused, /Repair 1 had to go around\..*new_coverage/s);
-  assert.match(refused, /<dt>Lines changed<\/dt><dd>6<.*<dt>Repair time<\/dt><dd>3 min<.*<dt>Attempts<\/dt><dd>2</s);
+  assert.match(refused, /<dt>Repair time<\/dt><dd>3 min<.*<dt>Attempts<\/dt><dd>2<.*<dt>Lines changed<\/dt><dd>6</s);
   assert.match(refused, /SonarQube <strong data-word="pass">passed/);
+});
+
+test('the first three tickets are open, the others are slim and lose nothing', (t) => {
+  const passes = sectionOf(crowd, 'repaired').split('<article ').slice(1);
+  assert.deepEqual(passes.map((pass) => pass.includes('<details class="rest">')), [false, false, false, true, true, true, true, true]);
+  const [front, folded] = passes[3].split('<details class="rest">');
+  assert.match(front, /PR 423<.*Sort invoices.*The test that failed: sorts by due date\./s);
+  assert.doesNotMatch(front, /<pre>|class="runs"/);
+  assert.match(folded, /By sam\. Landed\..*<pre>.*class="runs".*How the repair was checked.*How we know.*class="stub".*SonarQube.*Lines changed.*Review the fix/s);
+  const { page } = pageOf(t, [1, 2, 3].map((number) => ({ id: `a${number}`, number, status: 'landed' })));
+  assert.doesNotMatch(page, /class="rest"/);
+});
+
+test('a crowded board shows the ten that changed last, and the whole one is below it', (t) => {
+  const replay = sectionOf(crowd, 'replay');
+  const [board, whole] = replay.split('<details class="whole-board">');
+  const rows = [...board.matchAll(/<tr role="row" data-flight="([^"]+)"( hidden)?>/g)];
+  assert.equal(rows.length, 43);
+  const shown = rows.filter(([, , hidden]) => !hidden).map(([, id]) => id);
+  const lastTurn = (id) => night.moments.findLastIndex(({ flight }) => flight === id);
+  const latest = night.flights.map(({ id }) => id).toSorted((a, b) => lastTurn(b) - lastTurn(a)).slice(0, 10);
+  assert.deepEqual(new Set(shown), new Set(latest));
+  assert.match(board, /10 of 43 flights, the last to change/);
+  assert.equal(whole.split('</table>')[0].match(/<th role="rowheader"/g).length, 43);
+  const held = (size) => Array.from({ length: size }, (_, index) => ({ id: `a${index}`, number: index + 1, status: 'holding', failedChecks: ['x'] }));
+  assert.doesNotMatch(pageOf(t, held(12)).page, /whole-board|<tr[^>]* hidden/);
+  const unlogged = pageOf(t, held(13)).page;
+  assert.equal(unlogged.match(/<tr[^>]* hidden/g).length, 3);
+  assert.match(unlogged, /10 of 13 flights\. The log does not tell which changed last/);
+});
+
+test('the headline counts a pull request once, and the sign, the sentence and the headline agree', (t) => {
+  const landed = (number) => ({ id: `a${number}`, number, status: 'landed', fix: { number: number + 100 } });
+  const diverted = (number) => ({ id: `a${number}`, number, status: 'diverted', why: 'It is odd.' });
+  const told = (...results) => pageOf(t, results).described;
+  const one = told(landed(1));
+  assert.equal(one.headline, '1 red pull request. It is repaired, and the draft waits for your review.');
+  assert.match(one.fieldText, /1 draft at the gates waits for your review/);
+  assert.equal(told(landed(1), landed(2), landed(3)).headline, '3 red pull requests. All repaired, 3 drafts wait for your review.');
+  assert.equal(told(diverted(1)).headline, '1 red pull request. It needs you.');
+  assert.equal(told(diverted(1), diverted(2)).headline, '2 red pull requests. All need you.');
+  assert.equal(told(landed(1), diverted(2)).headline, '2 red pull requests. 1 repaired, 1 needs you.');
+  assert.equal(told({ id: 'a', number: 1, status: 'cleared' }).headline, '1 red pull request. It is repaired.');
+  assert.equal(told({ id: 'a', number: 1, status: 'turbulence' }).headline, '1 red pull request. Nobody has to get up for it.');
+  assert.equal(told({ id: 'a', number: 1, status: 'cleared' }, { id: 'b', number: 2, status: 'turbulence' }).headline, '2 red pull requests. 1 repaired.');
+  assert.equal(told(...[1, 2].map((number) => ({ id: `a${number}`, number, status: 'rebooked' }))).headline, '2 red pull requests. Nobody has to get up for them.');
+  const { page } = pageOf(t, [landed(1), landed(2)]);
+  assert.match(cropsOf(page)[0], /aria-label="Needs you: 2 drafts to review".*data-count="apron"[^>]*>2<.*class="extra"[^>]*>drafts to review</s);
+  assert.match(page, /<h1>2&nbsp;red pull requests\. All repaired, 2&nbsp;drafts wait/);
+});
+
+test('every time on the page is in IST, and it says so', () => {
+  assert.match(sectionOf(crowd, 'replay'), /On duty from 22:00:00, until 04:30:00.*All times on this page are IST; the raw log is in UTC/s);
+  assert.equal(crowd.match(/UTC/g).length, 1);
+});
+
+test('the picture in words is hidden from sight only, and the sample band has the whole width', () => {
+  const css = readFileSync(join(root, 'site', 'style.css'), 'utf8');
+  assert.match(css, /@media screen \{ figcaption \{[^}]*clip-path/);
+  assert.doesNotMatch(css, /figcaption[^}]*display: none/);
+  assert.match(css, /\.sample \{ max-width: none;/);
 });
 
 test('a pass without numbers, patch or fix PR says so', (t) => {
@@ -165,7 +227,7 @@ test('a pass without numbers, patch or fix PR says so', (t) => {
   const bare = passOf({ repairs: [{}] });
   assert.match(bare, /does not name what was broken.*no patch of this repair.*was not asked.*not recorded.*not recorded.*Not published/s);
   const long = `@@ -0,0 +1,900 @@\n${Array(3000).fill('+').join('\n')}`.slice(0, 6000);
-  assert.match(passOf({ failedChecks: ['lint'], repairs: [{ patch: long, lines: 900 }] }), /Red when it came in: lint\..*href="\.\/raw\/n1-summary\.json">The rest of the change/s);
+  assert.match(passOf({ failedChecks: ['lint'], repairs: [{ patch: long, lines: 900 }] }), /The check that was red: lint\..*href="\.\/raw\/n1-summary\.json">The rest of the change/s);
   assert.match(passOf({ status: 'landed', gate: { state: 'failed' }, repairs: [{}] }), /data-word="fail">refused/);
 });
 
@@ -217,8 +279,8 @@ test('a night without repairs says so and gives no prizes', (t) => {
 test('a planned kill is told as planned, with its times, and another one is not', () => {
   const restarts = night.moments.filter(({ trouble }) => trouble === 'restart');
   assert.deepEqual(restarts.map(({ note }) => note.startsWith('Planned power cut.')), [true, true, false]);
-  const time = new Date(restarts[0].kill.at).toISOString().slice(11, 19);
-  assert.ok(restarts[0].note.includes(`at ${time} UTC`));
+  const time = clock(restarts[0].kill.at);
+  assert.ok(restarts[0].note.includes(`at ${time}`));
   for (const id of ['replay', 'wrong']) assert.match(sectionOf(crowd, id), new RegExp(`2 power cuts were planned.*pulled the plug at ${time} and`, 's'));
   assert.match(sectionOf(crowd, 'record'), /-watchman\.jsonl">The diary of the watchman/);
   assert.doesNotMatch(tellMoments([{ at: '2026-12-21T18:00:00Z', event: 'shift-resume' }])[0].note, /Planned/);
@@ -230,7 +292,7 @@ test('the diary of the watchman is believed only as far as it goes', (t) => {
     return { text: sectionOf(page, 'wrong'), warnings };
   };
   const plannedAt = '2026-12-21T18:00:00.000Z';
-  assert.match(wrongOf({ event: 'planned', kills: [plannedAt, '<b>', 7] }, { event: 'killed', at: '2026-12-21T18:00:05Z', plannedAt }).text, /1 power cut was planned.*18:00:05 UTC\. The watchman pulled the plug as planned\. The log shows no restart/s);
+  assert.match(wrongOf({ event: 'planned', kills: [plannedAt, '<b>', 7] }, { event: 'killed', at: '2026-12-21T18:00:05Z', plannedAt }).text, /1 power cut was planned.*23:30:05\. The watchman pulled the plug as planned\. The log shows no restart/s);
   assert.match(wrongOf({ event: 'skipped', kills: 2, why: '<i>too late</i>' }).text, /did not pull the plug\. 2 planned cuts did not happen: &lt;i&gt;too late/);
   assert.match(wrongOf({ event: 'planned', kills: [plannedAt] }, { event: 'skipped', plannedAt, why: 'no step was running any more' }).text, /1 planned cut did not happen: no step/);
   assert.doesNotMatch(wrongOf({ event: 'started' }, { event: 'killed', at: 'x' }).text, /watchman/);

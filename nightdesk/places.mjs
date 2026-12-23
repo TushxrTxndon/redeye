@@ -3,7 +3,7 @@
 
 export const PLANE = { width: 78, height: 40 };
 const HULL_SHIFT = 3; // the fin is higher than the wing is low, so the middle of a plane is below the middle of its cell
-const OUT_MS = 1500;
+const OUT_MS = 1700; // a frame may come late, and the field has to stay dark for 1.5 s at least
 const PLACES = new Map([['landed', 'gate'], ['cleared', 'gate'], ['holding', 'stack'], ['turbulence', 'stack'], ['rebooked', 'stack']]);
 
 /** The place that a verdict sends a plane to. Whatever is new or has no verdict needs a person. */

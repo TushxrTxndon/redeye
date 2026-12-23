@@ -17,6 +17,7 @@ function element(text = '', parts = {}) {
     setAttribute(name, value) { this.attributes[name] = value; },
     removeAttribute(name) { delete this.attributes[name]; },
     querySelector: (selector) => parts[selector],
+    scrollIntoView() { this.isInView = true; },
     querySelectorAll: (selector) => [parts[selector] ?? []].flat(),
     addEventListener: (name, listener) => { listeners[name] = listener; },
     fire: (name) => listeners[name](),
@@ -40,13 +41,14 @@ function drawing() {
   return { svg, plane, hull, count, dark, shade, extra };
 }
 
-function open({ still = false, hash = '', moments = MOMENTS } = {}) {
+function open({ still = false, hash = '', moments = MOMENTS, more = {} } = {}) {
   const field = drawing();
   const parts = { '.flap': element('Landed'), '.remark': element('Done.'), '.holder': element() };
   const row = Object.assign(element('', parts), { dataset: { flight: 'a' } });
   const ids = Object.fromEntries(['play', 'slider', 'speed', 'ticker', 'spoken', 'clock', 'controls'].map((id) => [id, element()]));
   ids.night = element(JSON.stringify({ names: [['a', 'PR 7']], ends: [['a', 'gate', 'landed']], moments }));
   ids['flight-a'] = Object.assign(element(), { tagName: 'DETAILS', open: false });
+  Object.assign(ids, more);
   Object.assign(ids.slider, { step: '50' });
   ids.speed.value = '1';
   ids.controls.hidden = true;
@@ -151,7 +153,7 @@ test('the slider reaches both ends, says the time, and shows a restart', () => {
   const page = open();
   page.seek(0);
   assert.equal(page.row.hidden, true);
-  assert.match(page.slider.attributes['aria-valuetext'], /00:16:40 UTC/);
+  assert.match(page.slider.attributes['aria-valuetext'], /05:46:40 IST/);
   page.seek(1100);
   assert.equal(page.ticker.textContent, 'Power cut.');
   assert.equal(page.ticker.className, 'loud');
@@ -168,6 +170,42 @@ test('a link to a flight unfolds its card, also when the page is opened with it'
   page.window.location.hash = '#flight-a';
   page.window.fire('hashchange');
   assert.equal(page['flight-a'].open, true);
+});
+
+test('a link opens a slim ticket, and the list around a card', () => {
+  const rest = element();
+  const ticket = Object.assign(element('', { '.rest': rest }), { tagName: 'ARTICLE' });
+  open({ hash: '#ticket', more: { ticket } });
+  assert.deepEqual([rest.open, ticket.isInView], [true, true]);
+  const list = element();
+  const card = Object.assign(element(), { tagName: 'DETAILS', parentElement: { closest: () => list } });
+  open({ hash: '#card', more: { card } });
+  assert.deepEqual([card.open, list.open], [true, true]);
+});
+
+test('a crowded board follows the replay, and ends as the build drew it', () => {
+  const flights = Array.from({ length: 13 }, (_, index) => `f${index}`);
+  const rows = flights.map((flight, index) => Object.assign(element('', { '.flap': element(), '.remark': element(), '.holder': element() }), { dataset: { flight }, hidden: index < 3 }));
+  const moments = [...flights, 'f0'].map((flight, index) => ({ at: 1e9 + index, cue: index * 100, flight, status: 'Booked', tone: '', note: 'x', quiet: '' }));
+  moments.push({ at: 2e9, cue: 2000, flight: '', note: 'End.', quiet: '' });
+  const ids = Object.fromEntries(['play', 'slider', 'speed', 'ticker', 'spoken', 'clock', 'controls', 'board-when'].map((id) => [id, element()]));
+  ids.slider.step = '50';
+  ids['board-note'] = element('as built');
+  ids.night = element(JSON.stringify({ names: [], ends: flights.map((flight) => [flight, 'stack', 'holding']), moments }));
+  const document = { getElementById: (id) => ids[id], createElement: () => element(), querySelectorAll: (selector) => (selector === '[data-flight]' ? rows : []) };
+  startPage(document, Object.assign(element(), { matchMedia: () => ({ matches: true }), performance: { now: () => 0 }, requestAnimationFrame() {} }));
+  const shownAt = (cue) => {
+    ids.slider.value = String(cue);
+    ids.slider.fire('input');
+    return rows.filter(({ hidden }) => !hidden).map(({ dataset }) => dataset.flight);
+  };
+  assert.deepEqual(shownAt(200), ['f0', 'f1', 'f2']);
+  assert.match(ids['board-note'].textContent, /3 of 13 flights/);
+  assert.deepEqual(shownAt(1200), flights.slice(3));
+  assert.deepEqual(shownAt(1300), ['f0', ...flights.slice(4)], 'the one that changed again is back');
+  assert.match(ids['board-note'].textContent, /10 of 13 flights, the last to change/);
+  assert.deepEqual(shownAt(2000), flights.slice(3));
+  assert.equal(ids['board-note'].textContent, 'as built');
 });
 
 const xOf = ({ attributes }) => Number(/translate\((-?[\d.]+)/.exec(attributes.transform)[1]);
@@ -212,7 +250,17 @@ test('a restart puts the lights out for a moment, and only then', () => {
     seek(cue);
     return field.svg.dataset.lights;
   };
-  assert.deepEqual([1050, 1100, 2000, 3000, 3600].map(lightsAt), ['on', 'out', 'out', 'on', 'on']);
+  assert.deepEqual([1050, 1100, 2000, 2600, 3000, 3600].map(lightsAt), ['on', 'out', 'out', 'out', 'on', 'on']);
+});
+
+test('the caption about a power cut stays while the field is dark', () => {
+  const moments = [...MOMENTS.slice(0, 2), { ...MOMENTS[2], caption: 'All in one sentence.' }, { ...MOMENTS[3], cue: 3600, quiet: 'Skipping 2 min.' }];
+  const { seek, ticker } = open({ moments });
+  const saidAt = (cue) => {
+    seek(cue);
+    return ticker.textContent;
+  };
+  assert.deepEqual([1100, 2600, 3000].map(saidAt), ['All in one sentence.', 'All in one sentence.', 'Skipping 2 min.']);
 });
 
 test('one large button plays the recording, and says how long it is', async () => {

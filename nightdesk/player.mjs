@@ -1,6 +1,7 @@
 import { startListening } from './listen.mjs';
 import { createPicture } from './picture.mjs';
-import { boardAt, clock, flip, heldBy, lengthOf } from './replay.mjs';
+import { isPowerOut } from './places.mjs';
+import { boardAt, boardNote, clock, flip, heldBy, lengthOf, onBoard } from './replay.mjs';
 
 const FLIP_MS = 500;
 // A tab that was in the background goes on where it was, not where it would have been.
@@ -40,9 +41,10 @@ function createRow(document, element, isStill) {
   const remark = element.querySelector('.remark');
   const holder = element.querySelector('.holder');
   const flap = createFlap(document, status, isStill);
+  const isHiddenAtEnd = element.hidden; // the build knows flights that the log does not
   return {
-    show(row) {
-      element.hidden = !row;
+    show(row, isShown, isOver) {
+      element.hidden = isOver ? isHiddenAtEnd : !isShown;
       if (!row) return;
       flap.show(row.status);
       status.dataset.tone = row.tone;
@@ -64,12 +66,16 @@ export function startPlayer(document, window) {
   const isStill = () => motion.matches;
   const rows = new Map([...document.querySelectorAll('[data-flight]')].map((row) => [row.dataset.flight, createRow(document, row, isStill)]));
   const picture = createPicture(document, { moments, ends });
+  const [when, note] = ['board-when', 'board-note'].map(find);
+  const noteAtEnd = note?.textContent;
   let isFirst = true; // the build has drawn the end of the night already, so nothing glides there
   let cue = end;
   let playing = false;
   let frame = null; // the time of the last frame, or null while nothing moves
 
+  /** The sentence of the moment. The one about a power cut stays as long as the field is dark. */
   function describe({ last, quiet }) {
+    if (last?.caption && (!quiet || isPowerOut(moments, last, cue))) return last.caption;
     if (quiet) return quiet;
     if (!last) return '';
     return last.flight ? `${nameOf.get(last.flight) ?? last.flight}: ${last.note}` : last.note;
@@ -77,23 +83,26 @@ export function startPlayer(document, window) {
 
   function draw() {
     const board = boardAt(moments, cue);
-    const shown = new Map(board.rows.map((row) => [row.flight, row]));
-    for (const [flight, row] of rows) row.show(shown.get(flight));
+    const isOver = cue >= end;
+    const known = new Map(board.rows.map((row) => [row.flight, row]));
+    const shown = new Set(onBoard(board.rows, ends.length));
+    for (const [flight, row] of rows) row.show(known.get(flight), shown.has(known.get(flight)), isOver);
+    if (note) note.textContent = isOver ? noteAtEnd : boardNote(shown.size, ends.length);
     picture.show(board, cue, isFirst || isStill());
     isFirst = false;
     find('clock').textContent = clock(board.time);
     ticker.textContent = describe(board);
     ticker.className = !board.quiet && board.last?.loud ? 'loud' : '';
     slider.value = String(cue);
-    slider.setAttribute('aria-valuetext', `${clock(board.time)} UTC`);
+    slider.setAttribute('aria-valuetext', `${clock(board.time)} IST`);
     return board;
   }
 
   /** Spoken only when the reader stops somewhere; reading out every step would drown the page. */
   function announce() {
     const board = boardAt(moments, cue);
-    const flights = board.rows.map((row) => `${[nameOf.get(row.flight) ?? row.flight, row.status, heldBy(row)].filter(Boolean).join(' ')}.`);
-    spoken.textContent = [`${clock(board.time)} UTC.`, describe(board), ...flights].join(' ');
+    const flights = onBoard(board.rows, ends.length).map((row) => `${[nameOf.get(row.flight) ?? row.flight, row.status, heldBy(row)].filter(Boolean).join(' ')}.`);
+    spoken.textContent = [`${clock(board.time)}.`, describe(board), ...flights].join(' ');
   }
 
   function tick(now) {
@@ -121,10 +130,13 @@ export function startPlayer(document, window) {
     if (!playing) announce();
   }
 
-  /** A link to a flight leads to its card, which is of little use while it is folded. */
+  /** A link to a flight leads to its card or its ticket, which is of little use while it, or the list around it, is folded. */
   function unfold() {
     const target = find((window.location?.hash ?? '').slice(1));
-    if (target?.tagName === 'DETAILS') target.open = true;
+    const folded = target?.tagName === 'DETAILS' ? target : target?.querySelector('.rest');
+    if (!folded) return;
+    for (let details = folded; details; details = details.parentElement?.closest('details')) details.open = true;
+    target.scrollIntoView();
   }
 
   play.addEventListener('click', () => {
@@ -145,7 +157,7 @@ export function startPlayer(document, window) {
     for (const details of document.querySelectorAll('details')) details.open = true;
   });
 
-  document.querySelector('caption')?.replaceChildren('Times are UTC. The replay is not to scale: quiet stretches are skipped.');
+  if (when) when.textContent = 'The replay is not to scale: quiet stretches are skipped.';
   find('controls').hidden = false;
   unfold();
   draw();

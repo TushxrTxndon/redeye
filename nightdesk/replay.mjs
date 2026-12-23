@@ -5,9 +5,11 @@
 const DRUM = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const TURNS = 5; // letters that pass before a flap shows the right one
 
-/** The time of day in UTC, as in the log. */
+const IST_MS = 5.5 * 3_600_000; // India has no summer time
+
+/** The time of day in IST, as everywhere on the page. The log itself is in UTC. */
 export function clock(time) {
-  return time > 0 ? new Date(time).toISOString().slice(11, 19) : 'unknown';
+  return time > 0 ? new Date(time + IST_MS).toISOString().slice(11, 19) : 'unknown';
 }
 
 export function span(milliseconds) {
@@ -30,13 +32,29 @@ export const heldBy = (row) => (row?.holder ? `With the ${row.holder}` : '');
 
 function rowsAfter(passed) {
   const rows = new Map();
-  for (const { flight, at, status, tone, note, holder } of passed) {
-    if (!flight) continue;
+  passed.forEach(({ flight, at, status, tone, note, holder }, turn) => {
+    if (!flight) return;
     const row = rows.get(flight) ?? { flight, since: at, status: 'Unknown', tone: 'unknown', holder: '' };
-    rows.set(flight, { ...row, note, holder: holder ?? row.holder, ...(status && { status, tone }) });
-  }
+    rows.set(flight, { ...row, note, changed: turn, holder: holder ?? row.holder, ...(status && { status, tone }) });
+  });
   return [...rows.values()];
 }
+
+const ALL_FIT = 12; // flights that the board shows without leaving any out
+const SHOWN = 10;
+
+export const isCrowded = (total) => total > ALL_FIT;
+
+/** The rows that the board has room for on a night with `total` flights: those that changed last, in the order they came in. */
+export function onBoard(rows, total) {
+  if (!isCrowded(total)) return rows;
+  const latest = new Set(rows.toSorted((a, b) => b.changed - a.changed).slice(0, SHOWN));
+  return rows.filter((row) => latest.has(row));
+}
+
+/** What a board that leaves flights out says about it. */
+export const boardNote = (shown, total) =>
+  (shown < SHOWN ? `${shown} of ${total} flights, the others are not booked yet.` : `${shown} of ${total} flights, the last to change.`);
 
 /** What the board shows at a cue: the clock, one row per flight so far, the last moment, and the quiet it is in. */
 export function boardAt(moments, cue) {

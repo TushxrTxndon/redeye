@@ -1,8 +1,9 @@
-import { link, list, patchLines, stamps } from './parts.mjs';
+import { findingList, link, list, patchLines, stamps } from './parts.mjs';
 import { html } from './text.mjs';
 
-/** The refused patch beside the rule that stopped it. */
-export function refusalBox({ lines, note, reasons, tried, rule, by }) {
+/** The refused patch beside the rule that stopped it. With `isExact` it quotes SonarQube as the record does, otherwise in plain words. */
+export function refusalBox({ lines, note, reasons, told, tried, rule, by }, isExact) {
+  const isPlain = told.isSonar && !isExact;
   return html`<div class="refusal">
 <div class="patch"><p class="cap">What Tirion wrote</p>
 ${lines.length > 0 && patchLines(lines)}
@@ -10,14 +11,14 @@ ${note && html`<p class="dim">${note}</p>`}</div>
 <div class="rule"><p class="cap">${by ? html`Stopped by the ${by}` : 'Stopped'}</p>
 <p>${tried}</p>
 <p class="loud">${rule}</p>
-<p class="cap">In the record</p>
-${list(reasons)}</div>
+<p class="cap">${isPlain ? 'In plain words' : 'In the record'}</p>
+${list(isPlain ? told.reasons : reasons)}${isPlain && findingList(told.findings)}</div>
 </div>`;
 }
 
 function repairItem({ name, size, verdict, refused }) {
   return html`<strong>${name}</strong>${size && html` (${size})`}: ${refused ? 'refused.' : verdict}
-${refused && refusalBox(refused)}`;
+${refused && refusalBox(refused, true)}`;
 }
 
 const relayLeg = ({ route, what, attempt, isBack }) =>
@@ -35,14 +36,14 @@ function facts(flight) {
     base && ['Compared with', html`<p>Commit ${base}</p>`],
     relay.length > 0 && ['Relay', html`<ol class="relay">${relay.map(relayLeg)}</ol>`],
     ['Repairs', repairs.length > 0 ? list(repairs.map(repairItem)) : html`<p>None was tried.</p>`],
-    ['SonarQube gate', html`<p>${gate.text}</p>`],
+    ['SonarQube gate', html`<p>${gate.text}</p>${gate.record && html`<p>In the record: ${gate.record}</p>`}`],
     ['Links', list([pr, fix, sonar].filter(Boolean).map(link))],
   ];
   return html`<dl>${all.filter(Boolean).map(([name, value]) => html`<div><dt>${name}</dt><dd>${value}</dd></div>\n`)}</dl>`;
 }
 
 /** The record of a flight that already has a place of its own on the page. */
-export const innerCard = (flight) => html`<details class="card"><summary>How we know, ${flight.pr.text}</summary>
+export const innerCard = (flight) => html`<details class="card"><summary>How we know<span class="hidden">, ${flight.pr.text}</span></summary>
 ${facts(flight)}</details>
 `;
 

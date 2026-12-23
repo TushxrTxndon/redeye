@@ -1,6 +1,6 @@
 import { endsOf } from './field.mjs';
 import { link, section } from './parts.mjs';
-import { clock, heldBy, lengthOf } from './replay.mjs';
+import { clock, heldBy, isCrowded, lengthOf, onBoard } from './replay.mjs';
 import { count, dataBlock, html } from './text.mjs';
 
 const SPEEDS = [['0.5', 'Half'], ['1', 'Normal'], ['2', '2 times'], ['4', '4 times'], ['8', '8 times']];
@@ -9,9 +9,9 @@ const HEADS = ['Flight', 'Booked', 'Title', 'Status', 'Remarks'].map((name) => h
 /** What moves the picture and the board. It stays hidden until the script has started. */
 export const controls = ({ moments }) => moments.length > 0 && html`<div id="controls" hidden>
 <button type="button" id="play">Play</button>
-<p class="clock"><span class="flap" id="clock">00:00:00</span> UTC</p>
-<label class="slider">The night <input type="range" id="slider" min="0" max="${lengthOf(moments)}" step="50" value="${lengthOf(moments)}"></label>
-<label>Speed <select id="speed">${SPEEDS.map(([value, name]) => html`<option value="${value}"${value === '1' && html` selected`}>${name}</option>`)}</select></label>
+<p class="clock"><span class="flap" id="clock">00:00:00</span></p>
+<label class="slider"><span>The night</span> <input type="range" id="slider" min="0" max="${lengthOf(moments)}" step="50" value="${lengthOf(moments)}"></label>
+<label class="speed"><span>Speed</span> <select id="speed">${SPEEDS.map(([value, name]) => html`<option value="${value}"${value === '1' && html` selected`}>${name}</option>`)}</select></label>
 <p id="ticker"></p>
 <p id="spoken" class="hidden" role="status"></p>
 </div>
@@ -20,14 +20,39 @@ export const controls = ({ moments }) => moments.length > 0 && html`<div id="con
 const flap = ({ status, tone }) => html`<span class="flap" data-tone="${tone}">${status}</span>`;
 
 // The roles keep it a table for a screen reader when the phone layout turns rows into blocks.
-const boardRow = (flight) => html`<tr role="row" data-flight="${flight.id}">
+const boardRow = (flight, attributes) => html`<tr role="row"${attributes}>
 <th role="rowheader" scope="row">${link(flight.pr)}</th>
 <td role="cell" class="when"><span class="label">Booked </span>${flight.row ? clock(flight.row.since) : 'not in the log'}</td>
 <td role="cell" class="title">${flight.title}</td>
-<td role="cell" class="status">${flap(flight)}<p class="holder">${heldBy(flight.row)}</p></td>
-<td role="cell" class="remark">${flight.row?.note || flight.why}</td>
+<td role="cell" class="status">${flap(flight)}</td>
+<td role="cell" class="remarks"><span class="holder">${heldBy(flight.row)}</span> <span class="remark">${flight.row?.note || flight.told}</span></td>
 </tr>
 `;
+
+const tableOf = (caption, rows, attributes) => html`<table role="table"${attributes}><caption>${caption}</caption>
+<thead role="rowgroup"><tr role="row">${HEADS}</tr></thead>
+<tbody role="rowgroup">
+${rows}</tbody></table>
+`;
+
+/** The flights that the board shows once the night is over. Without a log nobody knows what changed last, and the first ones are shown. */
+function shownAtEnd(flights) {
+  if (!isCrowded(flights.length)) return flights;
+  const rows = onBoard(flights.flatMap(({ row }) => row ?? []), flights.length);
+  return rows.length > 0 ? flights.filter(({ row }) => rows.includes(row)) : flights.slice(0, 10);
+}
+
+/** The board that the replay moves and, when that has no room for all flights, the whole one below it. */
+function boardOf(flights) {
+  const [total, shown] = [flights.length, shownAtEnd(flights)];
+  const isLogged = shown.some(({ row }) => row);
+  const note = isLogged ? `${shown.length} of ${total} flights, the last to change.` : `${shown.length} of ${total} flights. The log does not tell which changed last.`;
+  const caption = html`<span id="board-when">The board at the end of the night.</span>${isCrowded(total) && html` <span id="board-note">${note}</span>`}`;
+  const rows = flights.map((flight) => boardRow(flight, html` data-flight="${flight.id}"${!shown.includes(flight) && html` hidden`}`));
+  const whole = isCrowded(total) && html`<details class="whole-board"><summary>The whole board at the end of the night, ${count(total, 'flight')}</summary>
+<div class="hall">${tableOf('Every flight, in the order of booking.', flights.map((flight) => boardRow(flight, '')), '')}</div></details>\n`;
+  return html`<div class="hall">${tableOf(caption, rows, html` id="board"`)}</div>\n${whole}`;
+}
 
 function momentLine({ at, flight, status, note, loud, quiet }, names) {
   const who = flight && html`<strong>${names.get(flight) ?? flight}</strong> `;
@@ -43,7 +68,8 @@ function replayData({ names, flights, moments }) {
   return {
     names: [...names],
     ends: endsOf(flights),
-    moments: moments.map(({ at, cue, flight, status, tone, place, holder, note, loud, quiet }) => ({ at, cue, flight, status, tone, place, holder, note, loud, quiet })),
+    moments: moments.map(({ at, cue, flight, status, tone, place, holder, note, caption, loud, quiet }) =>
+      ({ at, cue, flight, status, tone, place, holder, note, caption, loud, quiet })),
   };
 }
 
@@ -52,14 +78,8 @@ export function boardSection(night) {
   const { moments, flights, names, quiet, duty, kills } = night;
   const silence = quiet.stretches > 0
     && html`<p>The log has no event for ${quiet.time} in all, in ${count(quiet.stretches, 'pause')} of two minutes or more. The replay skips them quickly and says so. Routine polls are not counted as events.</p>\n`;
-  const table = html`<table role="table" id="board"><caption>The board at the end of the night. Times are UTC, as in the log.</caption>
-<thead role="rowgroup"><tr role="row">${HEADS}</tr></thead>
-<tbody role="rowgroup">
-${flights.map(boardRow)}</tbody></table>
-`;
-  const body = html`<p>${duty}</p>
-${kills && html`<p>${kills}</p>\n`}<div class="hall">${flights.length > 0 ? table : html`<p>No arrivals.</p>`}</div>
-${silence}${moments.length > 0 && html`<details class="whole"><summary>The whole night as text, ${count(moments.length, 'line')}</summary>
+  const body = html`<p>${duty} All times on this page are IST; the raw log is in UTC.</p>
+${kills && html`<p>${kills}</p>\n`}${flights.length > 0 ? boardOf(flights) : html`<div class="hall"><p>No arrivals.</p></div>\n`}${silence}${moments.length > 0 && html`<details class="whole"><summary>The whole night as text, ${count(moments.length, 'line')}</summary>
 <ol class="log">${moments.map((moment) => momentLine(moment, names))}</ol></details>
 <script type="application/json" id="night">${dataBlock(replayData(night))}</script>`}`;
   return section('replay', 'The night again', body);

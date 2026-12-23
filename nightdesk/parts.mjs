@@ -4,6 +4,8 @@ import { html, verbatim } from './text.mjs';
 
 export const link = ({ text, url }) => (url ? html`<a href="${url}">${text}</a>` : html`${text}`);
 export const list = (items) => html`<ul>${items.map((item) => html`<li>${item}</li>\n`)}</ul>`;
+/** What SonarQube found, as a short list, or nothing. */
+export const findingList = (findings = []) => findings.length > 0 && html`<ul class="findings">${findings.map((finding) => html`<li>${finding}</li>\n`)}</ul>`;
 export const section = (id, title, body, isSign = false) => html`<section class="part part-${id}" aria-labelledby="${id}"><h2 id="${id}"${isSign && html` class="plate-title"`}>${title}</h2>
 ${body}</section>
 `;

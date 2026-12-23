@@ -49,14 +49,14 @@ test('recorded: the front page tells the ground stop, who needs a person and the
   const summary = recorded();
   const log = summary.results.map(({ id, status, why, finishedAt }) => JSON.stringify({ at: finishedAt, agent: 'tower', event: 'flight-done', flight: id, status, why })).join('\n');
   const { page } = siteOf(t, { summary, log: `${log}\n` });
-  assert.match(page, /<h1>27 red pull requests\. 22 were never at fault\.<\/h1>/);
+  assert.match(page, /<h1>27&nbsp;red pull requests\. 22&nbsp;were never at fault\.<\/h1>/);
   assert.match(page, /Ground stop.*22 flights/s);
   assert.match(sectionOf(page, 'stop'), /GitHub said:.*&#39;3\.8&#39; with architecture.*Fix it once\. Nobody needs to touch these 22\./s);
   assert.equal(sectionOf(page, 'stop').match(/<details class="card" id="flight-/g).length, 22);
   assert.equal(page.match(/data-needs=/g).length, 5);
   assert.doesNotMatch(page, /stable failure|did not fail on the base|checks are red on/);
-  assert.match(page, /<time datetime="2026-12-22T19:58:06\.493Z" title="2026-12-22 19:58 to 2026-12-22 20:07 UTC">23 December 2026, 01:28 to 01:37 IST<\/time>/);
-  assert.match(sectionOf(page, 'needs'), /Broken: test_format_relative_future and 1 more\./);
+  assert.match(page, /<time datetime="2026-12-22T19:58:06\.493Z">23 December 2026, 01:28 to 01:37 IST<\/time>/);
+  assert.match(sectionOf(page, 'needs'), /2 tests failed, the first: test_format_relative_future\./);
   const runs = [...sectionOf(page, 'needs').matchAll(/<li data-word="[\w ]+">(\w+) <strong>([\w ]+)</g)].slice(0, 4).map(([, name, word]) => `${name} ${word}`);
   assert.deepEqual(runs, ['base passed', 'PR failed', 'again failed', 'repaired not run']);
   // The Announcer of that night said "0 repaired", which the check of today does not let through.
@@ -71,10 +71,9 @@ test('the page says what the public record confirmed, and when it was asked', (t
   });
   const siteWith = (text) => siteOf(t, { summary: recorded(), log: '', files: text === undefined ? {} : { 'n1-blackbox.json': text } });
   const told = (text) => sectionOf(siteWith(text).page, 'record');
-  assert.ok(told(report()).includes('Checked against GitHub and SonarQube at 08:10 IST: 14 confirmed, 0 contradicted, 1 not checked.'));
-  assert.match(told(report()), /title="2026-12-23 02:40 UTC"/);
+  assert.ok(told(report()).includes('Checked against GitHub and SonarQube on 23 December 2026 at 08:10: 14 confirmed, 0 contradicted, 1 not checked.'));
   // A night without a landing asks SonarQube nothing, so its name is not used.
-  assert.match(told(report({ requests: { github: 25, sonar: 0 } })), /Checked against GitHub at 08:10 IST: 14/);
+  assert.match(told(report({ requests: { github: 25, sonar: 0 } })), /Checked against GitHub on 23 December 2026 at 08:10: 14/);
   const unusable = [
     undefined, report({ requests: { github: 0, sonar: 0 } }), report({ runId: 'n2' }), report({ checkedAt: '<b>' }), report({ checkedAt: undefined }),
     report({ counts: { confirmed: '<b>', contradicted: 0, 'not checked': 0 } }), report({ counts: null }), report({ requests: null }), 'null', '{"runId"',
@@ -188,7 +187,7 @@ test('each published repair says how it was checked, and a missing value is no p
     summary: { shift: { polls: 1 }, results: [{ id: 'pr1-a', number: 1, status: 'landed', repairs: [{ commit: sha, secretsScan: 'clean' }], ...extra }] }, log: '',
   }).page, 'repaired');
   const checked = checkedOf({ fix: { number: 2, sha }, ran: 1904, proofs: 2, stillRed: [] });
-  assert.match(checked, /How the repair was checked, PR 1.*Limits: not checked\..*scan: clean\..*1,904 tests passed twice.*called the change honest\..*SonarQube: not checked\..*GitHub: not checked\./s);
+  assert.match(checked, /How the repair was checked<span class="hidden">, PR 1<.*Limits: not checked\..*scan: clean\..*1,904 tests passed twice.*called the change honest\..*SonarQube: not checked\..*GitHub: not checked\./s);
   assert.doesNotMatch(checkedOf({ fix: null }), /How the repair was checked|Review the fix/);
 });
 
@@ -206,7 +205,7 @@ test('the page is complete without JavaScript', () => {
 
 test('what went wrong names the refusal, the red gate, the outages and the restart', () => {
   const wrong = sectionOf(read(site, 'index.html'), 'wrong');
-  for (const fact of ['protected path', 'new coverage is 61.5', 'could not reach its model', 'ETIMEDOUT', 'mechanic-repair was cut off']) {
+  for (const fact of ['protected path', '61.5% of the new lines are tested and 80% are required', 'could not reach its model', 'ETIMEDOUT', 'Tirion&#39;s repair was cut off']) {
     assert.ok(wrong.includes(fact), fact);
   }
   const restart = dataOf(read(site, 'index.html')).moments.filter(({ loud }) => loud);
@@ -226,7 +225,7 @@ test('a quiet night is told as one', () => {
   assert.match(page, /6 h 30 min/);
 });
 
-const cardOf = (page, name) => page.split('<details class="card"').find((part) => new RegExp(`<summary>(?:How we know, ${name}<|${name}:)`).test(part)).split('</details>')[0];
+const cardOf = (page, name) => page.split('<details class="card"').find((part) => new RegExp(`<summary>(?:How we know<span class="hidden">, ${name}<|${name}:)`).test(part)).split('</details>')[0];
 const legsOf = (card) => [...card.matchAll(/<li( class="back")?>(?:<em>[^<]*<\/em> )?<strong>([^<]*)<\/strong>: ([^<]*)<\/li>/g)]
   .map(([, back, route, what]) => ({ isBack: Boolean(back), route, what }));
 
@@ -246,7 +245,7 @@ test('the card shows the relay in the order of the log, and where a refusal sent
 
 test('the headline is counted, and the Announcer speaks under its own name', () => {
   const page = read(site, 'index.html');
-  assert.match(page, /<h1>5 red pull requests\. 1 was never at fault\.<\/h1>/);
+  assert.match(page, /<h1>5&nbsp;red pull requests\. 1&nbsp;was never at fault\.<\/h1>/);
   assert.match(sectionOf(page, 'handover'), /<strong>PR 12 is repaired.*Good morning\..*Words of the Announcer, a model/s);
   assert.equal(page.split('PR 12 is repaired').length, 2, 'the model is quoted in one place only');
   const other = readdirSync(join(site, 'nights')).find((name) => name !== `${busy}.html`);
@@ -339,7 +338,7 @@ test('the trace of Omega is linked beside the log, and only when it is there', (
 test('a flight that never got a result is shown as open, not as a success', (t) => {
   const log = `${JSON.stringify({ at: '2026-12-21T18:00:00Z', agent: 'tower', event: 'flight-booked', flight: 'pr9-abc' })}\n`;
   const { page } = siteOf(t, { summary: { shift: {}, results: [] }, log });
-  assert.match(page, /<h1>1 red pull request\. 0 repaired, 1 needs you\./);
+  assert.match(page, /<h1>1&nbsp;red pull request\. It needs you\.</);
   assert.match(page, /23:30 IST, end not recorded/);
   assert.match(sectionOf(page, 'needs'), /no result for this flight/);
   assert.match(sectionOf(page, 'replay'), />Booked<\/span>/);

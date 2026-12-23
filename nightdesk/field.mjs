@@ -106,13 +106,13 @@ function placeSign({ place, name, main, extra }, layout, hall) {
 }
 
 /** Black on yellow, as at an airport. A link to the section that tells more. */
-function signOf({ place, href, name, main, extra }, { x, y, width, height, title, box, sign, small }, crop) {
+function signOf({ place, href, name, main, extra, spoken }, { x, y, width, height, title, box, sign, small }, crop) {
   const line = tenth(sign * 1.16);
   const supports = {
     stack: crop === 'wide' && html`<path class="post" d="M${x + 30} 0V${y}M${tenth(x + width - 30)} 0V${y}"/>`,
     apron: html`<path class="post" d="M${x + 30} ${tenth(y + height)}v14M${tenth(x + width - 30)} ${tenth(y + height)}v14"/>`,
   };
-  return html`${supports[place] ?? false}<a class="sign" href="#${href}" aria-label="${name} ${main}${extra && `, ${extra}`}"><rect class="plate" x="${x}" y="${y}" width="${width}" height="${height}" rx="4"/>
+  return html`${supports[place] ?? false}<a class="sign" href="#${href}" aria-label="${spokenOf({ name, main, extra, spoken })}"><rect class="plate" x="${x}" y="${y}" width="${width}" height="${height}" rx="4"/>
 <text x="${x + 12}" y="${tenth(y + line)}" font-size="${sign}">${name}</text><rect class="count-box" x="${tenth(x + title + 20)}" y="${tenth(y + sign * 0.22)}" width="${box}" height="${tenth(sign * 1.18)}" rx="3"/>
 <text class="count" data-count="${place}" x="${tenth(x + title + 20 + box / 2)}" y="${tenth(y + line)}" font-size="${sign}" text-anchor="middle">${main}</text>${extra && html`<text class="extra" x="${x + 12}" y="${tenth(y + sign * 1.6 + small * 0.8)}" font-size="${small}">${extra}</text>`}</a>
 `;
@@ -151,6 +151,16 @@ ${signs.map((sign, index) => signOf(sign, placed[index], crop))}${flights.map((f
 
 const planesText = (number) => count(number, 'plane');
 
+/** Who needs a person. When nothing but drafts waits, the sign counts these, and says so below. */
+function needsSign(others, reviews) {
+  const sign = { place: 'apron', href: 'needs', name: 'Needs you' };
+  const drafts = `${reviews === 1 ? 'draft' : 'drafts'} to review`;
+  if (others === 0 && reviews > 0) return { ...sign, main: reviews, extra: drafts, spoken: `Needs you: ${reviews} ${drafts}` };
+  return { ...sign, main: others, extra: reviews > 0 ? `and ${reviews} ${drafts}` : '' };
+}
+
+const spokenOf = ({ name, main, extra, spoken }) => spoken ?? `${name} ${main}${extra && `, ${extra}`}`;
+
 /** The three signs. `main` is what the headline counts; planes beyond that are told in the second line. */
 export function signsOf({ flights, counts, reviews }) {
   const at = (place) => flights.filter((flight) => flight.place === place).length;
@@ -158,21 +168,23 @@ export function signsOf({ flights, counts, reviews }) {
   return [
     { place: 'gate', href: 'repaired', name: 'Repaired', main: counts.repaired, extra: '' },
     { place: 'stack', href: 'theirs', name: 'Not at fault', main: counts.held, extra: undecided > 0 ? `and ${undecided} undecided` : '' },
-    { place: 'apron', href: 'needs', name: 'Needs you', main: counts.needs - reviews, extra: reviews > 0 ? `and ${count(reviews, 'draft')} to review` : '' },
+    needsSign(counts.needs - reviews, reviews),
   ];
 }
 
 /** The picture in words, for those who do not see it. */
-export function fieldText({ flights, counts, signs }) {
+export function fieldText({ flights, counts, signs, reviews }) {
   const at = (place) => flights.filter((flight) => flight.place === place).length;
   if (flights.length === 0) return 'The airfield at the end of the night: no plane at the gates, none in the sky and none on the apron.';
-  const [, { extra }, needs] = signs;
+  const [, { extra }] = signs;
+  const drafts = reviews > 0 && `${count(reviews, 'draft')} at the gates ${reviews === 1 ? 'waits' : 'wait'} for your review.`;
   const again = counts.flights - counts.red;
   const flown = again > 0 && `There are ${counts.flights} flights for ${count(counts.red, 'pull request')}, because Redeye flew some again after a new push.`;
   return [
     `The airfield at the end of the night: ${planesText(at('gate'))} at the gates, repaired;`,
     `${planesText(at('stack'))} circling in the holding stack, ${counts.held} of them not at fault${extra && ` ${extra}`};`,
-    `${planesText(at('apron'))} on the near apron, ${needs.main === 0 ? 'nobody is asked for there.' : 'waiting for a person.'}`,
+    `${planesText(at('apron'))} on the near apron, ${counts.needs === reviews ? 'nobody is asked for there.' : 'waiting for a person.'}`,
+    drafts,
     flown,
   ].filter(Boolean).join(' ');
 }

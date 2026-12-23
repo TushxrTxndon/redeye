@@ -1,7 +1,8 @@
 import { boardSection, controls } from './board.mjs';
 import { card, innerCard, refusalBox } from './card.mjs';
 import { drawField } from './field.mjs';
-import { link, list, section, stamps } from './parts.mjs';
+import { unbroken } from './headline.mjs';
+import { findingList, link, list, section, stamps } from './parts.mjs';
 import { passOf } from './pass.mjs';
 import { playTime } from './replay.mjs';
 import { count, html } from './text.mjs';
@@ -37,22 +38,21 @@ ${body}
 
 /** The headline over the sky, the picture, and what moves it. */
 const hero = (night) => html`<figure class="field"><div class="stage"><div class="masthead">
-<p>Redeye, ${night.repo}, <time${night.time.iso && html` datetime="${night.time.iso}"`} title="${night.time.utc}">${night.time.day}, ${night.time.hours}</time></p>
-<h1>${night.headline}</h1></div>
+<p>Redeye, ${night.repo}, <time${night.time.iso && html` datetime="${night.time.iso}"`}>${night.time.day}, ${night.time.hours}</time></p>
+<h1>${unbroken(night.headline)}</h1></div>
 ${drawField(night)}</div>
 ${controls(night)}<figcaption id="field-text">${night.fieldText}</figcaption></figure>
 `;
 
 const seeIt = (refused) => html`<details class="see"><summary>See it</summary>
-${refusalBox(refused)}</details>`;
+${refusalBox(refused, false)}</details>`;
 
 function needsItem(flight) {
   const { action, pr, fix, anchor, story, runs, repairs, isRefused } = flight;
-  return html`<li id="${anchor}" data-needs="${action.label}"><p class="result"><strong class="label">${action.label}</strong> ${link(pr)}: ${action.line}</p>
+  return html`<li id="${anchor}" data-needs="${action.label}"><div><p class="result"><strong class="label">${action.label}</strong> ${link(pr)}: ${action.line}</p>${findingList(action.findings)}</div>
 <div class="more"><p class="story">${story}</p>
 ${stamps(runs)}
-${isRefused && seeIt(repairs.at(-1).refused)}
-${fix && html`<p>${link(fix)}</p>`}${innerCard(flight)}</div></li>
+${fix && html`<p>${link(fix)}</p>`}<div class="looks">${isRefused && seeIt(repairs.at(-1).refused)}${innerCard(flight)}</div></div></li>
 `;
 }
 
@@ -73,11 +73,23 @@ function needsSection({ needs, reviews, earlier }) {
 ${drafts}${before}`, true);
 }
 
+const OPEN_PASSES = 3; // the others are slim, so that a full night stays short
+
 function repairedSection({ flights, runId }, root) {
-  const passes = flights.filter(({ place }) => place === 'gate').map((flight) => passOf(flight, `${root}raw/${runId}-summary.json`));
+  const passes = flights.filter(({ place }) => place === 'gate')
+    .map((flight, index) => passOf(flight, `${root}raw/${runId}-summary.json`, index >= OPEN_PASSES));
   const none = html`<p>No repair reached a gate during this night.</p>`;
-  return section('repaired', 'Repaired while you slept', passes.length > 0 ? passes : none, true);
+  const slim = passes.length > OPEN_PASSES && html`<div class="more-passes">${passes.slice(OPEN_PASSES)}</div>`;
+  return section('repaired', 'Repaired while you slept', passes.length > 0 ? html`${passes.slice(0, OPEN_PASSES)}${slim}` : none, true);
 }
+
+const MOST_LISTED = 3;
+
+/** The flights of a group. A long list is folded, and a link to a flight in it opens it. */
+const flightList = (flights) => (flights.length > MOST_LISTED
+  ? html`<details class="held"><summary>The ${count(flights.length, 'flight')}: ${flights[0].pr.text} to ${flights.at(-1).pr.text}</summary>
+<div class="flights">${flights.map(card)}</div></details>`
+  : html`<div class="flights">${flights.map(card)}</div>`);
 
 function stopBlock({ cause, noun, names, size, branch, flights }, index) {
   const id = index === 0 ? 'stop' : `stop-${index + 1}`;
@@ -89,13 +101,13 @@ function stopBlock({ cause, noun, names, size, branch, flights }, index) {
   return html`<section class="stop" aria-labelledby="${id}"><h3 id="${id}">Ground stop: ${count(size, 'flight')}</h3>
 ${reason}
 <p><strong>Fix it once. Nobody needs to touch ${who}.</strong> No fault found. ${may}; ${branch} may not. <span class="dim">It was so on ${branch} during the night. Redeye has not looked again since.</span></p>
-<div class="flights">${flights.map(card)}</div></section>
+${flightList(flights)}</section>
 `;
 }
 
 const undecidedBlock = ({ label, line, flights }) => html`<section class="stop" data-label="${label}"><h3>${label === 'Watch' ? 'Turbulence' : label}: ${count(flights.length, 'flight')}</h3>
 <p>${line}${label === 'Watch' && html` Nobody is cleared and nobody is blamed.`}</p>
-<div class="flights">${flights.map(card)}</div></section>
+${flightList(flights)}</section>
 `;
 
 function theirsSection({ stops, undecided }) {
@@ -105,7 +117,8 @@ function theirsSection({ stops, undecided }) {
 
 function wrongSection({ troubles, kills }) {
   const none = html`<p>Nothing that the record knows of: no refused repair, red gate, outage, restart or failed flight.</p>`;
-  const items = troubles.map(({ mark, anchor, text }) => html`<strong>${anchor ? html`<a href="#${anchor}">${mark}</a>` : mark}</strong>: ${text}`);
+  const items = troubles.map(({ mark, anchor, text, findings }) =>
+    html`<strong>${anchor ? html`<a href="#${anchor}">${mark}</a>` : mark}</strong>: ${text}${findingList(findings)}`);
   return section('wrong', html`What went wrong: ${items.length}`, html`${kills && html`<p class="planned"><strong>Not all of it was bad luck.</strong> ${kills}</p>\n`}${items.length > 0 ? list(items) : none}`);
 }
 
@@ -143,9 +156,10 @@ function announcementSection(night, root) {
 function checkLine(check) {
   if (!check) return html`<p>Against GitHub and SonarQube: not checked.</p>`;
   const { at, asked, confirmed, contradicted, notChecked } = check;
-  const time = new Date(at).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
-  const utc = new Date(at).toISOString().slice(0, 16).replace('T', ' ');
-  return html`<p title="${utc} UTC">Checked against ${asked.join(' and ')} at ${time} IST: ${confirmed} confirmed, ${contradicted} contradicted, ${notChecked} not checked.</p>`;
+  const zone = { timeZone: 'Asia/Kolkata' };
+  const day = new Date(at).toLocaleDateString('en-GB', { ...zone, day: 'numeric', month: 'long', year: 'numeric' });
+  const time = new Date(at).toLocaleTimeString('en-GB', { ...zone, hour: '2-digit', minute: '2-digit' });
+  return html`<p>Checked against ${asked.join(' and ')} on ${day} at ${time}: ${confirmed} confirmed, ${contradicted} contradicted, ${notChecked} not checked.</p>`;
 }
 
 function recordSection({ runId, hasLog, hasTrace, hasDiary, check }, root) {
