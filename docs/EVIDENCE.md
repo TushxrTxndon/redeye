@@ -4,6 +4,10 @@ Each claim, and what you can open now to check it. New here? Start with [JUDGES.
 
 | Claim | Proof | Link |
 | --- | --- | --- |
+| It worked 8 hours unattended | 42 red pull requests: 9 repaired, 17 not at fault, 16 for a person. All 62 claims that `npm run blackbox` checks were confirmed | [The log](../runs/20261222-224152-402f.log), [the check](../runs/20261222-224152-402f-blackbox.json) |
+| SonarQube refused a repair, and the next one passed | Pull request 48. The reason of the refusal was the next work order | [The draft](https://github.com/TushxrTxndon/arrow-mirror/pull/49), [the report](../runs/20261222-224152-402f-report.md) |
+| It blames the right one | 41 of 42 right, 1 undecided, none blamed wrongly. 16 of the labels were read after the night | [SCORECARD.md](SCORECARD.md) |
+| Killed three times during the night, it went on by itself | The watchman wrote the times down first. Each kill hit the Inspector at work on pull request 43. The first line in the log came 19 to 26 seconds later | [The watchman's record](../runs/20261222-224152-402f-watchman.jsonl) |
 | Redeye repaired a real pull request to a real project | Copy of an unmerged pull request to arrow that broke 2 of 1,904 tests. One line changed, tests, review, SonarQube and GitHub's checks passed on the commit that was offered | [The draft](https://github.com/TushxrTxndon/arrow-mirror/pull/28), [the log](../runs/20261222-212554-3c49.jsonl) |
 | It gives a case to a person when it cannot prove a fault | Our own pull request 5: all 296 tests passed here, so Redeye repaired nothing and named SonarQube's conditions | [The log](../runs/20261222-214657-5832.jsonl) |
 | SonarQube refused our own code, Tirion repaired it, and the gate passed | Rule `jssecurity:S8707`, path traversal. The first commit was refused, the second passed | [Pull request 1](https://github.com/TushxrTxndon/redeye/pull/1) |
@@ -18,9 +22,9 @@ Each claim, and what you can open now to check it. New here? Start with [JUDGES.
 
 ## What we have not shown yet
 
-- The long night. It is to be recorded on 23 December 2026.
-- A repair of a copied pull request that SonarQube refused first.
-- A real kill with the real Tirion. In the drills named above, Tirion was a stand-in.
+- A kill while the real Tirion was writing a repair. The night's kills hit the Inspector, and in the drills Tirion was a stand-in.
+- Many repairs of failing tests. Seven of the night's nine needed only formatting, lint or type repairs.
+- A night on a repository where the pull requests arrive by themselves. 16 of ours were opened by a timer.
 
 ## How it was built
 

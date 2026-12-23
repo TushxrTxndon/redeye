@@ -25,9 +25,100 @@ Redeye does that overnight. It runs the tests of each red pull request twice and
 too is nobody's fault. What is really broken goes to Tirion, and the repair has to pass the tests and SonarQube. In the morning
 there are draft pull requests to look at and one report that says what needs you. A person merges.
 
+## The night of 23 December 2026
+
+Eight hours, nobody at the keyboard. **The repair to look at is [pull request 48](https://github.com/TushxrTxndon/arrow-mirror/pull/48).** Its author added a method that
+compared two functions instead of two dates, so every call to it would have crashed.
+
+1. Tirion repaired it, and all 1,977 tests and lint checks passed. SonarQube refused the repair: 12.5% of the new code was covered.
+2. That reason went back round the loop as the next work order.
+3. Tirion's second repair passed the tests, the review and SonarQube. [The draft](https://github.com/TushxrTxndon/arrow-mirror/pull/49) waits for a person.
+
+| Checked | Result |
+| --- | --- |
+| Whose fault was it? Compared with GitHub's own job results | [41 of 42 right, 1 undecided, nobody blamed wrongly](docs/SCORECARD.md) |
+| Redeye's claims about the night, against the public records of GitHub and SonarQube | [62 of 62 confirmed](runs/20261222-224152-402f-blackbox.json) |
+| Cost of the night | $7.04, by Tirion's own estimate. Claude Opus 5.6 at low effort |
+
+What you should know before you read the numbers:
+
+- 25 pull requests were broken by their own change, and Redeye repaired 9 of those. Seven of the nine needed only formatting, lint or
+  type repairs. At least seven others were left to a person because the errors were in test files, which Redeye may not edit.
+- The 17 that were never at fault share one cause: GitHub no longer offers Python 3.8 and 3.9 on that machine.
+- The pull requests are copies of real ones. 16 of them were opened by a timer during the night, so that work kept arriving.
+  Redeye had nothing to do for 84% of the night.
+- The labels of those 16 were read from GitHub after the night. The others were committed before it.
+- The three kills were planned at different times, but all came within a minute, while the Inspector worked on one pull request.
+- The night ran on commit [d5b88df](https://github.com/TushxrTxndon/redeye/commit/d5b88df). What was merged later did not run in it.
+
+<details>
+<summary><b>The whole result</b>: every repair, what went wrong, and the kills</summary>
+
 <!-- night:start -->
 
+**42 red pull requests. 9 repaired, 17 were never at fault, 16 need a person.**
+
+Night 20261222-224152-402f lasted 8 h 0 min, from 2026-12-22 22:41:52 UTC until 2026-12-23 06:42:10 UTC. 3 restarts, 3 of them planned.
+
+| Pull request | What was broken | Lines changed | Seconds of Tirion's work | Attempts | SonarQube's gate | Draft fix |
+| --- | --- | --- | --- | --- | --- | --- |
+| [PR 5](https://github.com/TushxrTxndon/arrow-mirror/pull/5) More reasonable span functions for minutes, hours, etc. | 2 tests: arrow/arrow.py, test\_span\_year\_count | 8 | 28 | 1 | passed | [draft 32](https://github.com/TushxrTxndon/arrow-mirror/pull/32) |
+| [PR 7](https://github.com/TushxrTxndon/arrow-mirror/pull/7) fix: arrow.get() behaviour for tzinfo=None | 1 test: arrow/factory.py | 6 | 20 | 1 | passed | [draft 33](https://github.com/TushxrTxndon/arrow-mirror/pull/33) |
+| [PR 8](https://github.com/TushxrTxndon/arrow-mirror/pull/8) fix: handle IndexError on malformed format strings in parser | 1 test: arrow/parser.py | 6 | 18 | 1 | passed | [draft 34](https://github.com/TushxrTxndon/arrow-mirror/pull/34) |
+| [PR 29](https://github.com/TushxrTxndon/arrow-mirror/pull/29) Fix type hints for interval and span\_range to accept Arrow objects | 1 test: arrow/arrow.py | 2 | 29 | 1 | passed | [draft 37](https://github.com/TushxrTxndon/arrow-mirror/pull/37) |
+| [PR 39](https://github.com/TushxrTxndon/arrow-mirror/pull/39) Fix sub-minute ISO-8601 UTC offset parsing in DateTimeParser and TzinfoParser | 1 test: arrow/parser.py | 4 | 17 | 1 | passed | [draft 40](https://github.com/TushxrTxndon/arrow-mirror/pull/40) |
+| [PR 44](https://github.com/TushxrTxndon/arrow-mirror/pull/44) Fix shift() producing wrong results across DST transitions | 1 test: arrow/arrow.py | 4 | 20 | 1 | passed | [draft 45](https://github.com/TushxrTxndon/arrow-mirror/pull/45) |
+| [PR 48](https://github.com/TushxrTxndon/arrow-mirror/pull/48) I added on function called time\_diff() on the arrow.py file to count the time difference in different time zone | 3 tests: arrow/arrow.py, arrow/arrow.py and 1 more | 47 | 62 | 2 | passed | [draft 49](https://github.com/TushxrTxndon/arrow-mirror/pull/49) |
+| [PR 52](https://github.com/TushxrTxndon/arrow-mirror/pull/52) Fix dehumanize not recognizing singular nouns like '1 day ago' | 1 test: arrow/locales.py | 2 | 22 | 1 | passed | [draft 53](https://github.com/TushxrTxndon/arrow-mirror/pull/53) |
+| [PR 54](https://github.com/TushxrTxndon/arrow-mirror/pull/54) Update locales.py | 2 tests: arrow/locales.py, arrow/locales.py | 43 | 44 | 1 | passed | [draft 55](https://github.com/TushxrTxndon/arrow-mirror/pull/55) |
+
+**What went wrong**
+
+Repairs that did not count:
+
+- [PR 1](https://github.com/TushxrTxndon/arrow-mirror/pull/1), attempt 1, refused by a rule of ours: Tirion changed nothing and says: "I edited nothing: the existing tests rule out this pull request's change, so no repair can keep it. The two failing tests wil…
+- [PR 3](https://github.com/TushxrTxndon/arrow-mirror/pull/3), attempt 1, refused by a rule of ours: Tirion changed nothing and says: "I edited nothing. The existing tests rule out what this pull request sets out to do, so the only way to pass them is to undo …
+- [PR 9](https://github.com/TushxrTxndon/arrow-mirror/pull/9), attempt 1, refused by a rule of ours: test\_arrow\_get.py: protected path test\_reproduce.py: protected path.
+- [PR 10](https://github.com/TushxrTxndon/arrow-mirror/pull/10), attempt 1, refused by a rule of ours: arrow/parser.py: silences a checker.
+- [PR 10](https://github.com/TushxrTxndon/arrow-mirror/pull/10), attempt 2, refused by SonarQube: The SonarQube gate failed. new\_coverage is 60.0, the threshold is 80.
+- [PR 31](https://github.com/TushxrTxndon/arrow-mirror/pull/31), attempt 1, refused by a rule of ours: Tirion changed nothing and says: "I made no edits: an existing test rules out part of what this pull request sets out to do.".
+- [PR 38](https://github.com/TushxrTxndon/arrow-mirror/pull/38), attempt 1, refused by a rule of ours: Tirion changed nothing and says: "I edited nothing. The existing tests rule out the pull request's change, and the only repair is to take it back, which your r…
+- [PR 41](https://github.com/TushxrTxndon/arrow-mirror/pull/41), attempt 1, refused by a rule of ours: arrow/parser.py: silences a checker.
+- [PR 41](https://github.com/TushxrTxndon/arrow-mirror/pull/41), attempt 2, refused by SonarQube: The SonarQube gate failed. new\_coverage is 42.9, the threshold is 80.
+- [PR 48](https://github.com/TushxrTxndon/arrow-mirror/pull/48), attempt 1, refused by SonarQube: The SonarQube gate failed. new\_coverage is 12.5, the threshold is 80.
+- and 2 more in the report
+
+Pull requests that need a person:
+
+- [PR 1](https://github.com/TushxrTxndon/arrow-mirror/pull/1): tests.test\_locales.TestThaiLocale > test\_format\_relative\_future and 1 more pass on the base and failed twice here. Tirion changed nothing and says: "I edited n…
+- [PR 2](https://github.com/TushxrTxndon/arrow-mirror/pull/2): The only changed file is tests/test\_parser.py, and its new loop in test\_parse\_subsecond is wrong: f"{987654321:.{i}f}"\[2:\] formats the integer 987654321 with i…
+- [PR 3](https://github.com/TushxrTxndon/arrow-mirror/pull/3): tests.test\_arrow.TestArrowShift > test\_shift\_negative\_imaginary and 2 more pass on the base and failed twice here. Tirion changed nothing and says: "I edited n…
+- [PR 6](https://github.com/TushxrTxndon/arrow-mirror/pull/6): The only failure is isort on tests/test\_formatter.py: the pull request added \`Arrow\` at the top of the \`from arrow import (...)\` list, but isort wants it after…
+- [PR 9](https://github.com/TushxrTxndon/arrow-mirror/pull/9): All four failures are black and isort complaints about formatting and import order in test\_arrow\_get.py and test\_reproduce.py, two scratch reproduction scripts…
+- [PR 10](https://github.com/TushxrTxndon/arrow-mirror/pull/10): lint.black > arrow/parser.py and 1 more pass on the base and failed twice here. No repair was good enough: The SonarQube gate failed.
+- [PR 30](https://github.com/TushxrTxndon/arrow-mirror/pull/30): The only failure is black on tests/test\_util.py: the \`for non\_finite in (...)\` line the pull request added to the is\_timestamp test is longer than black's line…
+- [PR 31](https://github.com/TushxrTxndon/arrow-mirror/pull/31): tests.test\_locales.TestFrenchLocale > test\_month\_abbreviation passes on the base and failed twice here. Tirion changed nothing and says: "I made no edits: an e…
+- [PR 36](https://github.com/TushxrTxndon/arrow-mirror/pull/36): Two lint failures: black wants the second assertion of the new test\_repeated\_token in tests/test\_parser.py wrapped differently, and flake8 reports B023 at arro…
+- [PR 38](https://github.com/TushxrTxndon/arrow-mirror/pull/38): tests.test\_arrow.TestArrowHumanize > test\_granularity passes on the base and failed twice here. Tirion changed nothing and says: "I edited nothing. The existin…
+- and 6 more in the report
+
+**Planned kills**
+
+3 kills of Redeye were planned, 3 took place. The watchman wrote down the times first.
+
+| Planned for | Killed at | What was running | First line in the log after it | Went on with |
+| --- | --- | --- | --- | --- |
+| 2026-12-23 00:52:37 UTC | 2026-12-23 01:09:05 UTC | inspector-head, PR 43 | 26 s | inspector-head |
+| 2026-12-23 01:00:55 UTC | 2026-12-23 01:09:33 UTC | inspector-head, PR 43 | 20 s | inspector-head |
+| 2026-12-23 01:06:24 UTC | 2026-12-23 01:09:55 UTC | inspector-head, PR 43 | 19 s | inspector-head |
+
+Checked against the public records of GitHub and SonarQube: 62 confirmed, 0 contradicted, 0 not checked.
+
+To check it: [the summary](runs/20261222-224152-402f-summary.json), [the log](runs/20261222-224152-402f.jsonl), [the report](runs/20261222-224152-402f-report.md).
+
 <!-- night:end -->
+
+</details>
 
 ## One repair, from red to draft
 
@@ -73,7 +164,7 @@ Each claim, where its proof is, and how to check it without trusting us.
 | --- | --- | --- | --- |
 | Tirion and SonarQube | Tirion wrote 81% of the added lines. SonarQube refused three of our own pull requests, and Tirion repaired the cause | [docs/TIRION.md](docs/TIRION.md) | `git log --grep Tirion-Session` |
 | Omega | Killed at any step, Redeye goes on and repeats no finished one | [Crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml), on GitHub's machines | `npm run drill` |
-| All three together | Omega ran a repair, Tirion wrote it, SonarQube passed it | [Draft pull request 28](https://github.com/TushxrTxndon/arrow-mirror/pull/28) | `npm run blackbox` |
+| All three together | SonarQube refused a repair, Omega sent the reason back, Tirion repaired it again, SonarQube passed it | [Draft pull request 49](https://github.com/TushxrTxndon/arrow-mirror/pull/49) | `npm run blackbox` |
 | Would a team leave it running? | It cannot merge, and it refuses repairs that cheat | [docs/TRUST.md](docs/TRUST.md), each rule with its code and test | `npm test` |
 | The morning report | Every number is counted from the log | [The live report](https://tushxrtxndon.github.io/redeye/) | `npm run nightdesk` |
 
@@ -87,7 +178,7 @@ What we have not proven yet is listed too: [docs/EVIDENCE.md](docs/EVIDENCE.md#w
 | Public repository | This one, MIT licence | yes |
 | SonarQube Cloud with a passing gate | [The project](https://sonarcloud.io/project/overview?id=TushxrTxndon_redeye) | the badge above is live |
 | Agents that run on Omega | [What Omega does here](#what-omega-does) | yes |
-| 6 hours or more unattended, with a log in `runs/` | [runs/](runs) | to be recorded on 23 December 2026 |
+| 6 hours or more unattended, with a log in `runs/` | [The log](runs/20261222-224152-402f.log), 8 h | yes |
 | Pull the plug | [Crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml), a kill at every step on GitHub's machines. Or [do it yourself](#pull-the-plug-yourself) | the badge above is live |
 | Demo video | | not there yet |
 
@@ -228,4 +319,4 @@ Built for the WeMakeDevs Night Shift hackathon by Tushar, Krishiv and Amogh.
 
 ## Not shown yet
 
-The long night is among the things we have not shown yet. See [the full list](docs/EVIDENCE.md#what-we-have-not-shown-yet).
+A kill while Tirion is writing a repair is among the things we have not shown yet. See [the full list](docs/EVIDENCE.md#what-we-have-not-shown-yet).
