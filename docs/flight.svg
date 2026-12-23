@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" role="img" aria-labelledby="flight-title flight-desc">
+<title id="flight-title">How Redeye repairs one red pull request, in one night</title>
+<desc id="flight-desc">A drawing of how it works, not a recording. A plane with the number 4 stands for a red pull request. It flies from left to right past six signs, and each lights up when the plane gets there. Inspector: whose fault is it? Navigator: what broke? Tirion: the repair. Tests, twice. SonarQube: the gate. Draft pull request. Between Tirion and the tests the lights go out for a moment, and the plane goes on from the same spot. SonarQube refuses the first try, so the plane goes back to the Navigator. The second try is passed. Meanwhile the sky goes from night to dawn. At the end the plane stands at a gate, where a sign says: A person merges. Below stands: Omega saves every step. Kill it anywhere, and it goes on from there.</desc>
+<style>
+/* Without its animations the picture shows the end of the night. That is what "reduced motion" gets. */
+text { font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, "Liberation Sans", sans-serif; font-weight: 700; font-size: 28px; fill: #10162B; }
+.off { fill: #9A8243; }
+.on { fill: #FFC72C; }
+.glow { fill: #FFC72C; opacity: .3; }
+.post { fill: none; stroke: #10162B; stroke-width: 5; }
+.route { fill: none; stroke: #F3F7F9; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 0 14; }
+.body, .fin { stroke: #10162B; stroke-width: 1.5; stroke-linejoin: round; }
+.body { fill: #FFFFFF; }
+.fin { fill: #CFE3EE; }
+.night, .stars, .refused, .blackout { opacity: 0; }
+.px { transform: translateX(1105px); }
+.py { transform: translateY(222px); }
+.hull { transform: scaleX(-1); }
+@media (prefers-reduced-motion: no-preference) {
+  .night, .stars, .sun, .px, .py, .hull, .plane, .wheels, .blackout, .refused, .passed, .lit { animation: 16s linear infinite; }
+  .night, .stars { animation-name: night; }
+  .sun { animation-name: sun; }
+  .px { animation-name: along; animation-timing-function: ease-in-out; }
+  .py { animation-name: height; animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
+  .hull { animation-name: turn; }
+  .plane { animation-name: plane; }
+  .wheels { animation-name: wheels; }
+  .blackout { animation-name: blackout; }
+  .refused { animation-name: refused; }
+  .passed { animation-name: passed; }
+  .s1 { animation-name: s1; }
+  .s2 { animation-name: s2; }
+  .s3 { animation-name: s3; }
+  .s4 { animation-name: s4; }
+  .s5 { animation-name: s5; }
+  .s6 { animation-name: s6; }
+  .s7 { animation-name: s7; }
+}
+@keyframes night { 0%, 12% { opacity: 1; } 83%, 95% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes sun { 0%, 50% { transform: translateY(70px); } 83%, 95% { transform: translateY(0); } 100% { transform: translateY(70px); } }
+@keyframes along {
+  0% { transform: translateX(-80px); }
+  7.5%, 9.4% { transform: translateX(160px); }
+  14.4%, 15.6% { transform: translateX(330px); }
+  20.6% { transform: translateX(500px); }
+  21.9% { transform: translateX(500px); animation-timing-function: ease-in; }
+  24.4% { transform: translateX(580px); }
+  28.7% { transform: translateX(580px); animation-timing-function: ease-out; }
+  31.9%, 33.1% { transform: translateX(655px); }
+  38.1% { transform: translateX(815px); }
+  41.2% { transform: translateX(815px); animation-timing-function: cubic-bezier(.61, 1, .88, 1); }
+  43.7% { transform: translateX(851px); animation-timing-function: cubic-bezier(.12, 0, .39, 0); }
+  46.2% { transform: translateX(815px); animation-timing-function: linear; }
+  53.8% { transform: translateX(330px); animation-timing-function: cubic-bezier(.61, 1, .88, 1); }
+  56.3% { transform: translateX(294px); animation-timing-function: cubic-bezier(.12, 0, .39, 0); }
+  58.8%, 60% { transform: translateX(330px); }
+  64.4%, 65% { transform: translateX(500px); }
+  68.8%, 69.4% { transform: translateX(655px); }
+  73.8%, 75.6% { transform: translateX(815px); }
+  78.8%, 79.4% { transform: translateX(935px); }
+  83.1%, 100% { transform: translateX(1105px); }
+}
+@keyframes height { 0%, 41.2% { transform: translateY(222px); } 46.2%, 53.8% { transform: translateY(150px); } 58.8%, 100% { transform: translateY(222px); } }
+@keyframes turn { 0%, 42.6% { transform: scaleX(-1); } 44.8%, 55.2% { transform: scaleX(1); } 57.4%, 100% { transform: scaleX(-1); } }
+@keyframes plane { 0% { opacity: 0; } 1%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
+@keyframes wheels { 0%, 80% { opacity: 0; } 82%, 100% { opacity: 1; } }
+@keyframes blackout { 0%, 24.3% { opacity: 0; } 24.6%, 27.9% { opacity: .9; } 28.4%, 100% { opacity: 0; } }
+@keyframes refused { 0%, 38% { opacity: 0; } 38.6%, 69% { opacity: 1; } 70%, 100% { opacity: 0; } }
+@keyframes passed { 0%, 73.7% { opacity: 0; } 74.3%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
+@keyframes s1 { 0%, 6.5% { opacity: 0; } 7.5%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
+@keyframes s2 { 0%, 13.4% { opacity: 0; } 14.4%, 53% { opacity: 1; } 54%, 57.8% { opacity: 0; } 58.8%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
+@keyframes s3 { 0%, 19.6% { opacity: 0; } 20.6%, 50.6% { opacity: 1; } 51.6%, 63.4% { opacity: 0; } 64.4%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
+@keyframes s4 { 0%, 30.9% { opacity: 0; } 31.9%, 48.2% { opacity: 1; } 49.2%, 67.8% { opacity: 0; } 68.8%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
+@keyframes s5 { 0%, 37.1% { opacity: 0; } 38.1%, 45.7% { opacity: 1; } 46.7%, 72.8% { opacity: 0; } 73.8%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
+@keyframes s6 { 0%, 77.8% { opacity: 0; } 78.8%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
+@keyframes s7 { 0%, 82.1% { opacity: 0; } 83.1%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
+</style>
+<defs>
+<clipPath id="card"><rect width="1200" height="420" rx="22"/></clipPath>
+<linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141B3C"/><stop offset=".5" stop-color="#4A3F73"/><stop offset="1" stop-color="#F6B08A"/></linearGradient>
+</defs>
+<g clip-path="url(#card)">
+<rect width="1200" height="358" fill="url(#dawn)"/>
+<circle class="sun" cx="797" cy="356" r="58" fill="#FFE3CD"/>
+<rect class="night" width="1200" height="358" fill="#141B3C"/>
+<g class="stars" fill="#F3F7F9"><circle cx="352" cy="52" r="2.5"/><circle cx="378" cy="96" r="1.6"/><circle cx="332" cy="22" r="1.6"/><circle cx="622" cy="34" r="2.5"/><circle cx="634" cy="88" r="1.6"/><circle cx="1002" cy="60" r="2"/><circle cx="60" cy="150" r="2"/><circle cx="118" cy="282" r="1.6"/><circle cx="42" cy="262" r="2.5"/><circle cx="196" cy="168" r="1.6"/><circle cx="478" cy="272" r="2"/><circle cx="524" cy="186" r="1.6"/><circle cx="796" cy="284" r="2"/><circle cx="962" cy="160" r="2.5"/><circle cx="1040" cy="138" r="1.6"/><circle cx="1162" cy="150" r="2"/></g>
+<path fill="#2A3154" d="M0 358V322h46v-18h40v26h38v-40h44v52h40v-24h50v34h52v-22h44v-20h46v30h48v-34h42v24h56v-10h48v26h60v-30h46v18h52v14h60v-32h48v22h60v-14h50v30h70V358Z"/>
+<rect y="356" width="1200" height="64" fill="#10162B"/>
+
+<!-- the gate: a deck to stand on, and the bridge to the plane -->
+<path fill="#3A4169" d="M1050 248H1200V358H1050ZM1168 184H1200V248H1168Z"/>
+<path fill="#C4D0DE" d="M1046 246H1200V254H1046ZM1154 212H1170V234H1154Z"/>
+<path fill="#FFC72C" d="M1064 272h20v26h-20zM1096 272h20v26h-20zM1128 272h20v26h-20zM1160 272h20v26h-20zM1064 314h20v26h-20zM1096 314h20v26h-20zM1128 314h20v26h-20zM1160 314h20v26h-20zM1177 196h14v14h-14z"/>
+
+<!-- the route, and the way back after a refusal -->
+<path class="route" d="M8 222H1050"/>
+<path class="route" d="M815 222A36 36 0 0 0 815 150H330A36 36 0 0 0 330 222"/>
+<path fill="none" stroke="#F3F7F9" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M586 139L574 150L586 161"/>
+
+<path class="post" d="M50 0V30M270 0V30M435 0V30M565 0V30M686 0V30M948 0V30M1046 0V30M1164 0V30M256 340V358M404 340V358M580 340V358M730 340V358M860 340V358M1010 340V358"/>
+
+<g id="inspector">
+<path class="off" d="M24 26H296a4 4 0 0 1 4 4V104a4 4 0 0 1-4 4H170L160 117L150 108H24a4 4 0 0 1-4-4V30a4 4 0 0 1 4-4Z"/><circle class="off" cx="160" cy="222" r="9"/>
+<g class="lit s1"><rect class="glow" x="12" y="18" width="296" height="98" rx="12"/><path class="on" d="M24 26H296a4 4 0 0 1 4 4V104a4 4 0 0 1-4 4H170L160 117L150 108H24a4 4 0 0 1-4-4V30a4 4 0 0 1 4-4Z"/><circle class="on" cx="160" cy="222" r="9"/></g>
+<text x="160" y="60" text-anchor="middle">Inspector:</text><text x="160" y="94" text-anchor="middle">whose fault is it?</text>
+</g>
+<g id="navigator">
+<path class="off" d="M230 262H320L330 253L340 262H430V344H230Z"/><circle class="off" cx="330" cy="222" r="9"/>
+<g class="lit s2"><rect class="glow" x="222" y="254" width="216" height="98" rx="12"/><path class="on" d="M230 262H320L330 253L340 262H430V344H230Z"/><circle class="on" cx="330" cy="222" r="9"/></g>
+<text x="330" y="296" text-anchor="middle">Navigator:</text><text x="330" y="330" text-anchor="middle">what broke?</text>
+</g>
+<g id="tirion">
+<path class="off" d="M410 26H590V108H510L500 117L490 108H410Z"/><circle class="off" cx="500" cy="222" r="9"/>
+<g class="lit s3"><rect class="glow" x="402" y="18" width="196" height="98" rx="12"/><path class="on" d="M410 26H590V108H510L500 117L490 108H410Z"/><circle class="on" cx="500" cy="222" r="9"/></g>
+<text x="500" y="60" text-anchor="middle">Tirion:</text><text x="500" y="94" text-anchor="middle">the repair</text>
+</g>
+<g id="tests">
+<path class="off" d="M560 262H645L655 253L665 262H750V344H560Z"/><circle class="off" cx="655" cy="222" r="9"/>
+<g class="lit s4"><rect class="glow" x="552" y="254" width="206" height="98" rx="12"/><path class="on" d="M560 262H645L655 253L665 262H750V344H560Z"/><circle class="on" cx="655" cy="222" r="9"/></g>
+<text x="655" y="296" text-anchor="middle">Tests,</text><text x="655" y="330" text-anchor="middle">twice</text>
+</g>
+<g id="sonarqube">
+<path class="off" d="M656 26H978V108H825L815 117L805 108H656Z"/><circle class="off" cx="815" cy="222" r="9"/>
+<g class="lit s5"><rect class="glow" x="648" y="18" width="338" height="98" rx="12"/><path class="on" d="M656 26H978V108H825L815 117L805 108H656Z"/><circle class="on" cx="815" cy="222" r="9"/></g>
+<text x="670" y="60">SonarQube:</text><text x="670" y="94">the gate</text>
+<rect x="848" y="32" width="124" height="70" rx="4" fill="#10162B"/><circle cx="910" cy="50" r="11" fill="#2A3154" stroke="#93A3BB" stroke-width="2"/>
+<g class="refused"><circle cx="910" cy="50" r="12" fill="#FF4A3D"/><text x="910" y="90" text-anchor="middle" style="font-size:26px;fill:#FF9C90">refused</text></g>
+<g class="passed"><circle cx="910" cy="50" r="12" fill="#35D07F"/><text x="910" y="90" text-anchor="middle" style="font-size:26px;fill:#8BEBB4">passed</text></g>
+</g>
+<g id="draft">
+<path class="off" d="M838 262H925L935 253L945 262H1032V344H838Z"/><circle class="off" cx="935" cy="222" r="9"/>
+<g class="lit s6"><rect class="glow" x="830" y="254" width="210" height="98" rx="12"/><path class="on" d="M838 262H925L935 253L945 262H1032V344H838Z"/><circle class="on" cx="935" cy="222" r="9"/></g>
+<text x="935" y="296" text-anchor="middle">Draft</text><text x="935" y="330" text-anchor="middle">pull request</text>
+</g>
+<g id="person">
+<path class="off" d="M1026 26H1184V108H1115L1105 117L1095 108H1026Z"/>
+<g class="lit s7"><rect class="glow" x="1018" y="18" width="174" height="98" rx="12"/><path class="on" d="M1026 26H1184V108H1115L1105 117L1095 108H1026Z"/></g>
+<text x="1105" y="60" text-anchor="middle">A person</text><text x="1105" y="94" text-anchor="middle">merges</text>
+</g>
+
+<g class="plane"><g class="px"><g class="py"><g transform="scale(1.35)">
+<g class="hull"><g class="wheels" fill="#10162B"><circle cx="-22" cy="14" r="4"/><circle cx="8" cy="14" r="4"/></g><path class="fin" d="M18-9L31-22H39L36-6Z"/><path class="body" d="M-37 3C-36-7-27-12-16-12H30L37-5V1C34 8 28 12 18 12H-22C-32 12-37 9-37 3Z"/><path fill="#141B3C" d="M-34-3L-28-8H-24V-3Z"/><path class="fin" d="M-4 9H12L22 15H12Z"/></g>
+<text x="0" y="7" text-anchor="middle" style="font-size:20px">4</text>
+</g></g></g></g>
+
+<rect class="blackout" width="1200" height="356" fill="#05070F"/>
+<text x="600" y="398" text-anchor="middle" style="font-size:27px;fill:#F3F7F9">Omega saves every step. Kill it anywhere, and it goes on from there.</text>
+</g>
+</svg>
