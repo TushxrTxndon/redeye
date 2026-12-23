@@ -112,7 +112,7 @@ ${flightList(flights)}</section>
 
 function theirsSection({ stops, undecided }) {
   const none = stops.length + undecided.length === 0 && html`<p>No flight was held for a fault that is not its own.</p>`;
-  return section('theirs', 'Not their fault', html`${none}${stops.map(stopBlock)}${undecided.map(undecidedBlock)}`, true);
+  return section('theirs', 'Not their fault', html`${none}${stops.map((stop, index) => stopBlock(stop, index))}${undecided.map(undecidedBlock)}`, true);
 }
 
 function wrongSection({ troubles, kills }) {

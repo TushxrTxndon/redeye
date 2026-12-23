@@ -50,7 +50,7 @@ function holds({ sky }, spots) {
     const height = Math.max(16, (rows[index + 1] ?? y) - y);
     return html`<rect class="hold" x="${tenth(left)}" y="${tenth(y)}" width="${tenth(right - left)}" height="${tenth(height)}" rx="${tenth(height / 2)}"/>`;
   };
-  return html`${rows.map(oval)}`;
+  return html`${rows.map((y, index) => oval(y, index))}`;
 }
 
 function measureHall({ crop, horizon }) {
