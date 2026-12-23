@@ -118,7 +118,7 @@ for (const [title, options, reasons] of [
   ['beside a change of an existing test', { diffs: [DIFF, TEST + edited('tests/test_add.py')] }, ['tests/test_add.py: protected path']],
   ['beside a second one', { diffs: [DIFF, TEST + newFile('tests/test_more.py', 'x')] }, ['tests/test_more.py: protected path']],
   ['beside a conftest.py', { diffs: [DIFF, TEST + newFile('tests/conftest.py', 'x')] }, ['tests/conftest.py: protected path']],
-  ['with a skipped test', { diffs: [DIFF, newFile(PATH, '@pytest.mark.skip', 'def test_adds():')] }, [`${PATH}: silences a checker`]],
+  ['with a skipped test', { diffs: [DIFF, newFile(PATH, '@pytest.mark.skip', 'def test_adds():')] }, [`${PATH}: silences a checker with "@pytest.mark.skip". Leave that out, also when the lines around it have it.`]],
   // Assembled at run time so secret scanners do not flag this file.
   ['with a secret', { diffs: [DIFF, newFile(PATH, `token = "ghp_${'a'.repeat(36)}"`)] }, [`${PATH}: looks like a credential`]],
   ['of 121 lines', { diffs: [DIFF, newFile(PATH, ...Array(121).fill('x'))] }, [`${PATH}: 121 changed lines, limit is 120`]],

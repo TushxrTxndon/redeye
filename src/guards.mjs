@@ -1,3 +1,6 @@
+import { flatten } from '../nightdesk/text.mjs';
+import { createScrub } from './scrub.mjs';
+
 const ESCAPES = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
 const HUNK = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/;
 const MODE = /^(?:new file mode|deleted file mode|new mode|index [0-9a-f]+\.\.[0-9a-f]+) (\d{6})$/;
@@ -183,12 +186,20 @@ const CODE_LIMIT = 1000;
 /** The text with one space after each word or sign, so that white space makes no difference but still ends a word. */
 const spaced = (text, words) => (text.match(words) ?? []).map((word) => `${word} `).join('');
 
+/** Where the first match of any pattern begins, or Infinity. */
+const firstOf = (patterns, text) => Math.min(...patterns.map((pattern) => text.search(pattern)).filter((index) => index >= 0));
+
+/** Where the comment begins that holds what stands at `index`, or -1. */
+function commentStart(line, index) {
+  const before = line.slice(0, index);
+  return Math.max(...['#', '//', '/*'].map((mark) => before.lastIndexOf(mark)));
+}
+
 /** Splits a line at the start of the comment that silences a checker; null when there is no such comment. */
 function splitSilencer(line) {
-  const found = SILENCING_COMMENTS.map((pattern) => line.search(pattern)).filter((index) => index >= 0);
-  if (found.length === 0) return null;
-  const before = line.slice(0, Math.min(...found));
-  const start = Math.max(...['#', '//', '/*'].map((mark) => before.lastIndexOf(mark)));
+  const found = firstOf(SILENCING_COMMENTS, line);
+  if (found === Infinity) return null;
+  const start = commentStart(line, found);
   if (start < 0) return null;
   return {
     comment: spaced(line.slice(start), WORDS), code: spaced(line.slice(0, start), CODE_WORDS), alone: !line.slice(0, start).trim(),
@@ -225,17 +236,49 @@ function isMoved(added, removed, removedCode) {
   return removedCode.slice(from, to).includes(wanted);
 }
 
-/** A comment that was there before is no new silencer. Each removed one excuses one added one, and in doubt none. */
-function silencesChecker({ added, removed }) {
-  if (added.some((line) => matches(SILENCING_CALLS, line))) return true;
-  const silencing = added.filter((line) => matches(SILENCING_COMMENTS, line));
-  if (silencing.length === 0) return false;
+/**
+ * The first added line that silences a checker, or undefined. A comment that was there before is no new silencer.
+ * Each removed one excuses one added one, and in doubt none.
+ */
+function silencingLine({ added, removed }) {
+  const silencing = added.filter((line) => matches(SILENCING_CALLS, line) || matches(SILENCING_COMMENTS, line));
+  if (silencing.length === 0) return undefined;
   const { code, silencers } = readRemoved(removed);
-  return silencing.map(splitSilencer).some((silencer) => {
+  return silencing.find((line) => {
+    if (matches(SILENCING_CALLS, line)) return true;
+    const silencer = splitSilencer(line);
     const index = silencer ? silencers.findIndex((old) => isMoved(silencer, old, code)) : -1;
     if (index >= 0) silencers.splice(index, 1);
     return index < 0;
   });
+}
+
+const MAX_PIECE = 60;
+const MAX_NAME = 30;
+const scrub = createScrub();
+
+/** Where a silencing call begins, with the name before it, as in `it.skip(`. A long name is left out whole: half of it could be half a secret. */
+function callStart(text) {
+  const found = firstOf(SILENCING_CALLS, text);
+  const [name] = /[\w$.@-]*$/.exec(text.slice(Math.max(0, found - MAX_NAME - 1), found));
+  return name.length > MAX_NAME ? found : found - name.length;
+}
+
+/** What silences a checker in a line, as a short text that is safe to quote, or '' when there is none. */
+function pieceOf(line) {
+  const text = flatten(line.replaceAll(/\p{Cf}/gu, ''));
+  const word = firstOf(SILENCING_COMMENTS, text);
+  const mark = word === Infinity ? -1 : commentStart(text, word);
+  // Scrubbed before it is cut, or half a secret could slip through.
+  const piece = scrub(text.slice(Math.min(mark < 0 ? word : mark, callStart(text))));
+  if (hasCredential(piece)) return '';
+  return [...flatten(piece.replaceAll(/["'`]/g, ''))].slice(0, MAX_PIECE).join('').trim();
+}
+
+/** src/decisions.mjs reads this sentence, and the short one of older nights. */
+function silencedReason(name, line) {
+  const piece = pieceOf(line);
+  return `${name}: silences a checker${piece && ` with "${piece}". Leave that out, also when the lines around it have it.`}`;
 }
 
 function checkFile(file, allowTests) {
@@ -247,7 +290,8 @@ function checkFile(file, allowTests) {
   if (file.binary) reasons.push(`${name}: binary file`);
   if (file.mode === '120000') reasons.push(`${name}: symlink`);
   if (file.path === null) reasons.push(`${name}: deleted file`);
-  if (silencesChecker(file)) reasons.push(`${name}: silences a checker`);
+  const silencing = silencingLine(file);
+  if (silencing !== undefined) reasons.push(silencedReason(name, silencing));
   if (file.added.some(hasCredential)) reasons.push(`${name}: looks like a credential`);
   return reasons;
 }

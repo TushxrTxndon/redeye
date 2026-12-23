@@ -200,7 +200,11 @@ test('checks long lines that nearly silence a Python tool quickly', () => {
 const IGNORE = '# type: ignore[import-not-found, no-redef]';
 const IMPORT = 'from backports.zoneinfo import ZoneInfo, ZoneInfoNotFoundError';
 const reasonsFor = (removed, added) => checkDiff([file('a.py', { removed, added })]);
-const SILENCED = ['a.py: silences a checker'];
+const silenced = (piece, path = 'a.py') => `${path}: silences a checker with "${piece}". Leave that out, also when the lines around it have it.`;
+const assertSilenced = (reasons, why) => {
+  assert.equal(reasons.length, 1, why);
+  assert.match(reasons[0], /^a\.py: silences a checker with "[^"]{1,60}"\. Leave that out, also when the lines around it have it\.$/, why);
+};
 
 test('allows a silencing comment that moves along with its code', () => {
   for (const [removed, added] of [
@@ -237,7 +241,7 @@ test('refuses a silencing comment that is wider, repeated or on other code than 
     ['a call with a comment', ['sys.exit(0)  # noqa'], ['sys.exit( 0 )  # noqa']],
     ['code too long to compare', [`${'x'.repeat(5000)}  # noqa`], [`(${'x'.repeat(5000)})  # noqa`]],
   ]) {
-    assert.deepEqual(reasonsFor(removed, added), SILENCED, why);
+    assertSilenced(reasonsFor(removed, added), why);
   }
 });
 
@@ -245,15 +249,56 @@ test('a removed comment excuses none in another file', () => {
   const files = [
     file('a.py', { removed: ['x = 1  # noqa'], added: [] }), file('b.py', { removed: ['x = 1'], added: ['x = 1  # noqa'] }),
   ];
-  assert.deepEqual(checkDiff(files), ['b.py: silences a checker']);
+  assert.deepEqual(checkDiff(files), [silenced('# noqa', 'b.py')]);
+});
+
+test('says with what a checker is silenced, from the start of the comment or the call', () => {
+  for (const [piece, ...added] of [
+    ['# pragma: no cover', 'def f():  # pragma: no cover'],
+    ['# noqa: E501', 'x = 1  # why  # noqa: E501'],
+    ['// eslint-disable-next-line no-console', '  // eslint-disable-next-line no-console'],
+    ['# mypy: ignore-errors', '# mypy: ignore-errors'],
+    ['it.skip(adds, () => {', "  it.skip('adds', () => {"],
+    ['@pytest.mark.skip(reason=later)', '@pytest.mark.skip(reason="later")'],
+    ['.skip(1)', 'suite().skip(1)'],
+    ['type: ignore', 'x = 1  type: ignore'],
+    ['# noqa', 'x = 1', 'y = 1  # noqa', 'pytest.skip("a")'],
+    ['sys.exit(0) # noqa', 'sys.exit(0)  # noqa'],
+    ['# noqa, or pytest.skip()', 'x = 1  # noqa, or pytest.skip()'],
+  ]) {
+    assert.deepEqual(reasonsFor([], added), [silenced(piece)], piece);
+  }
+  assert.deepEqual(reasonsFor(['x = 1  # noqa'], ['x = (1)  # noqa', 'y = 1  # type: ignore']), [silenced('# type: ignore')], 'a moved one is not named');
+});
+
+test('the quoted piece is one short line without quotes, invisible characters or secrets', () => {
+  const quoted = (text) => reasonsFor([], [`x = 1  ${text}`]);
+  assert.deepEqual(quoted('# noqa "a" \'b\' `c`\t\u0000\u001b[31md\u202e\u200be\r'), [silenced('# noqa a b c de')]);
+  assert.deepEqual(quoted(`# noqa ${'x'.repeat(200)}`), [silenced(`# noqa ${'x'.repeat(53)}`)]);
+  assert.deepEqual(quoted(`# noqa ${'\u{1f600}'.repeat(200)}`), [silenced(`# noqa ${'\u{1f600}'.repeat(53)}`)]);
+  // Assembled at run time so secret scanners do not flag this file. The cut at 60 characters would leave half of it.
+  const secret = `ghp_${'a'.repeat(36)}`;
+  assert.deepEqual(quoted(`# noqa ${'x'.repeat(40)} ${secret}`), [
+    'a.py: looks like a credential', silenced(`# noqa ${'x'.repeat(40)} ***`),
+  ]);
+  assert.deepEqual(quoted(`# noqa -----BEGIN RSA ${'PRIVATE'} KEY-----`), ['a.py: looks like a credential', 'a.py: silences a checker']);
+});
+
+test('quotes from very long lines quickly', () => {
+  const started = performance.now();
+  for (const part of ['x', ' ', '"', '\u001b', '\u001b[;', ';a', '/', '/home/', String.raw`C:\Users\a`, 'gh', '-----BEGIN ']) {
+    const long = part.repeat(200_000 / part.length);
+    for (const line of [`x = 1  # noqa ${long}`, `pytest.skip(${long}`, `${long}.skip(1)`, `${long}  # noqa`]) assertSilenced(reasonsFor([], [line]), JSON.stringify(part));
+  }
+  assert.ok(performance.now() - started < 5000);
 });
 
 test('compares long lines with a silencing comment quickly', () => {
   const started = performance.now();
   for (const part of [' ', '#', '# noqa ', 'a ', 'type: ', '//']) {
     const long = part.repeat(200_000);
-    assert.deepEqual(reasonsFor([`${long}b  # noqa`, `${long}  # noqa`], [`a a ${long}c  # noqa`]), SILENCED, part);
-    assert.deepEqual(reasonsFor([`x = 1  # noqa ${long}`], [`y = 1  # noqa ${long}`]), SILENCED, part);
+    assertSilenced(reasonsFor([`${long}b  # noqa`, `${long}  # noqa`], [`a a ${long}c  # noqa`]), part);
+    assertSilenced(reasonsFor([`x = 1  # noqa ${long}`], [`y = 1  # noqa ${long}`]), part);
   }
   assert.ok(performance.now() - started < 3000);
 });

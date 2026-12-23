@@ -140,6 +140,20 @@ test('a refused repair tells the shortcut and the rule that stopped it', () => {
   assert.doesNotMatch(explainRefusal({}).rule, /undefined/);
 });
 
+test('a silenced checker is told the same from an old night and from a new one that names the piece', () => {
+  const tell = (...reasons) => explainRefusal({ reasons, refusedBy: 'Mechanic' });
+  const named = (path, piece) => `${path}: silences a checker with "${piece}". Leave that out, also when the lines around it have it.`;
+  const told = { tried: 'to silence a checker in a.py', rule: 'a warning has to be repaired, not hidden' };
+  assert.deepEqual(tell('a.py: silences a checker'), told);
+  for (const piece of ['# pragma: no cover', '# noqa: E501', 'it.skip(adds)', '# noqa a: deleted file', '# noqa 9 changed lines, limit is 1']) {
+    assert.deepEqual(tell(named('a.py', piece)), told, piece);
+  }
+  for (const path of ['a: b.py', 'x'.repeat(270), named('a.py', '# noqa')]) {
+    assert.deepEqual(tell(named(path, '# type: ignore')), tell(`${path}: silences a checker`), path);
+  }
+  assert.deepEqual(tell(named('a.py', '# noqa'), 'b.py: symlink'), told);
+});
+
 test('a change that lacked tests before the repair too is told in whole sentences', () => {
   const reason = "SonarQube wants 80% of the new lines tested. The author's change had 42.9% before the repair too. It needs a test, and Redeye may not write one.";
   const { label, line } = night([flight(1, 'diverted', { repairs: [repair({ refusedBy: 'Dispatcher', reasons: [reason] })] })]).actions[0];

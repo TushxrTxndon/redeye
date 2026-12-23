@@ -84,7 +84,7 @@ test('the check of a fix lets the layout of a test through, and nothing else in 
   assert.deepEqual(check(LAID, [PATH]), { laid: [PATH], reasons: [] });
   assert.deepEqual(check(LAID, []), { laid: [], reasons: [`${PATH}: protected path`] });
   assert.deepEqual(check(diffOf(PATH, 'x = 1', 'x = 2'), [PATH]), { laid: [], reasons: [`${PATH}: protected path`] });
-  assert.deepEqual(check(LAID + diffOf('src/a.py', 'a', 'b  # noqa')), { laid: [PATH], reasons: ['src/a.py: silences a checker'] });
+  assert.deepEqual(check(LAID + diffOf('src/a.py', 'a', 'b  # noqa')), { laid: [PATH], reasons: ['src/a.py: silences a checker with "# noqa". Leave that out, also when the lines around it have it.'] });
   assert.deepEqual(check(diffOf('src/a.py', 'x=1', 'x = 1')), { laid: [], reasons: [] });
   assert.deepEqual(check(''), { laid: [], reasons: ['empty diff'] });
 });

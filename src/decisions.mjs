@@ -68,6 +68,8 @@ const RULES = new Map([
   ['symlink', [(path) => `to add the symlink ${path}`, 'no repair may add a symlink']],
   ['looks like a credential', [(path) => `to write what looks like a credential into ${path}`, 'no credential may be published']],
 ]);
+// The guards also quote what silences the checker. Older nights do not have that, and a person is told the same for both.
+const WITH_PIECE = /(: silences a checker) with "[^"]*"\. Leave that out, also when the lines around it have it\.$/;
 const TRIED = {
   Inspector: 'a repair that the tests do not prove',
   Reviewer: 'a repair that a separate review called dishonest',
@@ -90,7 +92,7 @@ export const withoutQuote = (text) => text.replaceAll(/(Tirion changed nothing) 
 export function explainRefusal({ reasons, refusedBy }) {
   const nothing = listOf(reasons).length === 1 && tellNothing(reasons[0]);
   if (nothing) return { tried: '', rule: nothing };
-  const said = listOf(reasons).map((reason) => clip(reason));
+  const said = listOf(reasons).map((reason) => clip(clip(reason, MAX_QUOTED).replace(WITH_PIECE, '$1')));
   const [first = 'no reason was recorded'] = said;
   const colon = first.lastIndexOf(': ');
   const [path, fault] = [clip(first.slice(0, Math.max(0, colon)), MAX_PATH), first.slice(colon + 2)];
