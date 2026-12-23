@@ -120,8 +120,8 @@ test('the stand-in for Tirion writes nowhere but in its own flight', async (t) =
   const { root, tree, result, args } = createOrder(t);
   const elsewhere = createFolder(t);
   const planted = join(elsewhere, 'tirion-1.json');
-  await assert.rejects(callTirion(root, ['--mode', 'build', '-C', elsewhere, '--result-file', result]), /no such tree/);
-  await assert.rejects(callTirion(root, ['--mode', 'build', '-C', tree, '--result-file', planted]), /no such work order/);
+  await assert.rejects(callTirion(root, ['--mode', 'build', '-C', elsewhere, '--result-file', result]), { stderr: /no such tree/ });
+  await assert.rejects(callTirion(root, ['--mode', 'build', '-C', tree, '--result-file', planted]), { stderr: /no such work order/ });
   assert.deepEqual([existsSync(result), existsSync(planted)], [false, false]);
   await assert.rejects(callTirion(elsewhere, args));
   assert.throws(() => findRoot(elsewhere), /does not belong to a flight/);
