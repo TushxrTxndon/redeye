@@ -1,0 +1,13 @@
+{"at":"2026-12-22T22:41:35.394Z","runId":"20261222-224152-402f","agent":"watchman","event":"started","pid":22252}
+{"at":"2026-12-22T22:41:53.621Z","runId":"20261222-224152-402f","agent":"watchman","event":"planned","kills":["2026-12-23T00:52:37.925Z","2026-12-23T01:00:55.845Z","2026-12-23T01:06:24.843Z"]}
+{"at":"2026-12-23T01:09:05.028Z","runId":"20261222-224152-402f","agent":"watchman","event":"killed","pid":22252,"flight":"pr43-ea689f71","step":"inspector-head","plannedAt":"2026-12-23T00:52:37.925Z"}
+{"at":"2026-12-23T01:09:05.049Z","runId":"20261222-224152-402f","agent":"watchman","event":"ended","pid":22252,"code":null,"signal":"SIGKILL","planned":true}
+{"at":"2026-12-23T01:09:05.059Z","runId":"20261222-224152-402f","agent":"watchman","event":"restarted","pid":15536}
+{"at":"2026-12-23T01:09:33.376Z","runId":"20261222-224152-402f","agent":"watchman","event":"killed","pid":15536,"flight":"pr43-ea689f71","step":"inspector-head","plannedAt":"2026-12-23T01:00:55.845Z"}
+{"at":"2026-12-23T01:09:33.391Z","runId":"20261222-224152-402f","agent":"watchman","event":"ended","pid":15536,"code":null,"signal":"SIGKILL","planned":true}
+{"at":"2026-12-23T01:09:33.404Z","runId":"20261222-224152-402f","agent":"watchman","event":"restarted","pid":18204}
+{"at":"2026-12-23T01:09:55.646Z","runId":"20261222-224152-402f","agent":"watchman","event":"killed","pid":18204,"flight":"pr43-ea689f71","step":"inspector-head","plannedAt":"2026-12-23T01:06:24.843Z"}
+{"at":"2026-12-23T01:09:55.668Z","runId":"20261222-224152-402f","agent":"watchman","event":"ended","pid":18204,"code":null,"signal":"SIGKILL","planned":true}
+{"at":"2026-12-23T01:09:55.681Z","runId":"20261222-224152-402f","agent":"watchman","event":"restarted","pid":4064}
+{"at":"2026-12-23T06:42:10.344Z","runId":"20261222-224152-402f","agent":"watchman","event":"ended","pid":4064,"code":0,"signal":null,"planned":false}
+{"at":"2026-12-23T06:42:10.345Z","runId":"20261222-224152-402f","agent":"watchman","event":"done","code":0,"why":"the night is over"}

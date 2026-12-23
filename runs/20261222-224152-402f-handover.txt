@@ -1,0 +1,1 @@
+Good morning. 42 red pull requests. 17 were never at fault. 17 flights are held on the ground. GitHub said: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04. This is not the pilots' fault. Waiting for you: PR 5, PR 7, PR 8, PR 29, PR 39 and 20 more.
