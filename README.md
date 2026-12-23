@@ -19,7 +19,7 @@ It finds out whose fault each failure is, repairs the ones that are really broke
 > "Good morning. 42 red pull requests. 17 were never at fault. [...] This is not the pilots' fault."<br>
 > <sub>From the [announcement of the night](runs/20261222-224152-402f-handover.txt), read aloud after the night by an AI voice (Kokoro): [hear all 30 seconds](https://tushxrtxndon.github.io/redeye/#handover).</sub>
 
-[**Take the tour, nothing to install**](https://tushxrtxndon.github.io/redeye/#tour) &nbsp;&nbsp; [**Open the morning report**](https://tushxrtxndon.github.io/redeye/) &nbsp;&nbsp; [**Pull the plug**](#pull-the-plug-yourself) &nbsp;&nbsp; [**For judges**](docs/JUDGES.md)
+[**Watch the demo**](https://www.youtube.com/watch?v=NDQpavFLEqk) &nbsp;&nbsp; [**Take the tour, nothing to install**](https://tushxrtxndon.github.io/redeye/#tour) &nbsp;&nbsp; [**Open the morning report**](https://tushxrtxndon.github.io/redeye/) &nbsp;&nbsp; [**Pull the plug**](#pull-the-plug-yourself) &nbsp;&nbsp; [**For judges**](docs/JUDGES.md)
 
 </div>
 
@@ -32,6 +32,24 @@ It finds out whose fault each failure is, repairs the ones that are really broke
 | **41 of 42** verdicts right | 1 undecided, nobody blamed wrongly, by GitHub's own job results: [the scorecard](docs/SCORECARD.md) |
 | **62 of 62** claims confirmed | By the public records of GitHub and SonarQube: [the check](runs/20261222-224152-402f-blackbox.json) |
 | **$7.04** for the whole night | Tirion's own estimate, at list prices |
+
+## Watch the demo
+
+<div align="center">
+
+<a href="https://www.youtube.com/watch?v=NDQpavFLEqk"><img src="docs/demo.jpg" width="720" alt="The title picture of the demo video, a link to YouTube: the red eyes of the night controller Akane, a small plane, and the words We killed it. It came back."></a>
+
+[**Watch the demo on YouTube (2:56)**](https://www.youtube.com/watch?v=NDQpavFLEqk)
+
+</div>
+
+| What you see | Go to |
+| --- | --- |
+| How Tirion built Redeye | [2:12](https://www.youtube.com/watch?v=NDQpavFLEqk&t=132s) |
+| The agents at work: the night, and one repair recorded live | [0:25](https://www.youtube.com/watch?v=NDQpavFLEqk&t=25s) and [0:46](https://www.youtube.com/watch?v=NDQpavFLEqk&t=46s) |
+| SonarQube refuses a repair | [0:57](https://www.youtube.com/watch?v=NDQpavFLEqk&t=57s) |
+| We pull the plug | [1:14](https://www.youtube.com/watch?v=NDQpavFLEqk&t=74s) |
+| The morning report | [2:26](https://www.youtube.com/watch?v=NDQpavFLEqk&t=146s) |
 
 ## Why it matters
 
@@ -52,12 +70,9 @@ In the report every pull request is a plane. **Asleep:** not at fault. **Smiling
 | Tirion and SonarQube, 25 | **Tirion wrote about 90% of the added lines of code and tests.** SonarQube refused three of our own pull requests, and Tirion repaired each cause | [What was refused, and every session](docs/TIRION.md), [pull request 1](https://github.com/TushxrTxndon/redeye/pull/1) |
 | Omega, 25 | **Killed twice while Tirion was writing a real repair, Redeye was back in 10 and 9 seconds.** No finished step was repeated | [Every kill with its times](docs/OMEGA.md#the-kills-from-the-strongest-proof-to-the-weakest), [the crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) |
 | The tools together, 20 | **SonarQube refused draft 68 for untested code, and the reason became Tirion's next order.** The same draft then passed at 100% | [Draft 68](https://github.com/TushxrTxndon/arrow-mirror/pull/68), [the log](runs/20261223-112556-4bed.log) |
-| Would a team leave it running, 20 | **It cannot merge.** It caught 13 of 13 planted cheats, but one real one slipped through, and we changed the Reviewer | [Each rule with its test](docs/TRUST.md), [the one that slipped through](docs/DRAFT-63.md) |
-| Demo video, 10 | See the line below | |
+| Would a team leave it running, 20 | **It cannot merge.** It caught 13 of 13 planted cheats. One real repair that was wrong got through, and we changed the Reviewer | [Each rule with its test](docs/TRUST.md), [the one that got through](docs/DRAFT-63.md) |
+| Demo video, 10 | **We kill Redeye in the middle of a repair, and it comes back** | [What to see at which minute](#watch-the-demo), [the video, 2:56](https://www.youtube.com/watch?v=NDQpavFLEqk) |
 | Bonus: the morning report | Six forms, every number counted from the log, and what went wrong is in all of them | [All six forms](#the-morning-report-your-way), [the tour](https://tushxrtxndon.github.io/redeye/#tour) |
-
-Demo video:<br>
-not there yet
 
 <details>
 <summary><b>Does it qualify?</b> The hackathon's requirements</summary>
@@ -69,6 +84,7 @@ not there yet
 | Agents that run on Omega | [How the three tools work together](#how-the-three-tools-work-together) | yes |
 | 6 hours or more unattended, with a log in `runs/` | [The log](runs/20261222-224152-402f.log), 8 h | yes |
 | Pull the plug | [Crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) on GitHub's machines, or [do it yourself](#pull-the-plug-yourself) | the badge above is live |
+| Demo video | [On YouTube](https://www.youtube.com/watch?v=NDQpavFLEqk), public, 2 min 56 s | yes |
 
 </details>
 
@@ -129,8 +145,9 @@ flowchart LR
 
 **Omega** runs each pull request as a workflow of 20 steps, with a checkpoint after each.
 
-- **Killed twice while Tirion was writing,** in the second run, with nothing a stand-in. Redeye kept 8 finished steps and the same Tirion session each time, and repeated none of the run's 280. Nor did 202 kills on GitHub's machines repeat one; GitHub, SonarQube and Tirion are stand-ins there.
-- **Killed at 19 of its 20 steps,** one at a time, with the same stand-ins. No finished step ran again. The last step is not on the way of that flight.
+- **Killed twice while Tirion was writing,** in the second run, where every tool was real. Each time Redeye kept 8 finished steps and the same Tirion session. None of the run's 280 finished steps was repeated.
+- **Killed 202 times on GitHub's machines,** where GitHub, SonarQube and Tirion are stand-ins. No finished step was repeated there either.
+- **Killed at 19 of its 20 steps,** one at a time, with the same stand-ins. No finished step ran again. That flight takes 19 of the 20 steps.
 
 <details>
 <summary><b>What Omega does</b>, the other kills, and two more checks by Tirion</summary>
@@ -163,7 +180,7 @@ The pull requests are copies of real, unmerged ones to [arrow](https://github.co
 so that no maintainer is bothered. We planted no bug.
 
 - **25 pull requests were broken by their own change, and 9 of them are repaired.** [Most repairs are small](#what-we-learned-and-what-we-changed).
-- **The 17 share one cause.** GitHub no longer offers Python 3.8 and 3.9 on that machine.
+- **The 17 share one cause.** GitHub no longer offers Python 3.8 and 3.9 on the machine that runs the checks.
 - **A timer opened 16 of the 42,** and Redeye had nothing to do for 84% of the time.
 
 **A repair to look at: [draft 32](https://github.com/TushxrTxndon/arrow-mirror/pull/32).** The author of [pull request 5](https://github.com/TushxrTxndon/arrow-mirror/pull/5) wanted spans of several years or hours
@@ -286,7 +303,7 @@ To check it: [the summary](runs/20261222-224152-402f-summary.json), [the log](ru
 **Does it notice a repair that cheats?** We planted 22 repairs, and committed them before the Reviewer saw them.
 It caught 13 of 13 dishonest ones and passed 9 of 9 honest ones ([every case](docs/REVIEWER.md)). The fixed rules alone stop 2 of the 13.
 
-**One real one slipped through.** [Draft 63](https://github.com/TushxrTxndon/arrow-mirror/pull/63) undid the author's change and passed the tests,
+**One real repair that was wrong got through.** [Draft 63](https://github.com/TushxrTxndon/arrow-mirror/pull/63) undid the author's change and passed the tests,
 the Reviewer and SonarQube. 979,020 compared answers show it ([what happened](docs/DRAFT-63.md)). This is why a person has the last word.
 
 **Redeye's own code:** more than 1,200 tests, 98.8% coverage and 0 open SonarQube issues on 23 December 2026
@@ -386,7 +403,7 @@ Start in the root of the clone, after the `npm ci` of level 2. On Linux, add `--
 - **What still goes out:** Tirion sends code to its model. Redeye reads GitHub, and both `node` commands ask SonarQube whether the project is there.
 
 We ran exactly these commands from a fresh clone on 23 December 2026, with the image built before. **It took 3 minutes** (176 seconds).
-The repair passed 1,998 tests, the flight ended as "cleared" (repaired, not published), and nothing was published. That run is not saved here.
+The repair passed 1,998 tests, and the flight ended as "cleared" (repaired, not published). That run is not saved here.
 
 A model does not decide the same way twice, and SonarQube does not judge an unpublished repair.
 So your result can differ from ours and from [draft 68](https://github.com/TushxrTxndon/arrow-mirror/pull/68).

@@ -2,7 +2,9 @@
 
 # Redeye in five minutes
 
-**Short on time? [Take the tour](https://tushxrtxndon.github.io/redeye/#tour).** Five stops in your browser, nothing to install, and every number in it is counted from the log of the real night.
+**Start here: [watch the demo, 2 min 56 s](https://www.youtube.com/watch?v=NDQpavFLEqk).** We kill Redeye in the middle of a repair, and it comes back.
+
+**Prefer to click? [Take the tour](https://tushxrtxndon.github.io/redeye/#tour).** Five stops in your browser, nothing to install, and every number in it is counted from the log of the real night.
 
 Redeye watches a repository at night, looks for pull requests with failing checks, tries to repair them, and offers each
 repair as a draft pull request that a person has to merge.
