@@ -1,0 +1,24 @@
+{
+  "title": "Time spans of several years, days or minutes",
+  "repo": "TushxrTxndon/arrow-mirror",
+  "pull": 5,
+  "draft": 32,
+  "base": "020d2eb60d14c70ea4b3c2d22f83ec54dfd9e772",
+  "original": "81886af81c7059ba2b82898b440d11d994c223ba",
+  "repair": "89aa207c5ebd6a60c0b021d9689bea3199392e80",
+  "image": "redeye-arrow-checks",
+  "import": "arrow",
+  "source": "The documentation of span() in the project (two days from 9 May 2013 are 9 and 10 May), its existing tests (two years from 2013 are 2013 and 2014), and the title of the pull request: minutes and hours should start at a round number. A span of one unit must not change at all.",
+  "examples": [
+    { "id": "two-days-documented", "say": "The example in the documentation of span()", "code": "' to '.join(str(end) for end in arrow.get('2013-05-09T03:32:36+00:00').span('day', count=2))", "expect": "2013-05-09T00:00:00+00:00 to 2013-05-10T23:59:59.999999+00:00" },
+    { "id": "two-years", "say": "Two years from February 2013", "code": "' to '.join(str(end) for end in arrow.get('2013-02-15T03:41:22+00:00').span('year', count=2))", "expect": "2013-01-01T00:00:00+00:00 to 2014-12-31T23:59:59.999999+00:00" },
+    { "id": "two-months-january", "say": "Two months from January", "code": "' to '.join(str(end) for end in arrow.get('2013-01-15T03:41:22+00:00').span('month', count=2))", "expect": "2013-01-01T00:00:00+00:00 to 2013-02-28T23:59:59.999999+00:00" },
+    { "id": "first-of-month", "say": "Two days from the first of a month stay in that month", "code": "' to '.join(str(end) for end in arrow.get('2013-03-01T10:00:00+00:00').span('day', count=2))", "expect": "2013-03-01T00:00:00+00:00 to 2013-03-02T23:59:59.999999+00:00" },
+    { "id": "five-minutes", "say": "What the author wants: five minutes at 14:37 start at 14:35", "code": "' to '.join(str(end) for end in arrow.get('2013-05-09T14:37:10+00:00').span('minute', count=5))", "expect": "2013-05-09T14:35:00+00:00 to 2013-05-09T14:39:59.999999+00:00" },
+    { "id": "six-hours", "say": "What the author wants: six hours at 14:37 start at 12:00", "code": "' to '.join(str(end) for end in arrow.get('2013-05-09T14:37:10+00:00').span('hour', count=6))", "expect": "2013-05-09T12:00:00+00:00 to 2013-05-09T17:59:59.999999+00:00" },
+    { "id": "one-year", "say": "One year is as before", "code": "' to '.join(str(end) for end in arrow.get('2013-02-15T03:41:22+00:00').span('year'))", "expect": "2013-01-01T00:00:00+00:00 to 2013-12-31T23:59:59.999999+00:00" },
+    { "id": "one-day-other-zone", "say": "One day keeps its time zone", "code": "' to '.join(str(end) for end in arrow.get('2013-05-09T03:32:36-07:00').span('day'))", "expect": "2013-05-09T00:00:00-07:00 to 2013-05-09T23:59:59.999999-07:00" },
+    { "id": "two-weeks", "say": "Two weeks are as before", "code": "' to '.join(str(end) for end in arrow.get('2013-05-09T03:32:36+00:00').span('week', count=2))", "expect": "2013-05-06T00:00:00+00:00 to 2013-05-19T23:59:59.999999+00:00" },
+    { "id": "ten-years", "say": "Ten years from 2013: a decade could start in 2010, 2011 or 2013, and nothing says which", "code": "' to '.join(str(end) for end in arrow.get('2013-02-15T03:41:22+00:00').span('year', count=10))", "open": true }
+  ]
+}

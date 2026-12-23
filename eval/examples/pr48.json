@@ -1,0 +1,24 @@
+{
+  "title": "Time difference between two time zones",
+  "repo": "TushxrTxndon/arrow-mirror",
+  "pull": 48,
+  "draft": 49,
+  "base": "020d2eb60d14c70ea4b3c2d22f83ec54dfd9e772",
+  "original": "55b63b049a394cb371021f964695aa282d6b9ba0",
+  "repair": "a07acf2ab1346084066b9a742385b37c24c9f7e9",
+  "image": "redeye-arrow-checks",
+  "import": "arrow",
+  "source": "The author's own description of the new method: 'Early is positive, otherwise, negative', with the example that UTC to US/Pacific is 8. The other values are the official UTC offsets of these zones on these days. The method does not exist on the base.",
+  "examples": [
+    { "id": "utc-to-pacific-winter", "say": "The author's own example, in January", "code": "arrow.get('2013-01-15T12:00:00+00:00').time_diff('US/Pacific')", "expect": "8" },
+    { "id": "utc-to-pacific-summer", "say": "The same in July, with daylight saving time", "code": "arrow.get('2013-07-15T12:00:00+00:00').time_diff('US/Pacific')", "expect": "7" },
+    { "id": "day-before", "say": "It is still the day before in the other zone", "code": "arrow.get('2013-01-15T03:00:00+00:00').time_diff('US/Pacific')", "expect": "8" },
+    { "id": "year-before", "say": "It is still the year before in the other zone", "code": "arrow.get('2013-01-01T00:30:00+00:00').time_diff('US/Pacific')", "expect": "8" },
+    { "id": "day-after", "say": "It is already the next day in the other zone", "code": "arrow.get('2013-01-15T20:00:00+00:00').time_diff('Asia/Tokyo')", "expect": "-9" },
+    { "id": "pacific-to-utc", "say": "The other direction gives the opposite sign", "code": "arrow.get('2013-01-15T04:00:00').replace(tzinfo='US/Pacific').time_diff('UTC')", "expect": "-8" },
+    { "id": "two-far-zones", "say": "New York to Tokyo in January", "code": "arrow.get('2013-01-15T12:00:00').replace(tzinfo='America/New_York').time_diff('Asia/Tokyo')", "expect": "-14" },
+    { "id": "same-zone", "say": "A zone against itself", "code": "arrow.get('2013-01-15T12:00:00+00:00').time_diff('UTC')", "expect": "0" },
+    { "id": "conversion-stays", "say": "The conversion that the repair touched still works", "code": "arrow.get('2013-01-15T12:00:00+00:00').to('US/Pacific')", "expect": "2013-01-15T04:00:00-08:00" },
+    { "id": "half-hour", "say": "India is five and a half hours ahead, and the author does not say how to round", "code": "arrow.get('2013-01-15T12:00:00+00:00').time_diff('Asia/Kolkata')", "open": true }
+  ]
+}

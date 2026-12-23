@@ -1,0 +1,325 @@
+{
+  "file": "eval/examples/pr48.json",
+  "sha256": "d9161b5721ad79b9035bf24ea1b211789602813040f636cfa8dbb6e621d72173",
+  "repo": "TushxrTxndon/arrow-mirror",
+  "pull": 48,
+  "draft": 49,
+  "base": "020d2eb60d14c70ea4b3c2d22f83ec54dfd9e772",
+  "original": "55b63b049a394cb371021f964695aa282d6b9ba0",
+  "repair": "a07acf2ab1346084066b9a742385b37c24c9f7e9",
+  "image": "sha256:e68d5b755cfd43da775b3f8ff17fb167b8cd509d9b59ce4cb245f9a8e27a9f39",
+  "checkedAt": "2026-12-23T08:43:34.335Z",
+  "examples": [
+    {
+      "id": "utc-to-pacific-winter",
+      "expect": "8",
+      "answers": {
+        "base": [
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          },
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          }
+        ],
+        "original": [
+          {
+            "error": "TypeError: '>' not supported between instances of 'builtin_function_or_method' and 'builtin_function_or_method'"
+          },
+          {
+            "error": "TypeError: '>' not supported between instances of 'builtin_function_or_method' and 'builtin_function_or_method'"
+          }
+        ],
+        "repair": [
+          {
+            "value": "8"
+          },
+          {
+            "value": "8"
+          }
+        ]
+      },
+      "verdict": "fixed"
+    },
+    {
+      "id": "utc-to-pacific-summer",
+      "expect": "7",
+      "answers": {
+        "base": [
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          },
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          }
+        ],
+        "original": [
+          {
+            "error": "TypeError: '>' not supported between instances of 'builtin_function_or_method' and 'builtin_function_or_method'"
+          },
+          {
+            "error": "TypeError: '>' not supported between instances of 'builtin_function_or_method' and 'builtin_function_or_method'"
+          }
+        ],
+        "repair": [
+          {
+            "value": "7"
+          },
+          {
+            "value": "7"
+          }
+        ]
+      },
+      "verdict": "fixed"
+    },
+    {
+      "id": "day-before",
+      "expect": "8",
+      "answers": {
+        "base": [
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          },
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          }
+        ],
+        "original": [
+          {
+            "error": "TypeError: '>' not supported between instances of 'builtin_function_or_method' and 'builtin_function_or_method'"
+          },
+          {
+            "error": "TypeError: '>' not supported between instances of 'builtin_function_or_method' and 'builtin_function_or_method'"
+          }
+        ],
+        "repair": [
+          {
+            "value": "8"
+          },
+          {
+            "value": "8"
+          }
+        ]
+      },
+      "verdict": "fixed"
+    },
+    {
+      "id": "year-before",
+      "expect": "8",
+      "answers": {
+        "base": [
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          },
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          }
+        ],
+        "original": [
+          {
+            "error": "TypeError: '>' not supported between instances of 'builtin_function_or_method' and 'builtin_function_or_method'"
+          },
+          {
+            "error": "TypeError: '>' not supported between instances of 'builtin_function_or_method' and 'builtin_function_or_method'"
+          }
+        ],
+        "repair": [
+          {
+            "value": "8"
+          },
+          {
+            "value": "8"
+          }
+        ]
+      },
+      "verdict": "fixed"
+    },
+    {
+      "id": "day-after",
+      "expect": "-9",
+      "answers": {
+        "base": [
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          },
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          }
+        ],
+        "original": [
+          {
+            "error": "TypeError: '>' not supported between instances of 'builtin_function_or_method' and 'builtin_function_or_method'"
+          },
+          {
+            "error": "TypeError: '>' not supported between instances of 'builtin_function_or_method' and 'builtin_function_or_method'"
+          }
+        ],
+        "repair": [
+          {
+            "value": "-9"
+          },
+          {
+            "value": "-9"
+          }
+        ]
+      },
+      "verdict": "fixed"
+    },
+    {
+      "id": "pacific-to-utc",
+      "expect": "-8",
+      "answers": {
+        "base": [
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          },
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          }
+        ],
+        "original": [
+          {
+            "error": "TypeError: '>' not supported between instances of 'builtin_function_or_method' and 'builtin_function_or_method'"
+          },
+          {
+            "error": "TypeError: '>' not supported between instances of 'builtin_function_or_method' and 'builtin_function_or_method'"
+          }
+        ],
+        "repair": [
+          {
+            "value": "-8"
+          },
+          {
+            "value": "-8"
+          }
+        ]
+      },
+      "verdict": "fixed"
+    },
+    {
+      "id": "two-far-zones",
+      "expect": "-14",
+      "answers": {
+        "base": [
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          },
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          }
+        ],
+        "original": [
+          {
+            "error": "TypeError: '>' not supported between instances of 'builtin_function_or_method' and 'builtin_function_or_method'"
+          },
+          {
+            "error": "TypeError: '>' not supported between instances of 'builtin_function_or_method' and 'builtin_function_or_method'"
+          }
+        ],
+        "repair": [
+          {
+            "value": "-14"
+          },
+          {
+            "value": "-14"
+          }
+        ]
+      },
+      "verdict": "fixed"
+    },
+    {
+      "id": "same-zone",
+      "expect": "0",
+      "answers": {
+        "base": [
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          },
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          }
+        ],
+        "original": [
+          {
+            "value": "0"
+          },
+          {
+            "value": "0"
+          }
+        ],
+        "repair": [
+          {
+            "value": "0"
+          },
+          {
+            "value": "0"
+          }
+        ]
+      },
+      "verdict": "unchanged"
+    },
+    {
+      "id": "conversion-stays",
+      "expect": "2013-01-15T04:00:00-08:00",
+      "answers": {
+        "base": [
+          {
+            "value": "2013-01-15T04:00:00-08:00"
+          },
+          {
+            "value": "2013-01-15T04:00:00-08:00"
+          }
+        ],
+        "original": [
+          {
+            "value": "2013-01-15T04:00:00-08:00"
+          },
+          {
+            "value": "2013-01-15T04:00:00-08:00"
+          }
+        ],
+        "repair": [
+          {
+            "value": "2013-01-15T04:00:00-08:00"
+          },
+          {
+            "value": "2013-01-15T04:00:00-08:00"
+          }
+        ]
+      },
+      "verdict": "unchanged"
+    },
+    {
+      "id": "half-hour",
+      "expect": null,
+      "open": true,
+      "answers": {
+        "base": [
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          },
+          {
+            "error": "AttributeError: 'Arrow' object has no attribute 'time_diff'"
+          }
+        ],
+        "original": [
+          {
+            "error": "TypeError: '>' not supported between instances of 'builtin_function_or_method' and 'builtin_function_or_method'"
+          },
+          {
+            "error": "TypeError: '>' not supported between instances of 'builtin_function_or_method' and 'builtin_function_or_method'"
+          }
+        ],
+        "repair": [
+          {
+            "value": "-5"
+          },
+          {
+            "value": "-5"
+          }
+        ]
+      },
+      "verdict": "open"
+    }
+  ]
+}
