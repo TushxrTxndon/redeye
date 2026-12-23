@@ -63,15 +63,51 @@ function readKills(path, warn) {
   return planned.length + done.length + skipped.length > 0 ? { planned, done, skipped } : null;
 }
 
+const VERDICTS = new Set(['right', 'wrong', 'unsure']);
+
+/** What is wrong with one draft of a review, or ''. */
+function draftProblem(draft, known) {
+  if (!isCount(draft?.number)) return 'it has a draft without a number';
+  const name = `draft ${draft.number}`;
+  if (!known.has(draft.number)) return `${name} is not in this night`;
+  if (!VERDICTS.has(draft.verdict)) return `the verdict on ${name} is not right, wrong or unsure`;
+  return typeof draft.note === 'string' ? '' : `the note on ${name} is not a text`;
+}
+
+function reviewProblem(review, results) {
+  if (!isRecord(review) || !Array.isArray(review.drafts)) return 'it is not a review';
+  if (typeof review.by !== 'string' || review.by.trim() === '') return 'it does not say who read the drafts';
+  if (Number.isNaN(timeOf(review.at))) return 'it does not say when the drafts were read';
+  const known = new Set(results.map(({ fix }) => fix?.number));
+  const problem = review.drafts.map((draft) => draftProblem(draft, known)).find(Boolean);
+  if (problem) return problem;
+  return new Set(review.drafts.map(({ number }) => number)).size < review.drafts.length ? 'it has a draft twice' : '';
+}
+
+/** What a person wrote about each draft after reading it, or null. One mistake costs the whole file, because nobody can tell what else is wrong. */
+function readReview(path, results, warn) {
+  if (!existsSync(path)) return null;
+  try {
+    const review = readJson(path, null);
+    const problem = reviewProblem(review, results);
+    if (problem) throw new Error(`${path} counts as no review: ${problem}`);
+    return review.drafts;
+  } catch (error) {
+    warn(error.message);
+    return null;
+  }
+}
+
 function readNight(dir, runId, warn) {
   const path = (ending) => join(dir, `${runId}${ending}`);
   const summary = readJson(path('-summary.json'), null);
+  const results = listOf(summary?.results).filter(isRecord);
   const recording = RECORDINGS.find((ending) => existsSync(path(`-handover${ending}`)));
   const transcript = path('-handover.txt');
   return {
     runId,
     shift: isRecord(summary?.shift) ? summary.shift : {},
-    results: listOf(summary?.results).filter(isRecord),
+    results,
     ...readLog(path('.jsonl'), warn),
     hasLog: existsSync(path('.jsonl')),
     recording: recording ?? null,
@@ -79,6 +115,7 @@ function readNight(dir, runId, warn) {
     kills: readKills(path('-watchman.jsonl'), warn),
     transcript: existsSync(transcript) ? readFileSync(transcript, 'utf8') : '',
     check: readCheck(path('-blackbox.json'), runId, warn),
+    review: readReview(path('-review.json'), results, warn),
     sample: existsSync(join(dir, SAMPLE_MARK)),
   };
 }

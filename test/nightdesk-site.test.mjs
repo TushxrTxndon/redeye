@@ -217,7 +217,7 @@ test('the same nights give the same bytes', () => {
 test('the sections come in the order a reader needs them', () => {
   const page = read(site, 'index.html');
   const ids = [...page.matchAll(/<h2 id="([a-z]+)"/g)].map(([, id]) => id);
-  assert.deepEqual(ids.filter((id) => id !== 'records'), ['needs', 'replay', 'repaired', 'theirs', 'wrong', 'handover', 'record', 'nights']);
+  assert.deepEqual(ids.filter((id) => id !== 'records'), ['trust', 'needs', 'replay', 'repaired', 'theirs', 'wrong', 'handover', 'record', 'nights']);
   assert.deepEqual([...page.matchAll(/data-needs="(\w+)"/g)].map(([, label]) => label), ['Decide', 'Look', 'Review']);
   const wrong = sectionOf(page, 'wrong');
   assert.equal(Number(/What went wrong: (\d+)</.exec(wrong)[1]), wrong.match(/<li>/g).length);

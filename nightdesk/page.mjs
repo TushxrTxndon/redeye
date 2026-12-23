@@ -6,6 +6,7 @@ import { findingList, link, list, section } from './parts.mjs';
 import { passOf } from './pass.mjs';
 import { playTime } from './replay.mjs';
 import { clip, count, html, sentence } from './text.mjs';
+import { trustSection } from './trust.mjs';
 
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'";
 
@@ -198,10 +199,11 @@ const hasScript = ({ moments, recording, questions }) =>
 
 /** The page of one night. `night` and `others` come from `describeNight`. */
 export function nightPage(night, others, root) {
-  const body = html`<a class="skip" href="#needs">Skip the picture</a>
+  const trust = trustSection(night.trust);
+  const body = html`<a class="skip" href="#${trust ? 'trust' : 'needs'}">Skip the picture</a>
 <main>
 ${hero(night)}<div class="day">
-${needsSection(night)}${boardSection(night)}${repairedSection(night, root)}${theirsSection(night)}${wrongSection(night)}${recordsSection(night)}${announcementSection(night, root)}${recordSection(night, root)}${nightsSection(others, root)}<p class="last"><strong>Nothing was merged.</strong> Redeye has no code that merges or approves. That part is yours.</p>
+${trust}${needsSection(night)}${boardSection(night)}${repairedSection(night, root)}${theirsSection(night)}${wrongSection(night)}${recordsSection(night)}${announcementSection(night, root)}${recordSection(night, root)}${nightsSection(others, root)}<p class="last"><strong>Nothing was merged.</strong> Redeye has no code that merges or approves. That part is yours.</p>
 </div></main>`;
   return frame({
     title: `${night.headline} Redeye, ${night.repo}, ${night.time.day}`, headline: night.headline, about: aboutText(night), root,

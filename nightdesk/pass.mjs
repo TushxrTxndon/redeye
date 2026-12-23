@@ -2,6 +2,7 @@ import { innerCard } from './card.mjs';
 import { findingList, link, list, patchLines, stamps } from './parts.mjs';
 import { span } from './replay.mjs';
 import { count, html, sentence } from './text.mjs';
+import { kindName } from './trust.mjs';
 
 /** The gate in the words of SonarQube. A flight that was not published has not been there. */
 function gateWords({ gate }) {
@@ -33,7 +34,9 @@ ${list(checks.map(([name, found]) => html`${name}: ${sentence(found)}`))}</detai
 const known = (value, show) => (value === null ? 'not recorded' : show(value));
 
 const tableOf = (rows) => html`<dl>${rows.map(([name, value]) => html`<div><dt>${name}</dt><dd>${value}</dd></div>\n`)}</dl>`;
-const mainNumbers = ({ ticket }) => [['Gate', gateWords(ticket)], ['Lines changed', known(ticket.lines, String)]];
+const mainNumbers = ({ ticket, failures }) => [
+  ['Kind', known(kindName(failures), String)], ['Gate', gateWords(ticket)], ['Lines changed', known(ticket.lines, String)],
+];
 const otherNumbers = ({ ticket }) => [
   ['Repair time', known(ticket.seconds, (seconds) => span(seconds * 1000))],
   ['Attempts', String(ticket.attempts)],

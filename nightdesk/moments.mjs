@@ -16,7 +16,7 @@ const plain = (text) => clip(inOneLine(tellSonar(typeof text === 'object' ? said
 const nameOf = (event) => clip(event.agent, 60) || 'unnamed step';
 
 /** What each flight in the air was doing when the log broke off, and every step it had finished. */
-function inTheAir(events) {
+export function inTheAir(events) {
   const air = new Map();
   const finished = new Map();
   for (const { event, flight, agent } of events) {

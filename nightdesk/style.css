@@ -103,6 +103,9 @@ summary::marker { color: var(--violet); }
 :is(.pass, .card, .needs > li, .stop, .part) { scroll-margin-top: 1.5rem; }
 :is(.pass, .card, .needs > li):target { outline: 4px solid var(--yellow); outline-offset: 6px; }
 
+.part-trust > ul { max-width: 84ch; font-size: 1.2rem; line-height: 1.5; }
+.part-trust a { text-decoration-thickness: 1px; }
+
 .questions { padding: 0; list-style: none; counter-reset: question; }
 .questions > li { display: grid; grid-template-columns: 2.5rem minmax(0, 4fr) minmax(0, 8fr); gap: .5rem 1.5rem; max-width: none; margin: 0; padding: 1.1rem 0; border-top: 2px solid var(--ink); counter-increment: question; }
 .questions > li::before { content: counter(question); font: 700 2.4rem/1 var(--mono); }

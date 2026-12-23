@@ -8,6 +8,10 @@ Each red pull request is a plane. Press Play, and the night runs again from its 
 not at fault in the holding stack, and those that need a person in front. When Redeye was killed, the lights of the field go out.
 
 - Every number is counted from the record. What the record does not have reads "not checked".
+- Under the picture stands what a reader should know before trusting the page. A person who has read the drafts writes
+  `runs/<runId>-review.json`: `{ "by": "…", "at": "2026-12-23T08:00:00Z", "drafts": [{ "number": 32, "verdict": "right", "note": "…" }] }`.
+  The verdict is `right`, `wrong` or `unsure`. The page shows verdicts and notes, but not the name. A file with a mistake in it counts as
+  no review, and the build says what is wrong.
 - No script or style is inline, and nothing is loaded from another server. Text from a pull request is never more than text.
 - Without JavaScript, on paper and for screen readers the page says the same.
 

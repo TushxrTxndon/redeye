@@ -11,6 +11,7 @@ import { boardAt, clock, lengthOf, span } from './replay.mjs';
 import { fourRuns } from './runs.mjs';
 import { inOneLine, tellGate, tellReasons, tellSonar } from './sonar.mjs';
 import { ticketOf } from './ticket.mjs';
+import { trustOf } from './trust.mjs';
 import { clip, count, flatten, httpsUrl, isRecord, listOf, sentence } from './text.mjs';
 import { brokenOf, wordFor } from './words.mjs';
 
@@ -340,6 +341,7 @@ export function describeNight(night) {
     fieldText: fieldText({ flights, counts, signs, reviews: reviews.length }),
     records: recordsOf({ flights, stops, moments }),
     kills: killsText(night.kills),
+    trust: trustOf({ ...night, results: all }),
     repo: clip(shift.repo, 120) || 'repository not recorded',
     time: timeOf(shift, moments),
     duty: dutyOf(shift),
