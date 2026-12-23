@@ -156,7 +156,7 @@ test('the line under the headline reads well for every night', () => {
 });
 
 test('the line stands under the headline, and is left out where it would say nothing new', (t) => {
-  assert.match(page, /<\/h1>\s*<p class="subline">9&nbsp;repaired\. The other 16&nbsp;come down to 4&nbsp;questions\.<\/p><\/div>/);
+  assert.match(page, /<div class="masthead">\s*<p>[\w.-]+\/[\w.-]+, <time[^>]*>[^<]*<\/time><\/p>\s*<p class="subline">9&nbsp;repaired\. The other 16&nbsp;come down to 4&nbsp;questions\.<\/p><\/div>/);
   const held = { id: 'a', number: 1, status: 'holding', failedChecks: ['x'] };
   assert.equal(pageOf(t, [held]).described.subline, 'Nobody has to get up.');
   assert.equal(pageOf(t, [flight()]).described.subline, 'It comes down to 1 question.');
@@ -169,7 +169,7 @@ test('the line stands under the headline, and is left out where it would say not
 
 test('the page asks each question once, and every pull request opens to how we know', () => {
   const needs = needsOf(page);
-  assert.match(needs, /<h2 id="needs" class="plate-title">Needs you: 4 questions</);
+  assert.match(needs, /<h2 id="needs">Morning<\/h2>\s*<p class="act-line">The sun is up\. 4 questions are yours\.</);
   const kinds = [...needs.matchAll(/<li data-kind="(\w+)">/g)].map(([, kind]) => kind);
   assert.deepEqual(kinds, ['layout', 'disagree', 'untested', 'unreadable']);
   const cases = needs.split('<li id="flight-').slice(1);
@@ -188,10 +188,10 @@ test('the page asks each question once, and every pull request opens to how we k
 
 test('a command brings the script to a night without a log', (t) => {
   const failures = ['lint.black > tests/test_x.py'];
-  assert.match(pageOf(t, [flight({ failures })]).page, /<script type="module"/);
+  assert.match(pageOf(t, [flight({ failures })]).page, /<script type="module" src="\.\/player\.mjs"/);
   const runs = mkdtempSync(join(root, 'bare '));
   writeFileSync(join(runs, 'n1-summary.json'), JSON.stringify({ shift: { repo }, results: [flight({ failures })] }));
   buildSite({ runs, out: join(runs, 'site') });
-  assert.match(readFileSync(join(runs, 'site', 'index.html'), 'utf8'), /<script type="module"/);
-  assert.doesNotMatch(pageOf(t, [flight({ failures: ['a > b'] })]).page, /<script/);
+  assert.match(readFileSync(join(runs, 'site', 'index.html'), 'utf8'), /<script type="module" src="\.\/player\.mjs"/);
+  assert.deepEqual(pageOf(t, [flight({ failures: ['a > b'] })]).page.match(/<script.*/g), ['<script type="module" src="./gaze.mjs"></script>', '<script type="module" src="./tour.mjs"></script>']);
 });

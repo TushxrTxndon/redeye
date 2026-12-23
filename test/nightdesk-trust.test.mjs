@@ -127,11 +127,11 @@ function shapeSite(t, review) {
 const fileOf = (drafts, extra) => JSON.stringify({ by: 'Zebedee', at: '2026-12-25T08:00:00Z', drafts, ...extra });
 const allRight = (numbers) => numbers.map((number) => ({ number, verdict: 'right', note: 'It is fine.' }));
 
-test('the lines stand right under the picture, and each leads to its proof', (t) => {
+test('the lines stand in the last act, right after the questions, and each leads to its proof', (t) => {
   const { page, trust, warnings } = shapeSite(t);
   assert.deepEqual(warnings, []);
   assert.match(trust, /Before you trust this page/);
-  assert.equal(/<h2 id="(\w+)"/.exec(page)[1], 'trust');
+  assert.match([...page.matchAll(/<h2 id="(\w+)"/g)].map(([, id]) => id).join(' '), /^theirs .*needs trust handover /);
   assert.match(page, /<a class="skip" href="#trust">/);
   const lines = [...trust.matchAll(/<li><a href="#(\w+)">([^<]+)<\/a><\/li>/g)].map(([, target, text]) => [target, text]);
   assert.deepEqual(lines.map(([target]) => target), ['wrong', 'repaired', 'wrong', 'repaired']);

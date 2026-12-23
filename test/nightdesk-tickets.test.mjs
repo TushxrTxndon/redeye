@@ -41,7 +41,7 @@ test('recorded: the briefing plays the announcement, beside a line of its own wo
   const voice = voiceOf(real);
   assert.match(voice, /<a class="button" id="hear" href="#handover">Play the announcement, 34 seconds<\/a>/, 'without the script it is a link');
   assert.match(voice, /<q>This is not the pilots&#39; fault\.<\/q>/);
-  const places = ['class="greeting"', 'Eight hours in the tower', 'class="voice"', 'class="todo"', '<h1>'].map((text) => real.indexOf(text));
+  const places = ['<h1>', 'Eight hours in the tower', 'class="greeting"', 'class="voice"', 'class="todo"', 'class="field"'].map((text) => real.indexOf(text));
   assert.deepEqual(places, places.toSorted((a, b) => a - b));
   assert.equal(real.split('<audio').length, 2);
   assert.match(real, /<audio [^>]*preload="none"/);
@@ -149,7 +149,8 @@ test('what a person said about the two drafts is on their tickets', (t) => {
 test('strange names on the tickets stay text, and a draft without a safe address leads to its boarding pass', (t) => {
   const evil = '"><script>alert(1)</script>';
   const page = pageOf(t, [landed(1, { failures: [evil], title: evil, fix: { number: evil, url: 'javascript:alert(1)' } }), untested(2, { number: evil })]);
-  assert.doesNotMatch(page, /<script|href="javascript/);
+  assert.doesNotMatch(page, /href="javascript/);
+  assert.deepEqual(page.match(/<script.*/g), ['<script type="module" src="./gaze.mjs"></script>', '<script type="module" src="./tour.mjs"></script>']);
   const [trust] = ticketsIn(page);
   assert.equal(trust.url, '#flight-a1');
 });

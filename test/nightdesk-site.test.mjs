@@ -51,7 +51,7 @@ test('recorded: the front page tells the ground stop, who needs a person and the
   const summary = recorded();
   const log = summary.results.map(({ id, status, why, finishedAt }) => JSON.stringify({ at: finishedAt, agent: 'tower', event: 'flight-done', flight: id, status, why })).join('\n');
   const { page } = siteOf(t, { summary, log: `${log}\n` });
-  assert.match(page, /<h1>27&nbsp;red pull requests\. 22&nbsp;were never at fault\.<\/h1>/);
+  assert.match(page, /<h1><span>27&nbsp;red pull requests\.<\/span> <span>22&nbsp;were never at fault\.<\/span><\/h1>/);
   assert.match(page, /Ground stop.*22 flights/s);
   assert.match(sectionOf(page, 'stop'), /GitHub said:.*&#39;3\.8&#39; with architecture.*Fix it once\. Nobody needs to touch these 22\./s);
   assert.equal(sectionOf(page, 'stop').match(/<li><a href="#flight-/g).length, 22);
@@ -218,11 +218,11 @@ test('the same nights give the same bytes', () => {
 test('the sections come in the order a reader needs them', () => {
   const page = read(site, 'index.html');
   const ids = [...page.matchAll(/<h2 id="([a-z]+)"/g)].map(([, id]) => id);
-  assert.deepEqual(ids.filter((id) => id !== 'records'), ['trust', 'needs', 'story', 'repaired', 'theirs', 'handover', 'replay', 'wrong', 'flights', 'record', 'nights']);
+  assert.deepEqual(ids.filter((id) => id !== 'records'), ['theirs', 'story', 'repaired', 'needs', 'trust', 'handover', 'replay', 'wrong', 'flights', 'record', 'nights']);
   assert.deepEqual([...page.matchAll(/data-needs="(\w+)"/g)].map(([, label]) => label), ['Decide', 'Look', 'Review']);
   const wrong = sectionOf(page, 'wrong');
   assert.equal(Number(/What went wrong: (\d+)</.exec(wrong)[1]), wrong.match(/<li>/g).length);
-  for (const [start, end] of [['<time', '<h1>'], ['<h1>', '<svg'], ['<svg', 'id="controls"'], ['id="controls"', 'id="needs"'], ['id="nights"', '<strong>Nothing was merged']]) {
+  for (const [start, end] of [['<svg class="eyes"', '<h1>'], ['<h1>', '<time'], ['<time', '<svg class="crop'], ['<svg class="crop', 'id="controls"'], ['id="controls"', 'id="theirs"'], ['id="nights"', '<strong>Nothing was merged'], ['<strong>Nothing was merged', 'Next episode: tonight.'], ['Next episode: tonight.', 'id="tour"']]) {
     assert.ok(page.indexOf(start) < page.indexOf(end), start);
   }
 });
@@ -267,7 +267,7 @@ test('a quiet night is told as one', () => {
   assert.equal(sectionOf(page, 'stop'), '');
   // The start, the Announcer and the end.
   assert.equal(dataOf(page).moments.length, 3);
-  assert.match(page, /<h1>A quiet night\. Nothing was red\.<\/h1>/);
+  assert.match(page, /<h1><span>A quiet night\.<\/span> <span>Nothing was red\.<\/span><\/h1>/);
   assert.match(page, /6 h 30 min/);
 });
 
@@ -291,7 +291,7 @@ test('the card shows the relay in the order of the log, and where a refusal sent
 
 test('the headline is counted, and the Announcer speaks under its own name', () => {
   const page = read(site, 'index.html');
-  assert.match(page, /<h1>5&nbsp;red pull requests\. 1&nbsp;was never at fault\.<\/h1>/);
+  assert.match(page, /<h1><span>5&nbsp;red pull requests\.<\/span> <span>1&nbsp;was never at fault\.<\/span><\/h1>/);
   assert.match(sectionOf(page, 'handover'), /<strong>PR 12 is repaired.*Good morning\..*Words of the Announcer, a model/s);
   assert.equal(page.split('PR 12 is repaired').length, 2, 'the model is quoted in one place only');
   const other = readdirSync(join(site, 'nights')).find((name) => name !== `${busy}.html`);
@@ -300,8 +300,8 @@ test('the headline is counted, and the Announcer speaks under its own name', () 
 
 test('a hostile pull request stays text on every page', () => {
   const page = read(site, 'index.html');
-  assert.equal(page.match(/<script/g).length, 2);
-  assert.equal(page.match(/<\/script>/g).length, 2);
+  assert.equal(page.match(/<script/g).length, 4, 'the player, the gaze, the tour and the data of the replay');
+  assert.equal(page.match(/<\/script>/g).length, 4);
   assert.doesNotMatch(page, /<img|<b>|javascript:|\u202E/);
   assert.ok(page.includes('&lt;/script&gt;&lt;script&gt;alert(1)'));
   assert.ok(JSON.stringify(dataOf(page)).includes('</script><img'), 'the replay still has the whole reason');
@@ -322,10 +322,10 @@ test('hostile text is safe in every field, and only https becomes a link', (t) =
     log: `${JSON.stringify({ at: evil, agent: evil, event: 'step-start', flight: evil })}\n${JSON.stringify({ agent: evil, event: evil, flight: '__proto__' })}\n${JSON.stringify({ event: 'handoff', flight: evil, from: evil, to: evil, attempt: evil, what: evil })}\n`,
     files: { 'n1-handover.txt': evil },
   });
-  assert.equal(page.match(/<script/g).length, 2);
+  assert.equal(page.match(/<script/g).length, 4, 'the player, the gaze, the tour and the data of the replay');
   // eslint-disable-next-line no-control-regex
   assert.doesNotMatch(page, /href="javascript|[\u001B\u202E\u2028]/);
-  for (const [, address] of page.matchAll(/href="([^"]*)"/g)) assert.match(address, /^(?:\.|#(?:flight-[\w-]*|needs|repaired|theirs)$|https:\/\/sonarcloud\.io\/)/);
+  for (const [, address] of page.matchAll(/href="([^"]*)"/g)) assert.match(address, /^(?:\.|#(?:flight-[\w-]*|act-1|needs|repaired|theirs)$|https:\/\/sonarcloud\.io\/)/);
 });
 
 test('no script or style is inline and nothing is loaded from elsewhere', () => {
@@ -454,7 +454,7 @@ test('that sample is marked, fills a page and has the same bytes twice', (t) => 
 test('a night with next to nothing in it still gets a page', (t) => {
   for (const summary of [null, [], {}, { shift: null, results: [null, 7, {}] }, { results: [{ repairs: [null, {}], gate: 'x', fix: 'y' }] }]) {
     const { page } = siteOf(t, { summary, log: '7\nnull\n{}\n' });
-    assert.match(page, /<h1>[^<]+<\/h1>/);
+    assert.match(page, /<h1><span>[^<]+<\/span>(?: <span>[^<]+<\/span>)*<\/h1>/);
     assert.doesNotMatch(page, /undefined|NaN|\[object/);
   }
 });
@@ -462,7 +462,8 @@ test('a night with next to nothing in it still gets a page', (t) => {
 test('a missing or damaged log costs the replay and is admitted', (t) => {
   const summary = { shift: { restarts: 2, polls: 0 }, results: [{ id: 'a', number: 1, status: 'landed' }] };
   const missing = siteOf(t, { summary });
-  assert.doesNotMatch(missing.page, /<script|\.jsonl/);
+  assert.doesNotMatch(missing.page, /\.jsonl/);
+  assert.deepEqual(missing.page.match(/<script.*/g), ['<script type="module" src="./gaze.mjs"></script>', '<script type="module" src="./tour.mjs"></script>']);
   assert.match(sectionOf(missing.page, 'wrong'), /missing.*2 restarts.*never polled/s);
   const damaged = siteOf(t, { summary, log: '{"a"\n{}\n' });
   assert.match(sectionOf(damaged.page, 'wrong'), /damaged/);
@@ -482,7 +483,7 @@ test('the trace of Omega is linked beside the log, and only when it is there', (
 test('a flight that never got a result is shown as open, not as a success', (t) => {
   const log = `${JSON.stringify({ at: '2026-12-21T18:00:00Z', agent: 'tower', event: 'flight-booked', flight: 'pr9-abc' })}\n`;
   const { page } = siteOf(t, { summary: { shift: {}, results: [] }, log });
-  assert.match(page, /<h1>1&nbsp;red pull request\. It needs you\.</);
+  assert.match(page, /<h1><span>1&nbsp;red pull request\.<\/span> <span>It needs you\.</);
   assert.match(page, /23:30 IST, end not recorded/);
   assert.match(sectionOf(page, 'needs'), /no result for this flight/);
   assert.match(sectionOf(page, 'replay'), />Booked<\/span>/);
@@ -592,11 +593,20 @@ test('without any night the build succeeds and says that the first one is still 
   assert.ok(existsSync(join(cwd, 'site', 'style.css')));
 });
 
-test('no line crosses the letters of a tile, and the style sheet moves nothing', () => {
+/** The style sheet without the parts that count only for a visitor who does not mind motion. */
+function withoutMotion(css) {
+  const [first, ...parts] = css.split('@media screen and (prefers-reduced-motion: no-preference) {\n');
+  return [first, ...parts.map((part) => part.slice(part.indexOf('\n}\n') + 3))].join('').replaceAll(/^@keyframes .*$/gm, '');
+}
+
+test('no line crosses the letters of a tile, and with reduced motion the style sheet moves nothing', () => {
   const css = read(site, 'style.css');
   assert.doesNotMatch(css, /\.flap::/);
   assert.match(css, /\ntbody \.label \{ display: none;/, 'only the labels of the table are hidden on a wide screen');
-  assert.doesNotMatch(css, /animation|transition/, 'the player asks for reduced motion, the style sheet would not');
+  assert.match(css, /animation: .*transition: |transition: .*animation: /s);
+  // The opening, the cards of the acts and the controller move, and only for a reader who has not asked for less motion.
+  assert.equal(css.split('@media screen and (prefers-reduced-motion: no-preference) {\n').length, 4);
+  assert.doesNotMatch(withoutMotion(css), /animation|transition|@keyframes|prefers-reduced-motion|\.waiting|var\(--(?:x|y|look-x|look-y)\b/, 'nothing moves outside those blocks');
 });
 
 test('the four runs say what was run, and nothing that was not', () => {
@@ -624,6 +634,8 @@ test('the four runs say what was run, and nothing that was not', () => {
 });
 
 const coloursOf = (css) => new Map([...css.matchAll(/--([a-z]+): (#[\da-f]{6});/g)].map(([, name, colour]) => [name, colour]));
+// Boxes, the two ends of each act behind its text, and the strips.
+const BOXES = ['mint', 'coral', 'lemon', 'sky', 'lilac', 'pale', 'leaf'];
 
 function luminance(hex) {
   const [r, g, b] = [1, 3, 5].map((at) => {
@@ -633,16 +645,39 @@ function luminance(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-test('every colour of a text can be read on what is behind it', () => {
-  const colours = coloursOf(read(site, 'style.css'));
-  const pairs = {
-    ink: ['paper', 'white', 'morning', 'yellow', 'added', 'removed'], violet: ['paper', 'white', 'morning'], passed: ['paper', 'white', 'morning'],
-    failed: ['paper', 'white', 'morning'], paper: ['ink'], morning: ['ink'], yellow: ['ink'], white: ['night', 'violet'],
-  };
+function assertReadable(colours, pairs) {
   for (const [name, backs] of Object.entries(pairs)) {
     for (const back of backs) {
       const [light, dark] = [luminance(colours.get(name)), luminance(colours.get(back))].sort((a, b) => b - a);
       assert.ok((light + 0.05) / (dark + 0.05) >= 4.5, `${name} on ${back}`);
     }
   }
+}
+
+test('with the eyes shut the acts are dark with light text, and the bubble of the tour keeps its ink', () => {
+  const css = read(site, 'style.css');
+  assert.match(css, /\n {2}\[data-eyes="shut"\] :is\(\.act, \.credits\) \{ --paper: #f7f8fb; --violet: var\(--morning\);[^}]* color: var\(--paper\); \}/);
+  for (const [part, last] of [['act-2', 'deep'], ['act-4', 'deep'], ['credits', 'ink']]) assert.match(css, new RegExp(`\\n {2}\\[data-eyes="shut"\\] \\.${part} \\{ background: [^;]*var\\(--${last}\\)[^;]*; \\}`), part);
+  assert.match(css, /\n {2}\[data-eyes="shut"\] :is\([^)]*\.guide,[^{]*\{ --violet: #4a3f73;[^}]* color: var\(--ink\); \}/);
+});
+
+// The one colour of the letters on the sheet, by day and while the eyes are shut.
+const OPENING = { letter: ['sheet', 'halo', 'box', 'caption', 'sky', 'haze', 'mint', 'sun', 'coral', 'lilac'] };
+
+test('every colour of a text can be read on what is behind it', () => {
+  const css = read(site, 'style.css');
+  const colours = coloursOf([...css.matchAll(/^:root \{.*?^\}/gms)].join('\n'));
+  // The opening has colours of its own, and some of them have the names of those in the acts.
+  const sheet = new Map([...colours, ...coloursOf(/^\.briefing \{\n.*?^\}/ms.exec(css)[0])]);
+  const night = new Map([...sheet, ...coloursOf(/^ {2}:root\[data-eyes="shut"\] \{.*?^ {2}\}/ms.exec(css)[0]), ...coloursOf(/^ {2}\[data-eyes="shut"\] \.briefing \{.*?^ {2}\}/ms.exec(css)[0])]);
+  assertReadable(sheet, { ...OPENING, ink: ['yellow'] });
+  assertReadable(night, { ...OPENING, violet: ['paper'], passed: ['paper'], failed: ['paper'], morning: ['ink'], yellow: ['ink'] });
+  const pairs = {
+    ink: ['paper', 'white', 'morning', 'yellow', 'added', 'removed'], violet: ['paper', 'white', 'morning'], passed: ['paper', 'white', 'morning'],
+    failed: ['paper', 'white', 'morning'], paper: ['ink'], morning: ['ink'], yellow: ['ink'], white: ['night', 'violet', 'crimson', 'wine'], crimson: ['paper', 'white'],
+    bright: ['ink'], lemon: ['ink'], dusk: ['pink', 'peach', 'paper'], plum: [...BOXES, 'white', 'paper'],
+  };
+  pairs.ink.push(...BOXES, 'pink', 'peach');
+  for (const light of ['paper', 'morning']) pairs[light].push('deep', 'indigo', 'purple');
+  assertReadable(colours, pairs);
 });

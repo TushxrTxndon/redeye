@@ -1,6 +1,8 @@
+import { actSection, actsOf, flightPath, part } from './acts.mjs';
 import { boardSection, controls, playButton } from './board.mjs';
 import { briefingSection } from './briefing.mjs';
 import { card, innerCard, refusalBox } from './card.mjs';
+import { drawController } from './controller.mjs';
 import { drawField } from './field.mjs';
 import { followupBlock } from './followup.mjs';
 import { unbroken } from './headline.mjs';
@@ -9,7 +11,7 @@ import { passOf } from './pass.mjs';
 import { picksBlock } from './picks.mjs';
 import { radioLog } from './radio.mjs';
 import { playTime } from './replay.mjs';
-import { storySection } from './story.mjs';
+import { storyOf, storySection } from './story.mjs';
 import { clip, count, html, sentence } from './text.mjs';
 import { trustSection } from './trust.mjs';
 
@@ -23,8 +25,8 @@ const SHARE_TAGS = html`<meta property="og:image" content="${SITE}${SHARE}">
 `;
 
 /** A page around `body`. `root` is the way from the page to the top of the site. */
-function frame({ title, headline, about, root, sample, script, isShared = false, body }) {
-  const banner = html`<p class="sample"><strong>Sample.</strong> These flights are invented, to show how the page works. No real pull request was repaired.</p>`;
+function frame({ title, headline, about, root, sample, scripts = [], isShared = false, skip = false, body }) {
+  const banner = html`<p class="sample"><strong>Sample.</strong> These flights are invented. No real pull request was repaired.</p>`;
   const mark = sample && html`Sample: `;
   return `${html`<!doctype html>
 <html lang="en">
@@ -39,20 +41,18 @@ function frame({ title, headline, about, root, sample, script, isShared = false,
 <meta property="og:title" content="${mark}${headline}">
 <meta property="og:description" content="${mark}${about}">
 ${isShared && SHARE_TAGS}<link rel="stylesheet" href="${root}style.css">
-${script && html`<script type="module" src="${root}player.mjs"></script>`}
-</head>
+${scripts.map((name) => html`<script type="module" src="${root}${name}"></script>\n`)}</head>
 <body>
-${sample && banner}
+${skip}${sample && banner}
 ${body}
 </body>
 </html>
 `}`;
 }
 
-/** The headline over the sky, the picture, and what moves it. */
-const hero = (night) => html`<figure class="field"><div class="stage"><div class="masthead">
-<p>Redeye, ${night.repo}, <time${night.time.iso && html` datetime="${night.time.iso}"`}>${night.time.day}, ${night.time.hours}</time></p>
-<h1>${unbroken(night.headline)}</h1>
+/** Whose night it was and the line under the headline over the sky, the picture, and what moves it. */
+const hero = (night) => html`<figure class="field" id="act-1"><div class="stage"><div class="masthead">
+<p>${night.repo}, <time${night.time.iso && html` datetime="${night.time.iso}"`}>${night.time.day}, ${night.time.hours}</time></p>
 ${night.subline && html`<p class="subline">${unbroken(night.subline)}</p>`}</div>
 ${drawField(night)}${playButton(night)}</div>
 ${controls(night)}<figcaption id="field-text">${night.fieldText}</figcaption></figure>
@@ -84,21 +84,34 @@ const questionItem = ({ kind, title, text, flights }) => html`<li data-kind="${k
 <ul class="needs">${flights.map(caseItem)}</ul></details></div></li>
 `;
 
-function needsSection({ questions, reviews, earlier }) {
-  const title = questions.length > 0 ? `Needs you: ${count(questions.length, 'question')}` : 'Needs you';
+function needsPart({ questions, reviews, earlier }) {
   const drafts = reviews.length > 0 && html`<div class="drafts"><p><strong class="label">Review</strong> ${reviews.length === 1 ? 'one draft:' : `${reviews.length} drafts:`}</p>
 ${flightLinks(reviews, 'Review')}</div>\n`;
   const none = reviews.length === 0 && html`<p>Nothing needs you. Finish the coffee first.</p>`;
   const before = earlier.length > 0 && html`<details class="earlier"><summary>Earlier flights of pull requests that flew again: ${earlier.length}</summary>
 ${earlier.map(card)}</details>`;
-  return section('needs', title, html`${questions.length > 0 ? html`<ol class="questions" id="questions">${questions.map(questionItem)}</ol>` : none}
-${drafts}${before}`, true);
+  return part('needs', html`${questions.length > 0 ? html`<ol class="questions" id="questions">${questions.map(questionItem)}</ol>` : none}
+${drafts}${before}`);
 }
 
-function repairedSection({ flights, picks }, summary) {
+function repairedBody({ flights, picks }, summary) {
   const passes = flights.filter(({ place }) => place === 'gate').map((flight) => passOf(flight, summary));
-  const none = html`<p>No repair reached a gate during this night.</p>`;
-  return section('repaired', 'Repaired while you slept', passes.length > 0 ? html`${picksBlock(picks)}<div class="passes">${passes}</div>` : none, true);
+  return passes.length > 0 ? html`${picksBlock(picks)}<div class="passes">${passes}</div>` : html`<p>No repair reached a gate during this night.</p>`;
+}
+
+/** The address of the title of the third act: its first part, unless the tickets need a heading of their own below a refusal. */
+function gateId(story, { isRefused, passed }) {
+  if (story) return 'story';
+  return isRefused && passed > 0 ? 'gate' : 'repaired';
+}
+
+/** The third act as { id, html }. */
+function gateSection(night, act, summary) {
+  const story = storySection(night.flights, summary);
+  const id = gateId(story, act);
+  const body = repairedBody(night, summary);
+  const repaired = id === 'repaired' ? part('repaired', body) : section('repaired', 'Repaired while you slept', body, true);
+  return { id, html: actSection(act, id, html`${story}${repaired}`) };
 }
 
 function stopBlock({ cause, noun, names, size, branch, flights }, index) {
@@ -119,10 +132,10 @@ const undecidedBlock = ({ label, line, flights }) => html`<section class="stop" 
 ${flightLinks(flights)}</section>
 `;
 
-function theirsSection({ stops, undecided }) {
+function theirsPart({ stops, undecided }) {
   const none = stops.length + undecided.length === 0 && html`<p>No flight was held for a fault that is not its own.</p>`;
-  const since = stops.length > 0 && html`<p class="dim">It was so on ${stops[0].branch} during the night. Redeye has not looked since.</p>\n`;
-  return section('theirs', 'Not their fault', html`${none}${stops.map((stop, index) => stopBlock(stop, index))}${since}${undecided.map(undecidedBlock)}`, true);
+  const since = stops.length > 0 && html`<p class="dim">It was so on ${stops[0].branch} that night. Not checked since.</p>\n`;
+  return part('theirs', html`${none}${stops.map((stop, index) => stopBlock(stop, index))}${since}${undecided.map(undecidedBlock)}`);
 }
 
 function wrongSection({ troubles, kills }) {
@@ -149,7 +162,7 @@ export const recordingPath = ({ runId, recording }) => `audio/${runId}${recordin
 
 const BYLINES = {
   model: 'Words of the Announcer, a model. They were kept because they claim no number and no success that the record does not have.',
-  record: 'Written by Redeye from the record, not by a model.',
+  record: 'Written by Redeye from the record.',
   unknown: 'The record does not say who wrote this.',
 };
 
@@ -200,11 +213,78 @@ function nightsSection(others, root) {
 }
 
 /** Everything that proves the rest of the page, in one fold. A link into it opens it, in most browsers without the script too. */
-const blackBox = (night, others, root) => html`<details class="black-box" id="black-box"><summary><h2>The black box</h2>
-<span class="dim">The board, records, flights, log and files.</span></summary>
+const blackBox = (night, others, root) => html`<details class="black-box" id="black-box"><summary><h2>The black box</h2></summary>
 ${boardSection(night)}${radioLog(night)}${recordsSection(night)}${wrongSection(night)}${flightsSection(night)}${recordSection(night, root)}${nightsSection(others, root)}</details>
-<p class="on-paper">The black box is folded. Open it before printing to have it here.</p>
+<p class="on-paper">Open this before printing.</p>
 `;
+
+// The guided tour. Its stops are written here, so that each number is of the record, and nightdesk/tour.mjs shows them.
+
+const CHECK_ABOUT = 'https://github.com/TushxrTxndon/redeye/blob/main/blackbox/README.md';
+const proof = (url, text) => url && html`<a href="${url}" target="_blank" rel="noopener">${text}<span class="hidden"> (opens a new tab)</span></a> `;
+
+function airportStop({ counts: { red }, flights, undecided, moments }) {
+  if (flights.length === 0) return { target: '.stage', title: 'No red pull requests', text: 'Each red pull request is a plane at this airport. This night had none.' };
+  const asleep = undecided.length > 0 ? 'is not at fault, or nobody could tell' : 'is not at fault';
+  return {
+    target: '.stage', isReplay: moments.length > 0, title: count(red, 'red pull request'),
+    text: `Each plane is a pull request. A sleeping one ${asleep}. A smiling one is repaired. One that is wide awake needs a person.`,
+  };
+}
+
+function causeStop({ stops: [stop] }) {
+  if (!stop) return false;
+  const { size, cause, noun, branch } = stop;
+  const why = cause ? html`GitHub said: <q>${clip(cause, 140)}</q>` : `The same ${noun}s were red on ${branch} too.`;
+  return { target: '#stop', title: 'Not their fault', text: html`${count(size, 'pull request')} ${size === 1 ? 'was' : 'were'} red for a reason from outside. ${why}` };
+}
+
+function refusalStop({ flights }) {
+  const story = storyOf(flights);
+  if (!story) return false;
+  const { pr, fix, repairs } = story.flight;
+  const who = repairs.at(-2).refused.by === 'Dispatcher' ? 'SonarQube' : 'Redeye';
+  return {
+    target: '#story', title: 'Refused at the gate', links: proof(fix?.url, 'Open the draft'),
+    text: `${who} refused ${repairs.length === 2 ? 'the first try' : 'a try'} for ${pr.text}. Tirion tried again, and that try passed the checks.`,
+  };
+}
+
+function personStop({ questions, reviews }) {
+  const open = [[questions, 'question'], [reviews, 'draft']].filter(([items]) => items.length > 0).map(([items, noun]) => count(items.length, noun));
+  if (open.length === 0) return false;
+  const wait = questions.length + reviews.length === 1 ? 'waits' : 'wait';
+  const what = questions.length > 0 ? `The first question: ${sentence(questions[0].title)}` : 'Redeye never merges or approves.';
+  return { target: '#needs', title: 'Your turn', text: `${open.join(' and ')} ${wait} for a person. ${what}` };
+}
+
+function proofStop({ runId, hasLog, check }, root) {
+  const checked = check
+    ? `Checked against ${check.asked.join(' and ')}: ${check.confirmed} confirmed, ${check.contradicted} contradicted, ${check.notChecked} not checked.`
+    : 'Every number here is counted from the record.';
+  const record = hasLog ? proof(`${root}raw/${runId}.jsonl`, 'Read the log') : proof(`${root}raw/${runId}-summary.json`, 'Read the summary');
+  return {
+    target: '#record', title: 'Do not take our word for it', links: html`${record}${check && proof(CHECK_ABOUT, 'About the check')}`,
+    text: html`${checked} Pull the plug yourself: <code>npm run drill</code>`,
+  };
+}
+
+const tourItem = ({ target, isReplay, title, text, links }) => html`<li data-target="${target}"${isReplay && html` data-replay`}><p class="guide-title">${title}</p>
+<p>${text}</p>${links && html`\n<p class="guide-links">${links}</p>`}</li>
+`;
+
+/** The head of the controller. The whole drawing may stand on the page too, so the ids of this one have other names. */
+const portrait = () => html([String(drawController())
+  .replace('class="controller"', 'class="guide-face"').replace(/viewBox="[^"]*"/, 'viewBox="195 115 280 280"').replaceAll('tc-', 'guide-tc-')]);
+
+function tourGuide(night, root) {
+  const stops = [airportStop(night), causeStop(night), refusalStop(night), personStop(night), proofStop(night, root)].filter(Boolean);
+  return html`<div id="tour-frame" hidden></div>
+<div class="guide" id="guide" role="dialog" aria-label="Guided tour" tabindex="-1" hidden><div class="guide-head">${portrait()}</div>
+<div class="guide-bubble"><div class="guide-words" aria-live="polite"><p class="guide-step" id="tour-step"></p>
+<ol id="tour" hidden>${stops.map(tourItem)}</ol></div>
+<p class="guide-buttons"><button type="button" id="tour-back">Back</button> <button type="button" id="tour-next">Next</button> <button type="button" id="tour-end">End the tour</button></p></div></div>`;
+}
 
 function aboutText({ signs, repo, time }) {
   const numbers = signs.map(({ name, main, extra }) => `${name}: ${main}${extra && ` ${extra}`}.`);
@@ -218,16 +298,20 @@ const hasScript = ({ moments, recording, questions }) =>
 /** The page of one night. `night` and `others` come from `describeNight`. `isShared` says that the site has a picture of this page. */
 export function nightPage(night, others, root, isShared = false) {
   const trust = trustSection(night.trust);
-  const summary = `${root}raw/${night.runId}-summary.json`;
+  const skip = html`<a class="skip" href="#${trust ? 'trust' : 'needs'}">Skip the picture</a>\n`;
+  const acts = actsOf(night);
+  const gate = gateSection(night, acts.gate, `${root}raw/${night.runId}-summary.json`);
+  const stops = [{ number: 1, title: 'The night', id: 'act-1' }, { ...acts.theirs, id: 'theirs' }, { ...acts.gate, id: gate.id }, { ...acts.morning, id: 'needs' }];
   const body = html`<main>
-${briefingSection(night)}<a class="skip" href="#${trust ? 'trust' : 'needs'}">Skip the picture</a>
-${hero(night)}<div class="day">
-${trust}${needsSection(night)}${storySection(night.flights, summary)}${repairedSection(night, summary)}<div class="pair">${theirsSection(night)}${announcementSection(night, root)}</div>
-${blackBox(night, others, root)}<p class="last"><strong>Nothing was merged.</strong> Redeye has no code that merges or approves.</p>
-</div></main>`;
+${briefingSection(night)}${hero(night)}<div class="day">
+${actSection(acts.theirs, 'theirs', theirsPart(night))}${gate.html}${actSection(acts.morning, 'needs', html`${needsPart(night)}${trust}${announcementSection(night, root)}`)}<div class="credits">
+${blackBox(night, others, root)}<p class="last"><strong>Nothing was merged.</strong></p>
+<p class="next">Next episode: tonight.</p></div>
+</div>${hasScript(night) && flightPath(stops)}</main>
+${tourGuide(night, root)}`;
   return frame({
     title: `${night.headline} Redeye, ${night.repo}, ${night.time.day}`, headline: night.headline, about: aboutText(night), root,
-    sample: night.sample, script: hasScript(night), isShared, body,
+    sample: night.sample, scripts: [...(hasScript(night) ? ['player.mjs'] : []), 'gaze.mjs', 'tour.mjs'], isShared, skip, body,
   });
 }
 
@@ -242,6 +326,6 @@ npm run drill</code></pre>
 <p>The kill, git and the tests are real. GitHub, SonarQube and Tirion are stand-ins there. <a href="https://github.com/TushxrTxndon/redeye/blob/main/drill/README.md">More about the drill</a></p>
 <p>After the first shift this page tells how the night went.</p></main>`;
   return frame({
-    title: 'Redeye night desk', headline, about: 'Redeye repairs red pull requests overnight. After its first shift this page tells how the night went.', root: './', sample: false, script: false, body,
+    title: 'Redeye night desk', headline, about: 'Redeye repairs red pull requests overnight. After its first shift this page tells how the night went.', root: './', sample: false, body,
   });
 }

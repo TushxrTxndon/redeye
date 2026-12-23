@@ -35,7 +35,7 @@ function pageWith(t, files) {
 
 /** The block in the card of a flight, or undefined. */
 const blockOf = (page, flight) => new RegExp(`<div class="followup" id="after-flight-${flight}-\\w+">.*?</div>`, 's').exec(page)?.[0];
-const doubtOf = (page) => plain(/to doubt<\/strong> <span class="todo">(.*?)<\/span>/s.exec(page)[1]);
+const doubtOf = (page) => plain(/to doubt<\/span><\/strong> <span class="todo">(.*?)<\/span>/s.exec(page)[1]);
 
 /** The receipt of PR 48 with other answers after the repair for one example, and the verdict that follows from them. */
 function changed(id, repair, verdict) {

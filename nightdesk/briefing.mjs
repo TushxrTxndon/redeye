@@ -1,3 +1,6 @@
+import { drawController } from './controller.mjs';
+import { drawEyes, drawTitle } from './eyes.mjs';
+import { unbroken } from './headline.mjs';
 import { storyOf } from './story.mjs';
 import { lengthInWords } from './replay.mjs';
 import { count, html, sentence } from './text.mjs';
@@ -34,7 +37,7 @@ function causeText(stops, held) {
 }
 
 const heldLine = ({ counts: { held }, stops }) => held > 0
-  && { number: held, label: 'not at fault', text: causeText(stops, held), href: '#theirs' };
+  && { kind: 'held', number: held, label: 'not at fault', text: causeText(stops, held), href: '#theirs' };
 
 function startText({ pr, failures }, isOnly) {
   // What the only repair was about stands in the section about trust already.
@@ -50,7 +53,7 @@ function reviewLine({ reviews }) {
   if (reviews.length === 0) return false;
   const start = firstToRead(reviews);
   const isOnly = reviews.length === 1;
-  return { number: reviews.length, label: `${isOnly ? 'repair' : 'repairs'} to review`, text: startText(start, isOnly), href: start.fix?.url ?? `#${start.anchor}` };
+  return { kind: 'review', number: reviews.length, label: `${isOnly ? 'repair' : 'repairs'} to review`, text: startText(start, isOnly), href: start.fix?.url ?? `#${start.anchor}` };
 }
 
 /** One question is asked here. Several are counted, unless the line in the picture does so in the same words. */
@@ -63,7 +66,7 @@ function questionText(questions, subline) {
 
 function needsLine({ questions, subline }) {
   const number = questions.reduce((sum, { flights }) => sum + flights.length, 0);
-  return number > 0 && { number, label: number === 1 ? 'needs you' : 'need you', text: questionText(questions, subline), href: '#needs' };
+  return number > 0 && { kind: 'needs', number, label: number === 1 ? 'needs you' : 'need you', text: questionText(questions, subline), href: '#needs' };
 }
 
 // Why a fix is in doubt, the most serious reason first. What a person says goes before what Redeye noticed.
@@ -92,7 +95,7 @@ function doubtLine({ reviews, flights }) {
   const doubt = doubted.length === 1 ? `The ${fix} ${says}` : `Start with the ${fix}. It ${says}`;
   return {
     // A few examples are no test in the draft, so what they showed stands behind the doubt and does not end it.
-    number: doubted.length, label: 'to doubt', text: [doubt, flight.followup?.brief].filter(Boolean).join(' '),
+    kind: 'doubt', number: doubted.length, label: 'to doubt', text: [doubt, flight.followup?.brief].filter(Boolean).join(' '),
     href: storyOf(flights)?.flight === flight ? '#story' : `#${flight.anchor}`,
   };
 }
@@ -107,21 +110,39 @@ export function briefingOf(night) {
   };
 }
 
-const lineItem = ({ number, label, text, href }) => html`<li><a href="${href}"><strong><span class="number">${number}</span> ${label}</strong> <span class="todo">${text}</span></a></li>\n`;
+const lineItem = ({ kind, number, label, text, href }) => html`<li class="${kind}"><a href="${href}"><strong><span class="number">${number}</span> <span class="label">${label}</span></strong> <span class="todo">${text}</span></a></li>\n`;
 
 // As src/decisions.mjs writes it, for several flights and for one.
 const QUOTES = ["This is not the pilots' fault.", "This is not the pilot's fault."];
 
+// nightdesk/tour.mjs shows this button.
+const TOUR_BUTTON = html`<button type="button" class="take-tour" id="take-tour" hidden>Take the 90 second tour</button>`;
+
 /** The way to hear the announcement. nightdesk/listen.mjs turns the link into a button for the one player of the page. */
+const hearLink = (seconds) => html`<a class="button" id="hear" href="#handover">Play the announcement${seconds > 0 && `, ${lengthInWords(seconds)}`}</a>`;
+
+/** What a reader can start here: the announcement, when there is a recording, and the tour. */
 function voiceBlock({ recording, seconds, announcement }) {
-  if (!recording) return false;
+  if (!recording) return html`<div class="tour-only">${TOUR_BUTTON}</div>`;
   const quote = QUOTES.find((text) => announcement.lines.some((line) => line.includes(text)));
-  return html`<div class="voice"><a class="button" id="hear" href="#handover">Play the announcement${seconds > 0 && `, ${lengthInWords(seconds)}`}</a>${quote && html` <q>${quote}</q>`}</div>
-`;
+  return html`<div class="voice">${hearLink(seconds)}${quote && html` <q>${quote}</q>`}${TOUR_BUTTON}</div>`;
 }
 
-export const briefingSection = ({ briefing: { facts, lines }, ...night }) => html`<section class="briefing" aria-labelledby="briefing"><div class="opening"><div><p class="greeting" id="briefing">Good morning, captain.</p>
-<p>${facts}</p></div>
+/** Each sentence of the headline is a line of the lettering. */
+const lettering = (headline) => headline.split(/(?<=[.!?]) /).map((words, index) => html`${index > 0 && html` `}<span>${unbroken(words)}</span>`);
+
+/** What a panel shows, cut to its slanted shape, with the ink of its border as a second layer behind it. */
+const cut = (inside) => html`<div class="cut"><div class="inside">${inside}</div></div>`;
+
+// nightdesk/gaze.mjs shows this button and changes its name. Its small hint for the eye stands in the style sheet.
+const EYES_BUTTON = html`<button type="button" id="eyes" aria-pressed="false" aria-label="Shut the eyes: back to the night" hidden></button>`;
+
+/** The opening of the page is one sheet of a manga: the eyes, the headline, the controller who speaks, and a panel for each line. */
+export const briefingSection = ({ briefing: { facts, lines }, ...night }) => html`<section class="briefing" aria-labelledby="briefing"><div class="sheet" id="sheet">
+<div class="shot shot-eyes">${cut(drawEyes(night))}${drawTitle()}${EYES_BUTTON}</div>
+<div class="shot shot-title">${cut('')}<h1>${lettering(night.headline)}</h1>
+<p class="facts">${facts}</p></div>
+<div class="shot shot-girl">${cut(drawController())}<p class="greeting" id="briefing">Good morning, captain.</p>
 ${voiceBlock(night)}</div>
-${lines.length > 0 && html`<ul>${lines.map(lineItem)}</ul>\n`}</section>
+${lines.length > 0 && html`<ul class="panels">${lines.map(lineItem)}</ul>\n`}</div></section>
 `;

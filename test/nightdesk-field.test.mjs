@@ -40,7 +40,7 @@ function pageOf(t, results, { log = '', shift = {}, files = {} } = {}) {
   return { page: readFileSync(join(runs, 'site', 'index.html'), 'utf8'), described: describeNight(readNights(runs, () => {})[0]), warnings };
 }
 
-const cropsOf = (page) => page.match(/<svg .*?<\/svg>/gs);
+const cropsOf = (page) => page.match(/<svg class="crop .*?<\/svg>/gs);
 const planesOf = (svg) => [...svg.matchAll(/<a class="plane" data-plane="\d+" data-place="(\w+)" href="#([\w-]+)"/g)].map(([, place, anchor]) => ({ place, anchor }));
 const sectionOf = (page, id) => page.split('<section ').find((part) => part.includes(`<h2 id="${id}"`)) ?? '';
 
@@ -160,12 +160,142 @@ test('several planes that are worked on keep their distance on the runway', () =
   assert.ok(spots[2].x < spots[0].x && spots[0].x < spots[3].x, 'the one that is nearly done is nearest to the tower');
 });
 
+const luminance = (colour) => colour.map((value) => value / 255)
+  .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+  .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+const mix = (from, to, part) => from.map((value, index) => value + (to[index] - value) * part);
+
+/** The colour and the opacity of a gradient of the picture at `part` of its way. */
+function gradientOf(svg, id) {
+  const [, head, body] = new RegExp(`<\\w+Gradient id="${id}"([^>]*)>(.*?)</\\w+Gradient>`, 's').exec(svg);
+  const stops = [...body.matchAll(/offset="([\d.]+)%" stop-color="#(\w{6})" stop-opacity="([\d.]+)"/g)]
+    .map(([, offset, hex, opacity]) => ({ at: Number(offset) / 100, colour: [...hex.match(/../g).map((pair) => Number.parseInt(pair, 16)), Number(opacity)] }));
+  const colourAt = (part) => {
+    const next = stops.findIndex(({ at }) => at >= part);
+    if (next < 0) return stops.at(-1).colour;
+    if (next === 0) return stops[0].colour;
+    const [a, b] = [stops[next - 1], stops[next]];
+    return mix(a.colour, b.colour, (part - a.at) / (b.at - a.at));
+  };
+  return { head, colourAt };
+}
+
+/** One night with `size` flights that ended in every way. */
+const mixedNight = (t, size) => pageOf(t, Array.from({ length: size }, (_, index) => ({ id: `a${index}`, number: index + 1, status: ['landed', 'holding', 'diverted'][index % 3], failedChecks: ['x'] }))).page;
+
+// Where the white text stands: [right, bottom] in the units of each crop.
+const HEADLINE = { wide: [748, 270], tall: [400, 244] };
+
+const cloudPaths = (svg) => [...svg.matchAll(/class="cloud-shadow" d="([^"]*)"/g)].map(([, d]) => d);
+const boxAround = (xs, tops) => ({ left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...tops) });
+
+/** The boxes of the small clouds. Each is one closed outline of arcs, so none is higher than its highest point and one radius. */
+function flatClouds(svg) {
+  return cloudPaths(svg).filter((d) => d.includes('A')).map((d) => {
+    assert.match(d, /^M\S+ \S+(?:A[\d.]+ [\d.]+ 0 0 1 \S+ [-\d.]+){5}Z$/, 'one shape with five lobes');
+    const [startX, startY] = /^M(\S+) ([-\d.]+)/.exec(d).slice(1).map(Number);
+    const arcs = [...d.matchAll(/A([\d.]+) [\d.]+ 0 0 1 (\S+) ([-\d.]+)/g)].map((match) => match.slice(1).map(Number));
+    assert.equal(arcs.at(-1)[2], startY, 'its bottom is flat');
+    assert.ok(new Set(arcs.map(([r]) => r)).size >= 3, 'the lobes differ');
+    const box = boxAround([startX, ...arcs.map(([, x]) => x)], arcs.map(([r, , y]) => y - r));
+    return { ...box, bottom: startY };
+  });
+}
+
+function heapClouds(svg) {
+  return cloudPaths(svg).filter((d) => !d.includes('A')).map((d) => {
+    const lobes = [...d.matchAll(/M(-?[\d.]+) (-?[\d.]+)a([\d.]+)/g)].map((match) => match.slice(1).map(Number));
+    return { ...boxAround(lobes.flatMap(([x, , r]) => [x, x + 2 * r]), lobes.map(([, y, r]) => y - r)), bottom: Infinity };
+  });
+}
+
+test('no cloud is where planes wait in the sky, with 0, 1 and 60 flights', (t) => {
+  for (const size of [0, 1, 60]) {
+    cropsOf(mixedNight(t, size)).forEach((svg, index) => {
+      const crop = ['wide', 'tall'][index];
+      const { sky } = layoutOf(crop, Array.from({ length: size }, (_, turn) => ['gate', 'stack', 'apron'][turn % 3]));
+      assert.equal(flatClouds(svg).length, crop === 'wide' ? 3 : 2);
+      for (const box of [...flatClouds(svg), ...heapClouds(svg)]) {
+        const isAway = box.right <= sky.x || box.left >= sky.x + sky.width || box.bottom <= sky.y || box.top >= sky.y + sky.height;
+        assert.ok(isAway, `${crop} with ${size}: ${JSON.stringify(box)}`);
+      }
+    });
+  }
+});
+
+test('the white headline can be read on the sky at dawn, and no cloud is behind it, with 0, 1 and 60 flights', (t) => {
+  for (const size of [0, 1, 60]) {
+    cropsOf(mixedNight(t, size)).forEach((svg, index) => {
+      const crop = ['wide', 'tall'][index];
+      const [right, bottom] = HEADLINE[crop];
+      const [dawn, veil] = ['dawn', 'veil'].map((name) => gradientOf(svg, `${name}-${crop}`));
+      const horizon = Number(/y2="([\d.]+)"/.exec(dawn.head)[1]);
+      const [x, y, rx, ry] = /translate\((\S+) (\S+)\) scale\((\S+) (\S+)\)/.exec(veil.head).slice(1).map(Number);
+      for (let left = 0; left <= right; left += right / 20) {
+        for (let top = 0; top <= bottom; top += bottom / 20) {
+          const [r, g, b, opacity] = veil.colourAt(Math.hypot((left - x) / rx, (top - y) / ry));
+          const sky = mix(dawn.colourAt(top / horizon).slice(0, 3), [r, g, b], opacity);
+          const contrast = 1.05 / (luminance(sky) + 0.05);
+          assert.ok(contrast >= 4.5, `${crop} with ${size} at ${left}, ${top}: ${contrast}`);
+        }
+      }
+      const clouds = [...svg.matchAll(/class="cloud-shadow" d="([^"]*)"/g)].flatMap(([, d]) => [...d.matchAll(/M(-?[\d.]+) (-?[\d.]+)a([\d.]+) ([\d.]+)/g)]);
+      assert.ok(clouds.length >= 30);
+      for (const box of flatClouds(svg)) assert.ok(box.left > right || box.right < 0 || box.top > bottom, `${crop} with ${size}: ${JSON.stringify(box)}`);
+      for (const [lobe, ...numbers] of clouds) {
+        const [start, middle, wide, high] = numbers.map(Number);
+        const isAway = start > right || start + 2 * wide < 0.0375 * (crop === 'wide' ? 1600 : 400) || middle - high > bottom;
+        assert.ok(isAway, `${crop} with ${size}: ${lobe}`);
+      }
+    });
+  }
+});
+
+test('the sky has a dawn and over it a night with a red eye, which the replay fades as one', (t) => {
+  for (const size of [0, 1, 60]) {
+    const page = mixedNight(t, size);
+    for (const svg of cropsOf(page)) {
+      assert.equal(svg.match(/data-dark="1" opacity="0"/g).length, 1);
+      assert.equal(svg.match(/data-shade="1" opacity="0"/g).length, 1);
+      const [dawn, dark] = svg.split('data-dark="1"');
+      assert.match(dawn, /class="sun".*class="cloud-shadow".*class="cloud-pink".*class="cloud-white"/s);
+      assert.doesNotMatch(dawn, /class="(?:moon|star|comet|cloud-dark)"/);
+      assert.equal(dark.match(/class="star"/g).length, 3, 'three sizes');
+      assert.match(dark, /class="sparkle".*class="comet".*class="moon".*class="cloud-rim".*class="cloud-dark"/s);
+      assert.equal(dawn.match(/cloud-shadow/g).length, dark.match(/cloud-dark/g).length, 'the same clouds by day and by night');
+      assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
+    }
+    const ids = [...page.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
+    assert.equal(new Set(ids).size, ids.length, 'no id is there twice');
+    for (const [, id] of page.matchAll(/url\(#([\w-]+)\)/g)) assert.ok(ids.includes(id), id);
+  }
+});
+
+test('each plane has three eyes, and the style sheet shows the one of its place', (t) => {
+  const css = readFileSync(join(root, 'site', 'style.css'), 'utf8');
+  for (const svg of cropsOf(mixedNight(t, 60))) {
+    for (const eye of ['eye awake', 'eye asleep', 'eye happy lid']) assert.equal(svg.split(`class="${eye}"`).length, 61, eye);
+  }
+  assert.match(css, /\n\.plane \.asleep, \.plane \.happy \{ display: none; \}/);
+  assert.match(css, /\n\.plane\[data-place="stack"\] \.asleep, \.plane\[data-place="gate"\] \.happy \{ display: inline; \}/);
+  assert.match(css, /\n\.plane:is\(\[data-place="stack"\], \[data-place="gate"\]\) \.awake \{ display: none; \}/);
+});
+
+test('the questions stand in two columns, and below each other on a phone and on paper', () => {
+  const css = readFileSync(join(root, 'site', 'style.css'), 'utf8');
+  assert.match(css, /\n\.questions \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  assert.match(css, /@media screen and \(max-width: 56\.25rem\) \{[^@]*\n {2}\.questions \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  const paper = css.split('@media print')[1];
+  assert.match(paper, /\n {2}\.questions \{ display: block; \}/);
+  assert.match(paper, /\n {2}\.try pre \{ max-height: none; \}/, 'nothing scrolls on paper');
+});
+
 test('hostile text is only text in the picture, on the ticket and in the change', (t) => {
   const evil = '</text></svg><script>alert(1)</script>"\u202E';
   const patch = `diff --git a/a b/a\n--- a/a\n+++ b/${evil}\n@@ -1 +1,2 @@\n-${evil}\n+${evil}\n+++ not a header\n`;
   const { page } = pageOf(t, [{ id: evil, number: 7, title: evil, author: evil, status: 'landed', url: 'javascript:alert(1)', failures: [evil], repairs: [{ patch, lines: 3, seconds: 9 }], fix: { number: 8, url: 'javascript:alert(2)' } }]);
-  assert.doesNotMatch(page, /<script/, 'without a log there is no player, so any script would be theirs');
-  assert.equal(page.match(/<\/svg>/g).length, 2);
+  assert.deepEqual(page.match(/<script.*/g), ['<script type="module" src="./gaze.mjs"></script>', '<script type="module" src="./tour.mjs"></script>'], 'without a log there is no player, so any other script would be theirs');
+  assert.equal(page.match(/<\/svg>/g).length, 10, 'the eyes, the logo, its signs, the controller, two crops, a pair of eyes for each of three acts, and the head beside the tour');
   assert.doesNotMatch(page, /href="javascript|\u202E|Review the fix/);
   const ticket = sectionOf(page, 'repaired');
   assert.ok(ticket.includes('<span class="removed">-&lt;/text&gt;&lt;/svg&gt;&lt;script&gt;alert(1)&lt;/script&gt;&quot;[U+202E]</span>'));
@@ -242,7 +372,7 @@ test('the headline counts a pull request once, and the sign, the sentence and th
   assert.equal(told(...[1, 2].map((number) => ({ id: `a${number}`, number, status: 'rebooked' }))).headline, '2 red pull requests. Nobody has to get up for them.');
   const { page } = pageOf(t, [landed(1), landed(2)]);
   assert.match(cropsOf(page)[0], /aria-label="Needs you: 2 drafts to review".*data-count="apron"[^>]*>2<.*class="extra"[^>]*>drafts to review</s);
-  assert.match(page, /<h1>2&nbsp;red pull requests\. All repaired, 2&nbsp;drafts wait/);
+  assert.match(page, /<h1><span>2&nbsp;red pull requests\.<\/span> <span>All repaired, 2&nbsp;drafts wait/);
 });
 
 test('every time on the page is in IST, and it says so', () => {

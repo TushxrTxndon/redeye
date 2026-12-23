@@ -13,6 +13,7 @@
     "blackbox": "node blackbox/index.mjs",
     "drill": "node drill/index.mjs",
     "nightdesk": "node nightdesk/index.mjs",
+    "art": "node nightdesk/art.mjs",
     "say": "node nightdesk/say.mjs",
     "eval": "node eval/index.mjs",
     "examples": "node eval/examples.mjs",

@@ -1,5 +1,6 @@
+import { part } from './acts.mjs';
 import { followupLink } from './followup.mjs';
-import { link, patchLines, section } from './parts.mjs';
+import { link, patchLines } from './parts.mjs';
 import { restOf } from './pass.mjs';
 import { capital, html, sentence } from './text.mjs';
 import { kindOf } from './trust.mjs';
@@ -40,20 +41,20 @@ function reviewLine(review) {
   return sentence(`A person read this draft and ${FOUND.get(verdict)}${note && `: ${note}`}`);
 }
 
-const tryItem = ({ number, word, verdict, patch, fix, texts }, summary) => html`<div class="try"><h3>${TRIES[number - 1] ?? `${number}th`} try</h3>
+const tryItem = ({ number, word, verdict, patch, fix, texts }, summary) => html`<div class="try try-${word}"><h3>${TRIES[number - 1] ?? `${number}th`} try</h3>
 <p class="verdict" data-word="${word}">${verdict}</p>
 ${patchLines(patch.lines.map(shorten))}
 ${restOf(patch, fix, summary)}${texts.filter(Boolean).map((text) => html`<p>${text}</p>`)}</div>
 `;
 
-/** Two patches side by side. `summary` is the address of the raw record. */
+/** Two patches side by side, below the title of their act. `summary` is the address of the raw record. */
 export function storySection(flights, summary) {
   const story = storyOf(flights);
   if (!story) return false;
   const { flight: { pr, title, ticket, fix, repairs, review }, first, second } = story;
   const number = repairs.length;
   const read = reviewLine(review);
-  return section('story', 'Story of the night', html`<p><strong>${link(pr)}: ${sentence(title)}</strong> ${ticket.broken}</p>
+  return part('story', html`<p><strong>${link(pr)}: ${sentence(title)}</strong> ${ticket.broken}</p>
 <div class="tries">${tryItem({ number: number - 1, word: 'fail', verdict: 'Refused', patch: first.patch, fix: null, texts: [first.reason] }, summary)}${tryItem({
   number, word: 'pass', verdict: 'Passed the checks', patch: second.patch, fix, texts: [ticket.isOnTop && ON_TOP, ticket.isStillUntested && NO_TEST, ticket.isStillUntested && followupLink(story.flight)],
 }, summary)}</div>${read && html`\n<p>${read}</p>`}`);

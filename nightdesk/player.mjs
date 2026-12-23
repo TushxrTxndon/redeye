@@ -336,11 +336,69 @@ function startCopying(document, window) {
   for (const code of commands) addCopyButton(document, window, code);
 }
 
+/** The cards of the acts slide in once, when they are first seen. A card that nobody has to scroll to stands there already. */
+function startCards(document, window) {
+  const cards = [...document.querySelectorAll('.act-card')];
+  if (cards.length === 0 || !window.IntersectionObserver) return;
+  const watch = new window.IntersectionObserver((entries) => {
+    for (const { target } of entries.filter(({ isIntersecting }) => isIntersecting)) {
+      target.classList.replace('waiting', 'arrived');
+      watch.unobserve(target);
+    }
+  }, { threshold: SEEN });
+  for (const card of cards.filter((one) => one.getBoundingClientRect().top > window.innerHeight)) {
+    card.classList.add('waiting');
+    watch.observe(card);
+  }
+}
+
+/** How far down the flight path a reader is who looks at `y`: 0 to 1, with an equal part of it for each stretch between two `points`. */
+export function pathAt(points, y) {
+  const next = points.findIndex((point) => point > y);
+  if (next <= 0) return next < 0 ? 1 : 0;
+  const from = points[next - 1];
+  return (next - 1 + (y - from) / (points[next] - from)) / (points.length - 1);
+}
+
+/** The small plane at the edge flies down as the reader scrolls. Without motion it stands at the end of its way. */
+function startFlightPath(document, window) {
+  const path = document.getElementById('flight-path');
+  const plane = path.querySelector('.path-plane');
+  const acts = [...document.querySelectorAll('.act')];
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let isAsked = false;
+
+  function draw() {
+    isAsked = false;
+    const height = document.documentElement.scrollHeight;
+    const room = height - window.innerHeight;
+    // The line that is read moves from the top of the window to its bottom, so that the plane arrives with the end of the page.
+    const y = room > 0 ? (window.scrollY / room) * height : 0;
+    const points = [0, ...acts.map((act) => act.getBoundingClientRect().top + window.scrollY), height];
+    const part = motion.matches ? 1 : pathAt(points, y);
+    plane.style.transform = `translateY(${Math.round(part * path.clientHeight)}px)`;
+  }
+
+  function ask() {
+    if (isAsked) return;
+    isAsked = true;
+    window.requestAnimationFrame(draw);
+  }
+
+  path.hidden = false;
+  for (const name of ['scroll', 'resize']) window.addEventListener(name, ask, { passive: true });
+  motion.addEventListener('change', ask);
+  ask();
+}
+
 /** A night without a log has nothing to replay, one without a recording nothing to hear, and one without a command nothing to copy. */
 export function startPage(document, window) {
   startListening(document);
   startCopying(document, window);
   if (document.getElementById('night')) startPlayer(document, window);
+  if (!document.getElementById('flight-path')) return;
+  startCards(document, window);
+  startFlightPath(document, window);
 }
 
 if (globalThis.document) startPage(globalThis.document, globalThis.window);

@@ -19,9 +19,9 @@ const plain = (markup) => markup.replaceAll(/<[^>]*>/g, '').replaceAll(/\s+/g, '
 /** The briefing as a reader sees it: { facts, lines: [[label, text, address]] }. */
 function briefingIn(page) {
   const part = /<section class="briefing".*?<\/section>/s.exec(page)[0];
-  const lines = [...part.matchAll(/<li><a href="([^"]*)"><strong>(.*?)<\/strong> <span class="todo">(.*?)<\/span><\/a><\/li>/g)];
-  assert.equal(lines.length, part.split('<li>').length - 1, 'each line is one link, all of it');
-  return { part, facts: plain(/<\/p>\s*<p>(.*?)<\/p>/s.exec(part)[1]), lines: lines.map(([, href, label, text]) => [plain(label), plain(text), href]) };
+  const lines = [...part.matchAll(/<li class="(?:held|review|needs|doubt)"><a href="([^"]*)"><strong>(.*?)<\/strong> <span class="todo">(.*?)<\/span><\/a><\/li>/g)];
+  assert.equal(lines.length, part.split(/<li[ >]/).length - 1, 'each line is one link, all of it');
+  return { part, facts: plain(/<p class="facts">(.*?)<\/p>/s.exec(part)[1]), lines: lines.map(([, href, label, text]) => [plain(label), plain(text), href]) };
 }
 
 /** The page of one handmade night with its briefing. */
@@ -68,7 +68,7 @@ test('the invented nights have a briefing above the picture, and all its links l
     const page = readFileSync(join(out, 'index.html'), 'utf8');
     const { lines } = briefingIn(page);
     assert.ok(lines.length > 0);
-    assert.ok(page.indexOf('class="briefing"') < page.indexOf('class="skip"') && page.indexOf('class="skip"') < page.indexOf('<h1>'));
+    assert.ok(page.indexOf('class="skip"') < page.indexOf('class="briefing"') && page.indexOf('class="briefing"') < page.indexOf('<h1>') && page.indexOf('<h1>') < page.indexOf('class="field"'));
     assert.equal(page.split('<h1>').length, 2);
     for (const [, , href] of lines.filter(([, , address]) => address.startsWith('#'))) assert.equal(page.split(` id="${href.slice(1)}"`).length, 2, href);
   }
@@ -155,9 +155,43 @@ test('what a person says of a draft goes before what Redeye noticed, and stands 
   assert.doesNotMatch(pageOf(t, [landed(1)], { drafts: [read(101, 'right')] }).part, /to doubt/);
 });
 
+test('the opening is one sheet: the eyes, the headline, the controller, then a panel for each line', (t) => {
+  const mixed = [held(1), landed(2), diverted(3), untested(4)];
+  for (const [size, results] of [[0, []], [1, [held(1)]], [4, mixed], [1, Array.from({ length: 60 }, (_, index) => held(index + 1))]]) {
+    const { page, part, lines } = pageOf(t, results);
+    const places = ['class="shot shot-eyes"', 'class="eyes"', 'class="logo"', 'class="kana"', 'id="eyes"', 'class="shot shot-title"', '<h1>', 'class="facts"', 'class="shot shot-girl"', 'class="controller"', 'class="greeting"', ...(size ? ['class="panels"'] : [])]
+      .map((text) => part.indexOf(text));
+    assert.ok(!places.includes(-1));
+    assert.deepEqual(places, places.toSorted((a, b) => a - b));
+    assert.equal(part.match(/<svg /g).length, 4);
+    assert.equal(lines.length, size);
+    assert.equal(part.match(/class="look"/g).length, 2);
+    assert.equal(part.match(/class="blip"/g)?.length ?? 0, results.length * 2, 'each flight is a light in both eyes');
+    assert.doesNotMatch(part, /NaN|undefined|url\(#(?!eyes-|tc-)/);
+    for (const [, id] of part.matchAll(/url\(#([\w-]+)\)/g)) assert.equal(page.split(` id="${id}"`).length, 2, id);
+  }
+});
+
+test('the eyes have a button that waits for its script, and each sentence of the headline is a line', (t) => {
+  const { part } = pageOf(t, [held(1), landed(2)]);
+  assert.match(part, /<button type="button" id="eyes" aria-pressed="false" aria-label="Shut the eyes: back to the night" hidden><\/button>/);
+  assert.match(readFileSync(join(import.meta.dirname, '../nightdesk/style.css'), 'utf8'), /\n#eyes::before \{ content: "Click the eyes";/);
+  assert.match(part, /<h1>(?:<span>[^<]+[.!?]<\/span> ?){2}<\/h1>/);
+});
+
+test('every lock of the hair has its own part of the ring, and five strands hang loose', (t) => {
+  const { part } = pageOf(t, []);
+  const hair = /<g class="hair">.*?<\/g>/s.exec(part)[0];
+  const rings = [...hair.matchAll(/class="ring" fill="#4b5aa0" d="([^"]+)"/g)].map(([, d]) => d);
+  assert.deepEqual([rings.length, hair.match(/fill="#ff2f4b"/g).length], [12, 12]);
+  // Three corners belong to a spike, and one of them is its start.
+  for (const d of rings) assert.ok([6, 9].includes(d.match(/L/g).length), 'two or three spikes');
+  assert.equal(/class="strands"[^>]* d="([^"]+)"/.exec(hair)[1].match(/M/g).length, 5);
+});
+
 test('strange titles, names and branches stay text', (t) => {
   const evil = '"><script>alert(1)</script>';
   const { page, part } = pageOf(t, [held(1, { title: evil }), { ...landed(2), id: evil, number: evil, title: evil }], { shift: { baseBranch: evil } });
-  assert.doesNotMatch(page, /<script/);
+  assert.deepEqual(page.match(/<script.*/g), ['<script type="module" src="./gaze.mjs"></script>', '<script type="module" src="./tour.mjs"></script>']);
   assert.match(part, /red on &quot;&gt;&lt;script&gt;/);
 });

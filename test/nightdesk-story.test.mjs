@@ -42,9 +42,9 @@ const REFUSED = { attempt: 1, refusedBy: 'Reviewer', reasons: ['The Reviewer ref
 const ACCEPTED = { attempt: 2, refusedBy: null, reasons: [], patch: patchOf('second') };
 const twice = (number, extra) => ({ id: `a${number}`, number, title: `Title ${number}`, status: 'landed', failures: ['lint.black > a.py'], repairs: [REFUSED, ACCEPTED], ...extra });
 
-/** What a reader sees before opening anything. The title of a folded part is seen, what is in it is not. */
+/** What a reader sees before opening anything. The title of a folded part is seen, what is in it is not, and neither are the tour and its button, whose words test/nightdesk-tour.test.mjs counts. */
 function seenWords(text) {
-  const body = text.slice(text.indexOf('<body>')).replaceAll(/<script.*?<\/script>|<title>.*?<\/title>|<svg class="crop crop-tall".*?<\/svg>/gs, ' ');
+  const body = text.slice(text.indexOf('<body>')).replaceAll(/<script.*?<\/script>|<title>.*?<\/title>|<svg class="crop crop-tall".*?<\/svg>|<button type="button" class="take-tour".*?<\/button>|<div class="guide" id="guide"[^>]* hidden>.*$/gs, ' ');
   let depth = 0;
   let inSummary = false;
   const seen = body.split(/(<[^>]*>)/).filter((part) => {
@@ -60,10 +60,10 @@ function seenWords(text) {
 test('the sections come in the order of the plan, and the black box holds the rest', () => {
   const [front, box] = page.split('<details class="black-box"');
   const ids = (text) => [...text.matchAll(/<h2 id="([a-z]+)"/g)].map(([, id]) => id);
-  assert.deepEqual(ids(front), ['trust', 'needs', 'story', 'repaired', 'theirs', 'handover']);
+  assert.deepEqual(ids(front), ['theirs', 'story', 'repaired', 'needs', 'trust', 'handover']);
   assert.deepEqual(ids(box), ['replay', 'records', 'wrong', 'flights', 'record', 'nights']);
   assert.ok(front.includes('id="controls"'), 'the picture keeps its own controls');
-  assert.match(box, /id="board".*class="log".*<\/details>\s*<p class="on-paper">.*<p class="last"><strong>Nothing was merged/s);
+  assert.match(box, /id="board".*class="log".*<\/details>\s*<p class="on-paper">.*<p class="last"><strong>Nothing was merged\.<\/strong><\/p>\s*<p class="next">Next episode: tonight\.<\/p>/s);
 });
 
 test('the page of the long night is short until somebody opens it', () => {
@@ -137,7 +137,7 @@ test('the story is the flight that was refused first and accepted then', () => {
   assert.ok(first.patch.lines.some(({ line }) => line.includes('Days are exact enough')));
   assert.ok(second.patch.lines.some(({ line }) => line.includes('if days >= 7:')));
   const story = sectionOf(page, 'story');
-  assert.match(story, /Story of the night.*First try.*Refused.*Days are exact enough.*It deletes the weeks.*Second try.*Passed the checks.*if days &gt;= 7:/s);
+  assert.match(story, /Refused at the gate.*First try.*Refused.*Days are exact enough.*It deletes the weeks.*Second try.*Passed the checks.*if days &gt;= 7:/s);
   assert.doesNotMatch(story, /goes on top|Accepted/, 'the second try did not build on the first');
   assert.doesNotMatch(story, /added no test/, 'nobody had asked for tested lines');
   assert.match(story, /<\/div>\s*<\/div>\s*<p>Nobody has read this draft yet\.<\/p>/);
@@ -151,7 +151,7 @@ test('a night without such a flight has no story', (t) => {
   ];
   const { text, flights } = pageOf(t, without);
   assert.equal(storyOf(flights), null);
-  assert.doesNotMatch(text, /Story of the night/);
+  assert.doesNotMatch(text, /id="story"|class="tries"|First try/);
 });
 
 test('a flight that repaired a failing test tells the story rather than another one', (t) => {
