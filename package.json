@@ -15,6 +15,7 @@
     "nightdesk": "node nightdesk/index.mjs",
     "eval": "node eval/index.mjs",
     "results": "node results/index.mjs",
+    "whose": "node whose/index.mjs",
     "test": "node --test",
     "coverage": "node --test --experimental-test-coverage --test-coverage-exclude=test/** --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info",
     "precoverage": "node -e \"fs.mkdirSync('coverage',{recursive:true})\""

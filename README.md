@@ -29,6 +29,22 @@ draft pull requests to look at and one report that says what needs you. A person
 | Pull the plug | [Crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml), a kill at every step on GitHub's machines. Or [do it yourself](#pull-the-plug-yourself) | the badge above is live |
 | Demo video | | not there yet |
 
+## Try it on your own repository
+
+Whose fault are your red pull requests? In a clone of this repository, without a key or a setup ([more](whose/README.md)):
+
+    npm run whose -- owner/repo
+
+An example of what it prints, shortened:
+
+    Not their fault, 1. main fails in the same way: repair it there, once.
+      PR 44  Update the readme
+             build (3.8), build (3.9)
+
+    Broken by the pull request itself, 1.
+      PR 41  Fix the parser for dates without a year
+             lint. Also red on main: build (3.8), build (3.9)
+
 ## Pull the plug yourself
 
 You need git and Node 22.18 or later, but no account and no key. In PowerShell, write `npm.cmd` if `npm` is refused.
