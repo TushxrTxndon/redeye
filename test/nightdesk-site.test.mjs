@@ -120,6 +120,49 @@ test('see it opens the refused patch beside the rule that stopped it, as text', 
   assert.match(needsOf({ patch: `+${'x'.repeat(5999)}` }), /Only the first 6000 characters/);
 });
 
+/** What a reader sees before opening anything: the page without its folded parts and without the data of the replay. */
+function unfolded(page) {
+  let depth = 0;
+  return page.replace(/<script type="application\/json".*?<\/script>/s, '').split(/(?=<details)|(?<=<\/details>)/).filter((part) => {
+    const isOpen = depth === 0 && !part.startsWith('<details');
+    depth += Number(part.startsWith('<details')) - Number(part.endsWith('</details>'));
+    return isOpen;
+  }).join('');
+}
+
+const SAYS = 'The old test asks for the opposite.';
+const REASON = `Tirion changed nothing and says: "${SAYS}"`;
+const UNCHANGED = {
+  id: 'pr7-a', number: 7, status: 'diverted', why: `It broke. ${REASON}`,
+  repairs: [{ attempt: 1, state: 'completed', files: 0, lines: 0, refusedBy: 'Mechanic', reasons: [REASON], patch: '' }],
+};
+const boxOf = (page) => /<div class="refusal">.*?<\/div>\s*<\/div>/s.exec(sectionOf(page, 'needs'))[0];
+
+test('a repair that changed nothing gives its reason once outside the folded parts', (t) => {
+  const summary = { shift: { polls: 1 }, results: [UNCHANGED] };
+  const done = { at: '2026-12-22T20:00:00Z', agent: 'tower', event: 'flight-done', flight: 'pr7-a', status: 'diverted', why: UNCHANGED.why };
+  for (const log of ['', `${JSON.stringify(done)}\n`]) {
+    const { page } = siteOf(t, { summary, log });
+    assert.equal(unfolded(page).split(SAYS).length - 1, 1);
+    assert.match(unfolded(page), /Tirion changed nothing\. It says: &quot;The old test asks for the opposite\.&quot;<\/p>/);
+    assert.match(sectionOf(page, 'wrong'), /Repair 1 did not count: Tirion changed nothing\.</);
+    assert.match(sectionOf(page, 'replay'), /<span class="remark">[^<]*It broke\. Tirion changed nothing\.<\/span>/);
+    assert.match(page, /There is no patch, because nothing was changed\./);
+    assert.doesNotMatch(page, /Tried a repair|The record has no patch|second model/);
+    assert.equal(boxOf(page).split(SAYS).length - 1, 1);
+    if (log) assert.ok(/<ol class="log">.*?<\/ol>/s.exec(page)[0].includes(SAYS), 'the log keeps the whole reason');
+  }
+});
+
+test('the record is quoted beside a rule only when it says more', (t) => {
+  const boxFor = (reasons) => boxOf(siteOf(t, { summary: { shift: { polls: 1 }, results: [{ ...UNCHANGED, repairs: [{ attempt: 1, refusedBy: 'Inspector', reasons }] }] }, log: '' }).page);
+  assert.doesNotMatch(boxFor(['Still failing: adds.']), /In the record/);
+  assert.doesNotMatch(boxFor(['Still failing: adds.', 'No longer runs: b.']), /In the record/);
+  assert.match(boxFor(['Still failing: adds.', 'No longer runs: b.', 'Newly failing: c.']), /In the record.*Newly failing: c\./s);
+  assert.match(boxFor(['test/a.mjs: protected path']), /In the record.*test\/a\.mjs: protected path/s);
+  assert.doesNotMatch(boxFor(['The SonarQube gate failed.', 'new_coverage is 50, the threshold is 80']), /In plain words/);
+});
+
 test('a ground stop without a cause names the checks, and what nobody could decide stands apart', (t) => {
   const held = (number, name) => ({ id: `pr${number}-a`, number, status: 'holding', failedChecks: [name] });
   const results = [held(1, 'lint'), held(2, 'unit'), held(3, 'unit'), { id: 'pr4-a', number: 4, status: 'turbulence', verdict: 'flaky' }];

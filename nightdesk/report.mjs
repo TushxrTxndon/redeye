@@ -1,4 +1,4 @@
-import { decide, explainRefusal, handoverOf, isTrueOf, needsYou, newestOf, plainly, refusalOf } from '../src/decisions.mjs';
+import { decide, explainRefusal, handoverOf, isTrueOf, needsYou, newestOf, plainly, refusalOf, tellNothing } from '../src/decisions.mjs';
 import { repairChecks } from './checks.mjs';
 import { readPatch } from './diff.mjs';
 import { fieldText, signsOf } from './field.mjs';
@@ -36,11 +36,11 @@ function faultOf(verdict) {
   return { whose: 'Not decided.', how: 'The flight ended before there was a verdict.' };
 }
 
-function patchNote(patch, reasons) {
+function patchNote(patch, reasons, files) {
   if (patch.length >= PATCH_KEPT) return `Only the first ${PATCH_KEPT} characters were kept.`;
   if (patch) return '';
   if (reasons.some((reason) => reason.includes('looks like a credential'))) return 'The patch was not kept: it held what looks like a credential.';
-  return reasons.includes('empty diff') ? 'There is no patch: nothing was changed.' : 'The record has no patch.';
+  return files === 0 || reasons.some(tellNothing) ? 'There is no patch, because nothing was changed.' : 'The record has no patch.';
 }
 
 /** A refused repair for the eye: what was tried, line by line, and what stopped it. The patch is a stranger's text. */
@@ -50,14 +50,17 @@ function refusedPatch(repair) {
   const told = tellReasons(repair.reasons);
   const { tried, rule } = explainRefusal({ ...repair, reasons: told.reasons });
   return {
-    lines: patch ? readPatch(patch) : [], note: patchNote(patch, reasons), reasons, told, tried: sentence(`Tried ${tried}`),
+    lines: patch ? readPatch(patch) : [], note: patchNote(patch, reasons, repair.files), reasons, told, tried: tried && sentence(`Tried ${tried}`),
     rule: sentence(rule), by: clip(repair.refusedBy, 40),
   };
 }
 
+/** A reason for the lists of the page. What Tirion said about changing nothing stands with the flight itself. */
+const inShort = (reason) => (tellNothing(reason) ? 'Tirion changed nothing' : clip(reason, 900).replace(/\.$/, ''));
+
 function repairOf(repair, index, repairs, kept) {
   const told = tellReasons(repair.reasons);
-  const reasons = [CUT_OFF.get(repair.state), ...told.reasons.map((reason) => clip(reason, 900).replace(/\.$/, ''))].filter(Boolean);
+  const reasons = [CUT_OFF.get(repair.state), ...told.reasons.map(inShort)].filter(Boolean);
   const size = Number.isInteger(repair.files) && `${count(repair.files, 'file')}, ${count(Number(repair.lines) || 0, 'line')} changed`;
   const time = Number.isFinite(repair.seconds) && span(repair.seconds * 1000);
   const isKept = kept && index === repairs.length - 1 && reasons.length === 0;

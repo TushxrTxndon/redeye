@@ -4,15 +4,17 @@ import { html } from './text.mjs';
 /** The refused patch beside the rule that stopped it. With `isExact` it quotes SonarQube as the record does, otherwise in plain words. */
 export function refusalBox({ lines, note, reasons, told, tried, rule, by }, isExact) {
   const isPlain = told.isSonar && !isExact;
+  const said = isPlain ? told.reasons : reasons;
+  // Without `tried` nothing was changed, and the rule is the whole reason.
+  const saysMore = tried !== '' && said.some((reason) => !rule.includes(reason));
+  const findings = isPlain && findingList(told.findings);
   return html`<div class="refusal">
 <div class="patch"><p class="cap">What Tirion wrote</p>
 ${lines.length > 0 && patchLines(lines)}
 ${note && html`<p class="dim">${note}</p>`}</div>
 <div class="rule"><p class="cap">${by ? html`Stopped by the ${by}` : 'Stopped'}</p>
-<p>${tried}</p>
-<p class="loud">${rule}</p>
-<p class="cap">${isPlain ? 'In plain words' : 'In the record'}</p>
-${list(isPlain ? told.reasons : reasons)}${isPlain && findingList(told.findings)}</div>
+${tried && html`<p>${tried}</p>\n`}<p class="loud">${rule}</p>
+${(saysMore || findings) && html`<p class="cap">${isPlain ? 'In plain words' : 'In the record'}</p>\n`}${saysMore && list(said)}${findings}</div>
 </div>`;
 }
 

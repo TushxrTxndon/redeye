@@ -139,6 +139,21 @@ test('a refused repair tells the shortcut and the rule that stopped it', () => {
   assert.doesNotMatch(explainRefusal({}).rule, /undefined/);
 });
 
+test('a repair that changed nothing is told as that, with the words of Tirion or without', () => {
+  const lineFor = (reasons) => lineOf(1, 'diverted', { repairs: [repair({ files: 0, lines: 0, patch: '', refusedBy: 'Mechanic', reasons })] });
+  assert.equal(lineFor(['Tirion changed nothing and says: "The old test asks for the opposite."']), 'Tirion changed nothing. It says: "The old test asks for the opposite."');
+  assert.equal(lineFor(['Tirion changed nothing and says: "No idea"']), 'Tirion changed nothing. It says: "No idea".');
+  assert.equal(lineFor(['empty diff']), 'Tirion changed nothing. The record does not say why.');
+  // src/repairs.mjs keeps up to 400 characters of what Tirion said.
+  const long = `${'x'.repeat(399)}.`;
+  assert.equal(lineFor([`Tirion changed nothing and says: "${long}"`]), `Tirion changed nothing. It says: "${long}"`);
+});
+
+test('the Reviewer is called what it is, a separate review', () => {
+  const refusal = { repairs: [repair({ refusedBy: 'Reviewer', reasons: ['The Reviewer refused it: it special-cases the test.'] })] };
+  assert.match(lineOf(1, 'diverted', refusal), /^Tried a repair that a separate review called dishonest\. Stopped: /);
+});
+
 test('the other endings say no more than what is known', () => {
   assert.equal(night([flight(1, 'turbulence')]).actions[0].label, 'Watch');
   assert.match(lineOf(1, 'turbulence'), /two runs of the same commit differed/);

@@ -5,6 +5,7 @@ import { byCodeUnit } from './order.mjs';
 const MAX_PATH = 60;
 const MAX_PATHS = 2;
 const MAX_CALLED = 5;
+const MAX_QUOTED = 500; // src/repairs.mjs keeps up to 400 characters of what Tirion said, and puts a few words before them
 
 const distinct = (values) => [...new Set(values)];
 
@@ -69,12 +70,26 @@ const RULES = new Map([
 ]);
 const TRIED = {
   Inspector: 'a repair that the tests do not prove',
-  Reviewer: 'a repair that a second model called dishonest',
+  Reviewer: 'a repair that a separate review called dishonest',
   Dispatcher: 'a repair that SonarQube did not let through',
 };
 
-/** Why a repair was refused, as { tried, rule }. */
+const QUOTED = 'Tirion changed nothing and says: ';
+
+/** The reason of an attempt that changed nothing in plain words, or null for any other reason. */
+export function tellNothing(reason) {
+  const said = clip(reason, MAX_QUOTED);
+  if (said === 'empty diff') return 'Tirion changed nothing. The record does not say why.';
+  return said.startsWith(QUOTED) ? `Tirion changed nothing. It says: ${said.slice(QUOTED.length)}` : null;
+}
+
+/** A text without the words of Tirion, for a place beside the one that quotes them. */
+export const withoutQuote = (text) => text.replaceAll(/(Tirion changed nothing) and says: "[^"]*"?\.?/g, '$1.');
+
+/** Why a repair was refused, as { tried, rule }. `tried` is '' when nothing was changed, and `rule` then holds the whole reason. */
 export function explainRefusal({ reasons, refusedBy }) {
+  const nothing = listOf(reasons).length === 1 && tellNothing(reasons[0]);
+  if (nothing) return { tried: '', rule: nothing };
   const said = listOf(reasons).map((reason) => clip(reason));
   const [first = 'no reason was recorded'] = said;
   const colon = first.lastIndexOf(': ');
@@ -123,7 +138,7 @@ function divertedAs(result) {
   const refusal = refusalOf(result);
   if (!refusal) return ['Look', stoppedLine(result)];
   const { tried, rule } = explainRefusal(refusal);
-  return ['Decide', `Tried ${tried}. Stopped: ${sentence(rule)}`];
+  return ['Decide', `${tried && `Tried ${tried}. Stopped: `}${sentence(rule)}`];
 }
 
 // How each status is told, as [label, line]. A held flight has no action of its own: its ground stop speaks for the group.

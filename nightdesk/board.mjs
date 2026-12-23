@@ -1,3 +1,4 @@
+import { withoutQuote } from '../src/decisions.mjs';
 import { endsOf } from './field.mjs';
 import { link, section } from './parts.mjs';
 import { clock, heldBy, isCrowded, lengthOf, onBoard } from './replay.mjs';
@@ -25,7 +26,7 @@ const boardRow = (flight, attributes) => html`<tr role="row"${attributes}>
 <td role="cell" class="when"><span class="label">Booked </span>${flight.row ? clock(flight.row.since) : 'not in the log'}</td>
 <td role="cell" class="title">${flight.title}</td>
 <td role="cell" class="status">${flap(flight)}</td>
-<td role="cell" class="remarks"><span class="holder">${heldBy(flight.row)}</span> <span class="remark">${flight.row?.note || flight.told}</span></td>
+<td role="cell" class="remarks"><span class="holder">${heldBy(flight.row)}</span> <span class="remark">${withoutQuote(flight.row?.note || flight.told)}</span></td>
 </tr>
 `;
 
@@ -63,13 +64,13 @@ function momentLine({ at, flight, status, note, loud, quiet }, names) {
   ];
 }
 
-/** Only what the replay reads. Links stay in the page, where they were checked. */
+/** Only what the replay reads, with the notes as short as the board has them. Links stay in the page, where they were checked. */
 function replayData({ names, flights, moments }) {
   return {
     names: [...names],
     ends: endsOf(flights),
     moments: moments.map(({ at, cue, flight, status, tone, place, holder, note, caption, loud, quiet }) =>
-      ({ at, cue, flight, status, tone, place, holder, note, caption, loud, quiet })),
+      ({ at, cue, flight, status, tone, place, holder, note: withoutQuote(note), caption, loud, quiet })),
   };
 }
 
