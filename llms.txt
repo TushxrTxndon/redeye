@@ -1,0 +1,15 @@
+# Redeye
+
+> A night shift for red pull requests. It finds out whether a failure belongs to the pull request or to its base, has Tirion repair the real ones, and proves each repair with the tests and SonarQube. It opens drafts and never merges.
+
+Facts, each with its source. What is not proven yet is listed in docs/EVIDENCE.md.
+
+- [What it does and how to run it](README.md)
+- [Proof for each claim, and what is missing](docs/EVIDENCE.md)
+- [How Tirion built it and what SonarQube refused](docs/TIRION.md)
+- [What it may not do, with the test for each rule](docs/TRUST.md)
+- [The crew on Omega](src/README.md)
+- [Logs of the nights](runs)
+- [Live morning report](https://tushxrtxndon.github.io/redeye/)
+
+Checks without an account or a key: `npm run drill` (kill and restart), `npm run blackbox` (a night against public records), `npm run whose -- owner/repo` (whose fault is a red pull request).

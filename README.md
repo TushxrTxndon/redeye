@@ -1,26 +1,86 @@
+<div align="center">
+
 # Redeye
+
+**The night shift for red pull requests.**<br>
+It finds out whose fault each failure is, repairs the ones that are really broken, and has a report ready by morning.
 
 [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=TushxrTxndon_redeye&metric=alert_status)](https://sonarcloud.io/project/overview?id=TushxrTxndon_redeye)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=TushxrTxndon_redeye&metric=coverage)](https://sonarcloud.io/project/overview?id=TushxrTxndon_redeye)
 [![ci](https://github.com/TushxrTxndon/redeye/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TushxrTxndon/redeye/actions/workflows/ci.yml)
 [![crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml/badge.svg?branch=main)](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml)
 
-[![The morning report of a night with one pull request: an airfield at dawn. Plane 4 stands at the gate below the sign Repaired 1, and a sign says that one draft needs a review.](docs/report.png)](https://tushxrtxndon.github.io/redeye/)
+<a href="https://tushxrtxndon.github.io/redeye/"><img src="docs/night.gif" width="860" alt="The replay of a real shift with one pull request. Plane 4 is booked at night, rolls along the runway while its tests run and Tirion repairs it, and stands at the gate at dawn. The signs read: Repaired 1, one draft to review."></a>
+
+<sub>Not a mock-up: the replay of a real four-minute shift on 23 December 2026, drawn from [its log](runs/20261222-212554-3c49.jsonl). Quiet stretches are skipped.</sub>
+
+[**Open the morning report**](https://tushxrtxndon.github.io/redeye/) &nbsp;&nbsp; [**Try it on your repository**](#try-it-on-your-own-repository) &nbsp;&nbsp; [**Pull the plug**](#pull-the-plug-yourself) &nbsp;&nbsp; [**For judges**](docs/JUDGES.md)
+
+</div>
 
 **Every red pull request asks the same question: is it my change, or was it broken already?** Somebody has to find out before
 anybody can fix anything.
 
-Redeye does that overnight. It works through a repository's red pull requests, finds out whose fault each failure is, has
-Tirion repair the ones that are really broken, and proves each repair with the tests and SonarQube. In the morning there are
-draft pull requests to look at and one report that says what needs you. A person merges.
+Redeye does that overnight. It runs the tests of each red pull request twice and those of its base once. What the base breaks
+too is nobody's fault. What is really broken goes to Tirion, and the repair has to pass the tests and SonarQube. In the morning
+there are draft pull requests to look at and one report that says what needs you. A person merges.
 
 <!-- night:start -->
 
 <!-- night:end -->
 
-[Morning reports](https://tushxrtxndon.github.io/redeye/), where the night plays again · [For judges](docs/JUDGES.md) · [Evidence for each claim](docs/EVIDENCE.md) · [What it may not do](docs/TRUST.md) · [How Tirion built it](docs/TIRION.md)
+## One repair, from red to draft
 
-## Does it qualify?
+<img src="docs/flight.svg" width="100%" alt="An animated drawing of how a repair goes. A plane passes six stops: the Inspector, the Navigator, Tirion, the tests, SonarQube and the draft pull request. SonarQube refuses the first try, the plane goes round and passes the second time. A person merges.">
+
+<sub>A drawing of how it works, not a recording.</sub>
+
+By default a pull request gets at most two repair attempts. Each one ends with a verdict:
+
+| Verdict | Meaning |
+| --- | --- |
+| landed | Repaired. The fix is an open draft PR and its SonarQube gate passed |
+| cleared | Repaired and reviewed, but not published because publishing is off |
+| holding | The same failures are on the base branch, so this PR did not cause them |
+| turbulence | Flaky: no test failed in both runs |
+| diverted | A person must look. For example, no repair was good enough |
+
+If the author pushes a new commit or closes the PR meanwhile, the flight can end as `rebooked` instead.
+
+<details>
+<summary>The same as a diagram</summary>
+
+```mermaid
+flowchart LR
+  A[Inspector: whose fault?] --> N[Navigator: likely cause]
+  N --> M[Mechanic = Tirion: repair]
+  M --> P[Inspector: run the tests twice]
+  P --> R[Reviewer: honest repair?]
+  R --> D[Dispatcher: draft PR]
+  D --> G{SonarQube gate}
+  G -- passed --> L[landed]
+  M & P & R -- refused --> N
+  G -- refused --> N
+```
+
+</details>
+
+## What you can check
+
+Each claim, where its proof is, and how to check it without trusting us.
+
+| Judged on | Claim | Proof | Check it yourself |
+| --- | --- | --- | --- |
+| Tirion and SonarQube | Tirion wrote 81% of the added lines. SonarQube refused three of our own pull requests, and Tirion repaired the cause | [docs/TIRION.md](docs/TIRION.md) | `git log --grep Tirion-Session` |
+| Omega | Killed at any step, Redeye goes on and repeats no finished one | [Crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml), on GitHub's machines | `npm run drill` |
+| All three together | Omega ran a repair, Tirion wrote it, SonarQube passed it | [Draft pull request 28](https://github.com/TushxrTxndon/arrow-mirror/pull/28) | `npm run blackbox` |
+| Would a team leave it running? | It cannot merge, and it refuses repairs that cheat | [docs/TRUST.md](docs/TRUST.md), a test for each rule | `npm run whose -- owner/repo` |
+| The morning report | Every number is counted from the log | [The live report](https://tushxrtxndon.github.io/redeye/) | `npm run nightdesk` |
+
+What we have not proven yet is listed too: [docs/EVIDENCE.md](docs/EVIDENCE.md#what-we-have-not-shown-yet).
+
+<details>
+<summary><b>Does it qualify?</b> The hackathon's requirements, one by one</summary>
 
 | Requirement | Where to look | State |
 | --- | --- | --- |
@@ -30,6 +90,8 @@ draft pull requests to look at and one report that says what needs you. A person
 | 6 hours or more unattended, with a log in `runs/` | [runs/](runs) | to be recorded on 23 December 2026 |
 | Pull the plug | [Crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml), a kill at every step on GitHub's machines. Or [do it yourself](#pull-the-plug-yourself) | the badge above is live |
 | Demo video | | not there yet |
+
+</details>
 
 ## Try it on your own repository
 
@@ -66,6 +128,9 @@ experiment to bother its maintainers, so the pull requests are copied to [a mirr
 Each one there is a real, unmerged pull request to arrow, applied to arrow's current code and labelled as a copy. The bugs in
 them are their authors' own. We planted none.
 
+<details>
+<summary><b>The first repair, step by step</b>: four minutes from red to a draft</summary>
+
 The first one that Redeye repaired and published took four minutes on 23 December 2026:
 
 1. The Inspector ran the tests of [pull request 4](https://github.com/TushxrTxndon/arrow-mirror/pull/4) twice and those of
@@ -76,32 +141,7 @@ The first one that Redeye repaired and published took four minutes on 23 Decembe
 5. The Dispatcher opened [a draft](https://github.com/TushxrTxndon/arrow-mirror/pull/28), waited for SonarQube's gate and
    GitHub's checks on that very commit, and then left one comment on the original.
 
-## How a night goes
-
-```mermaid
-flowchart LR
-  A[Inspector: whose fault?] --> N[Navigator: likely cause]
-  N --> M[Mechanic = Tirion: repair]
-  M --> P[Inspector: run the tests twice]
-  P --> R[Reviewer: honest repair?]
-  R --> D[Dispatcher: draft PR]
-  D --> G{SonarQube gate}
-  G -- passed --> L[landed]
-  M & P & R -- refused --> N
-  G -- refused --> N
-```
-
-By default a pull request gets at most two repair attempts. Each one ends with a verdict:
-
-| Verdict | Meaning |
-| --- | --- |
-| landed | Repaired. The fix is an open draft PR and its SonarQube gate passed |
-| cleared | Repaired and reviewed, but not published because publishing is off |
-| holding | The same failures are on the base branch, so this PR did not cause them |
-| turbulence | Flaky: no test failed in both runs |
-| diverted | A person must look. For example, no repair was good enough |
-
-If the author pushes a new commit or closes the PR meanwhile, the flight can end as `rebooked` instead.
+</details>
 
 ## How Tirion, SonarQube and Omega work together
 
@@ -138,6 +178,9 @@ conditions and findings become the next work order for Tirion. "No answer" is ne
 
 ## Set it up
 
+<details>
+<summary><b>Five steps to your own night shift</b></summary>
+
 You need Node 22.18 or later, git, `gh` signed in (`gh auth login`), Docker running, and Tirion installed and signed in.
 
 1. In a clone of this repository, run `npm ci --ignore-scripts`.
@@ -154,16 +197,26 @@ You need Node 22.18 or later, git, `gh` signed in (`gh auth login`), Docker runn
 
 If Redeye dies at night, `npm run night` starts it again, and it goes on after the last saved step. `npm run night -- --plug 3` also kills it three times on purpose, at moments it writes down first.
 
-## Other commands
+</details>
 
-- `npm run blackbox` checks a recorded night against the public records of GitHub and SonarQube.
-- `npm run eval` scores a recorded night against the answer key.
-- `npm run nightdesk` builds the report site in `site/` from the nights in `runs/`.
-- `npm run results` prints the result of a recorded night as Markdown, and `npm run results -- --write` puts it into this file.
+## Find your way around
+
+| Folder | What is in it | Command |
+| --- | --- | --- |
+| [src/](src) | The crew: Inspector, Navigator, Mechanic, Reviewer, Dispatcher, and the tower that runs the night | `node src/index.mjs doctor` |
+| [watchman/](watchman) | Starts Redeye again when it dies, and kills it on purpose if you ask | `npm run night` |
+| [nightdesk/](nightdesk) | Builds the morning report from `runs/` | `npm run nightdesk` |
+| [whose/](whose) | Whose fault is it, for any public repository | `npm run whose -- owner/repo` |
+| [drill/](drill) | The crash test for everybody | `npm run drill` |
+| [blackbox/](blackbox) | Checks a night against the public records of GitHub and SonarQube | `npm run blackbox` |
+| [eval/](eval) | Scores a night against an answer key | `npm run eval` |
+| [results/](results) | Puts a night's result into this README | `npm run results` |
+| [recipes/](recipes) | Lets Redeye repair lint and formatting failures too | |
+| [runs/](runs) | The logs of the nights, as they were written | |
 
 ## How it was built
 
-Tirion wrote 48 commits, which hold 81% of the lines of code and tests that were added up to 23 December 2026. 35 of them name the
+Tirion wrote 49 commits, which hold 81% of the lines of code and tests that were added up to 23 December 2026. 36 of them name the
 Tirion session that wrote them: `git log --grep Tirion-Session`. Claude Code planned, wrote the work orders, reviewed, tested and
 committed. SonarQube Cloud checks every pull request and every push to `main`. What it refused, and
 how Tirion repaired it, is in [docs/TIRION.md](docs/TIRION.md). What we would tell the makers of the three tools is in

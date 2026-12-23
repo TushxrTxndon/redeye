@@ -69,6 +69,7 @@ Commits that carry a `Tirion-Session` line, newest last. List them yourself: `gi
 | [452ed19](https://github.com/TushxrTxndon/redeye/commit/452ed19) | nightdesk: pass the index on purpose, not because map does | `sess_6ba90ccb2775238e` |
 | [74ed6f8](https://github.com/TushxrTxndon/redeye/commit/74ed6f8) | results: the night's result as Markdown, straight from its files | `sess_16f8999955fcf193` |
 | [f4ea6f2](https://github.com/TushxrTxndon/redeye/commit/f4ea6f2) | whose: ask about the red pull requests of any public repository | `sess_8e0bc13dc2d352ac`, `sess_8157e7ff7695b7df` |
+| [8c553af](https://github.com/TushxrTxndon/redeye/commit/8c553af) | docs: an animated drawing of how a repair goes | `sess_4cdca2e48f9fb3d2` |
 
 Earlier commits say "Written by Tirion" without a session. For some of them we still have the ids from Tirion's own result files:
 
