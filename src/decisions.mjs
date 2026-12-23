@@ -137,12 +137,20 @@ export function newTestNote({ fix }) {
   return path && `Tirion added the test file ${path}, because SonarQube asked for more coverage.`;
 }
 
+const lacksCoverage = ({ gate }) => gate?.state === 'failed' && listOf(gate.conditions).some((condition) => condition?.metric === 'new_coverage');
+
+/** That a green gate proves little when an earlier try lacked coverage and no test was added, as one sentence, or ''. */
+export function untestedNote({ fix, repairs }) {
+  if (fix?.newTest || !repairsOf({ repairs }).some(lacksCoverage)) return '';
+  return 'SonarQube refused an earlier try for too little coverage, and this one passed without a new test. Check that the changed lines are tested.';
+}
+
 function landedLine(result) {
   const { fix, gate } = result;
   const draft = fix?.number ? `Draft #${clip(fix.number, 12)}` : 'A draft';
   const told = [
     `${draft} is up for review: ${changeOf(result)}.`, layoutNote(result), newTestNote(result), testsSay(result),
-    `SonarQube gate ${clip(gate?.state, 20) || 'not checked'}.`,
+    `SonarQube gate ${clip(gate?.state, 20) || 'not checked'}.`, untestedNote(result),
   ];
   return told.filter(Boolean).join(' ');
 }

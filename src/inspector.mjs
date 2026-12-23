@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { clip as cut, sentence } from '../nightdesk/text.mjs';
 import { readJson, writeAtomic } from './files.mjs';
 import { end, go, refuse, remote } from './flight.mjs';
 import { parseDiff } from './guards.mjs';
@@ -8,6 +9,8 @@ import { judge, proves } from './verdict.mjs';
 
 const MAX_MESSAGES = 20;
 const MAX_PATHS = 100;
+const MAX_NOTES = 5;
+const MAX_QUOTE = 110; // so that a report, which cuts a reason at 300 characters, still shows both errors
 const SONAR_CHECK = /sonar/i;
 const CLEAN = { ran: 0, failed: [], passed: [], messages: {}, error: null };
 // Goes up when saved test results get another form, so that older ones are not used. 2: with the passed tests.
@@ -20,6 +23,35 @@ const NOT_FAILED = {
 const NO_VERDICT = 'SonarQube gave no verdict on this commit.';
 const NO_PROBLEM = 'The SonarQube check is red, but SonarQube names no problem.';
 const FATES = { inherited: 'holding', flaky: 'turbulence', 'cannot-run': 'diverted' };
+
+const UNCHECKED = 'Only the names match; the cause was not checked.';
+// Notes that a job gives for any error.
+const SAY_NOTHING = [
+  /^(?:error: )?(?:the )?(?:process|command|script)(?: '[^']*')? (?:completed|failed|exited) with (?:exit )?(?:code|status) \d+\.?$/i,
+  /^(?:error: )?the (?:operation|job|run|strategy configuration) was cancell?ed\b/i,
+  /^(?:error|failed|failure)?[.!:]?$/i,
+];
+// What differs from run to run, and what takes its place when two notes are compared.
+const PLACES = [
+  [/(?<![\w.-])(?:\/private|\/var)?\/tmp\/[^\s/:'"),;\]]+(?:\/pytest-\d+)?/g, '<folder>'],
+  [/\/var\/folders\/[^\s/]+\/[^\s/]+\/T\/[^\s/:'"),;\]]+/g, '<folder>'],
+  [/[\\/]_temp[\\/]{1,2}[^\s\\/:'"),;\]]+/g, '<folder>'],
+  [/[\\/]Local[\\/]{1,2}Temp[\\/]{1,2}[^\s\\/:'"),;\]]+/gi, '<folder>'],
+  [/\bat 0x[0-9a-f]+/gi, '<address>'],
+];
+const MOMENTS = [
+  [/\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}[\d:.,]*(?:Z|[+-]\d{2}:?\d{2})?/g, '<time>'],
+  [/\b\d{1,2}:\d{2}:\d{2}(?:[.,]\d+)?\b/g, '<time>'],
+  [/(?<=^|[\s([=:,~]|\d[hm])\d+(?:\.\d+)?\s?(?:[mnu]?s|[hm])(?![a-z])/gi, '<duration>'],
+  [/\b\d+(?:\.\d+)? (?:hour|min(?:ute)?|(?:milli)?sec(?:ond)?)s?\b/gi, '<duration>'],
+  [/\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi, '<id>'],
+  // A commit, whole or short: letters and digits, so that neither a number nor a word is taken for one.
+  [/\b(?=\d*[a-f])(?=[a-f]*\d)[0-9a-f]{7,64}\b/gi, '<commit>'],
+  [/(?<![\w.])\d{8,}\b/g, '<id>'],
+  [/\b(?:pid|id)[ #:=]{1,3}\d+\b/gi, '<id>'],
+];
+// In such a note a time or a number can be the very value that is wrong.
+const COMPARES = /[=!]=|\b(?:expected|actual|assert|got|received|should be|to be|to equal|to match|not equal)\b/i;
 
 const messagesOf = (run, failures) =>
   Object.fromEntries(failures.slice(0, MAX_MESSAGES).map((id) => [id, clip(run.messages[id], 1000)]));
@@ -43,17 +75,49 @@ function reasonsAgainst({ proven, turn, newTest, ...runs }) {
 /** What the flight's file keeps of a run. The passed tests can be thousands, so they stay out of it. */
 const withoutPassed = ({ ran, failed, messages, error }) => ({ ran, failed, messages, error });
 
+const isTelling = ({ whole }) => !SAY_NOTHING.some((pattern) => pattern.test(whole));
+
+/** A note without what differs from run to run. */
+function essenceOf({ whole, where }) {
+  const passing = COMPARES.test(whole) ? PLACES : [...PLACES, ...MOMENTS];
+  return passing.reduce((text, [pattern, word]) => text.replaceAll(pattern, word), `${where} ${whole}`);
+}
+
+/**
+ * Compares what one job says on the pull request and on the base. `cause` is what both say, or null when that is not known.
+ * With `here` and `there` it is another error.
+ */
+function compareNotes(ours = [], theirs = []) {
+  const mine = ours.filter(isTelling);
+  const known = new Map(theirs.filter(isTelling).map((note) => [essenceOf(note), note]));
+  if (mine.length === 0 || known.size === 0) return { cause: null };
+  const other = mine.find((note) => !known.has(essenceOf(note)));
+  if (other) return { cause: null, here: other, there: known.values().next().value };
+  return { cause: known.get(essenceOf(mine[0])).line };
+}
+
+/** Why checks that are red on the base too are held. A job without a cause was compared by its name only. */
+function causeOf(jobs) {
+  const cause = jobs.find((job) => job.cause)?.cause;
+  if (!cause) return UNCHECKED;
+  const unchecked = jobs.filter((job) => !job.cause).map(({ name }) => name);
+  return unchecked.length > 0 ? `${nameSome(unchecked)}: ${UNCHECKED} For the others GitHub says: ${cause}` : `GitHub says: ${cause}`;
+}
+
 /**
  * Finds out what is broken and who broke it, and later proves the repair. `imageId` names the Docker image that the
  * tests run in: what an older image said about a base is not used again.
  */
-export function createInspector({ config, stateDir, imageId = null, log, git, github, sonar, runTests }) {
+export function createInspector({ config, scrub, stateDir, imageId = null, log, git, github, sonar, runTests }) {
   const { base: baseBranch, test, junit, sandbox, image } = config.target;
   const recipe = JSON.stringify([RESULTS_VERSION, test, junit, sandbox, image, imageId]);
 
   async function testCommit(name, sha) {
     return runTests(await git.checkout(name, sha));
   }
+
+  // What the jobs of a commit of the base say, by commit and then by name, so that a night asks for it once.
+  const baseNotes = new Map();
 
   const evidenceOf = ({ id }) => join(stateDir, 'evidence', `${id}-head.json`);
 
@@ -138,14 +202,46 @@ export function createInspector({ config, stateDir, imageId = null, log, git, gi
     return go(file, 'brief', known);
   }
 
-  /** Why the same checks are red on the base. The flight holds without it too, so a failure costs only the cause. */
-  async function notesOn(sha, { id, failedChecks }) {
+  /** Why these checks are red on `sha`, by name. The flight holds without it too, so a failure costs only the cause. */
+  async function notesOn(sha, names, id) {
     try {
-      return await github.failureNotes({ sha, names: failedChecks });
+      return await github.failureNotes({ sha, names });
     } catch (error) {
       log('inspector', 'notes-failed', { flight: id, error });
-      return [];
+      return new Map();
     }
+  }
+
+  /** The same for the base. What could not be read is not kept, so the next flight asks again. */
+  async function notesOnBase(tip, { id, failedChecks }) {
+    const known = baseNotes.get(tip) ?? new Map();
+    const missing = failedChecks.filter((name) => !known.has(name));
+    const found = missing.length > 0 ? await notesOn(tip, missing, id) : [];
+    const all = new Map([...known, ...found]);
+    baseNotes.set(tip, all);
+    return all;
+  }
+
+  /** Both errors of the first job that fails here for another reason than on the base. */
+  function anotherReason([{ name, here, there }, ...others]) {
+    // Their first lines can be the same.
+    const part = ['line', 'whole', 'where'].find((key) => here[key] !== there[key]);
+    const [ours, theirs] = [here, there].map((note) => sentence(cut(scrub(note[part]), MAX_QUOTE)));
+    const more = others.length > 0 ? ` For another reason too: ${nameSome(others.map((job) => job.name))}.` : '';
+    return `${name} is red on ${baseBranch} too, but for another reason. Here: ${ours} On ${baseBranch}: ${theirs}${more}`;
+  }
+
+  /** All red checks are red on the base too. That clears the pull request only when no job has an error of its own. */
+  async function sameChecks(file, tip) {
+    const { id, sha, failedChecks } = file.flight;
+    const theirs = await notesOnBase(tip, file.flight);
+    const ours = await notesOn(sha, failedChecks, id);
+    const jobs = failedChecks.map((name) => ({ name, ...compareNotes(ours.get(name), theirs.get(name)) }));
+    const others = jobs.filter(({ here }) => here);
+    if (others.length > 0) return end(file, 'diverted', anotherReason(others), { verdict: 'green' });
+    const lines = failedChecks.flatMap((name) => theirs.get(name) ?? []).map(({ line }) => line);
+    const why = `Not this pull request. The same checks are red on ${baseBranch}: ${failedChecks.join(', ')}. ${causeOf(jobs)}`;
+    return end(file, 'holding', why, { verdict: 'inherited', base: tip, notes: [...new Set(lines)].slice(0, MAX_NOTES) });
   }
 
   /** Our run is green and GitHub is red. */
@@ -154,12 +250,7 @@ export function createInspector({ config, stateDir, imageId = null, log, git, gi
     const tip = await remote('GitHub', () => github.baseTip());
     const { failed } = await remote('GitHub', () => github.checksFor(tip));
     const own = failedChecks.filter((name) => !failed.includes(name));
-    if (own.length === 0) {
-      const notes = await notesOn(tip, file.flight);
-      const cause = notes.length > 0 ? `GitHub says: ${notes[0]}` : 'Only the names match; the cause was not checked.';
-      const why = `Not this pull request. The same checks are red on ${baseBranch}: ${failedChecks.join(', ')}. ${cause}`;
-      return end(file, 'holding', why, { verdict: 'inherited', base: tip, notes });
-    }
+    if (own.length === 0) return sameChecks(file, tip);
     const others = config.sonar.project ? own.filter((name) => !SONAR_CHECK.test(name)) : own;
     if (others.length === 0) return sonarOnly(file);
     const unexplained = `The tests pass here, so the failure of ${others.join(', ')} could not be reproduced.`;

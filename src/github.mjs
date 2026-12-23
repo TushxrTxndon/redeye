@@ -7,7 +7,6 @@ const MARKER = /^[\w.:-]+$/;
 const RED_CONCLUSIONS = new Set(['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED']);
 const RED_STATES = new Set(['FAILURE', 'ERROR']);
 const PENDING_STATES = new Set(['PENDING', 'EXPECTED']);
-const MAX_NOTES = 5;
 const MAX_NOTE = 500;
 const PR_FIELDS = 'number,title,url,author,headRefName,headRefOid,isDraft,isCrossRepository,statusCheckRollup';
 
@@ -33,9 +32,34 @@ function isPending(check) {
   return isContext(check) ? PENDING_STATES.has(upper(check.state)) : upper(check.status) !== 'COMPLETED';
 }
 
+const nameOf = (check) => (isContext(check) ? check.context : check.name);
+const outcomeOf = (check) => (isContext(check) ? check.state : check.conclusion);
+
 function namesOf(checks) {
-  const names = checks.map((check) => (isContext(check) ? check.context : check.name));
-  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+  return [...new Set(checks.map(nameOf))].sort((a, b) => a.localeCompare(b));
+}
+
+/** The checks of two apps are two checks, also under one name. */
+const kindOf = (check) => JSON.stringify([isContext(check), check.app?.id ?? null, nameOf(check)]);
+
+/** Whether `a` is a later run than `b`. Without two different starts the higher id tells. */
+function isLater(a, b) {
+  const [start, other] = [a, b].map((check) => Date.parse(check.started_at ?? check.created_at));
+  return start > other || start < other ? start > other : a.id > b.id;
+}
+
+/** Of several runs of one check only the newest, as far as GitHub's answer shows which one that is. */
+function newestOf(checks) {
+  const kinds = [...Map.groupBy(checks, kindOf).values()];
+  return kinds.flatMap((runs) => runs.filter((one) => !runs.some((other) => isLater(other, one))));
+}
+
+/** Which checks gave a result, and which ended without one, such as a job that was cancelled or skipped. */
+function resultsOf(checks) {
+  const answered = namesOf(checks.filter((check) => isRed(check) || upper(outcomeOf(check)) === 'SUCCESS'));
+  const ended = checks.filter((check) => !isPending(check) && !answered.includes(nameOf(check)));
+  const outcomes = new Map(ended.map((check) => [nameOf(check), String(outcomeOf(check) ?? '').toLowerCase()]));
+  return { answered, silent: namesOf(ended).map((name) => ({ name, outcome: outcomes.get(name) })) };
 }
 
 const redNames = (checks) => namesOf(checks.filter(isRed));
@@ -65,12 +89,17 @@ function checkState(checks) {
   return checks.some(isRed) ? 'failed' : 'passed';
 }
 
-/** What a job said went wrong. Anyone who can change a workflow can write this text, so it is cut to one short line. */
-function noteIn({ annotation_level: level, message }) {
-  if (level !== 'failure') return '';
+/**
+ * What a job said went wrong. Anyone who can change a workflow can write this text, so `line`, which is shown, is cut to one
+ * short line. `whole` and `where` are for comparing it with another note.
+ */
+function toNote({ message, title, path }) {
   const [first] = String(message ?? '').trim().split(/[\r\n]/);
-  return oneLine(first, MAX_NOTE);
+  return { line: oneLine(first, MAX_NOTE), whole: oneLine(message), where: oneLine(`${title ?? ''} ${path ?? ''}`) };
 }
+
+const notesIn = (annotations) =>
+  annotations.filter(({ annotation_level: level }) => level === 'failure').map(toNote).filter(({ line }) => line !== '');
 
 const normalise = (text) => text.replaceAll('\r\n', '\n').trimEnd();
 
@@ -137,34 +166,33 @@ export function createGithub({ repo, base, run, sleep = delay, now = Date.now })
   async function checksFor(sha) {
     const runs = await runsOf(sha);
     const statuses = (await pages(`commits/${sha}/status`)).flatMap((page) => page.statuses);
-    const checks = [...runs, ...statuses];
-    return { state: checkState(checks), failed: redNames(checks), names: namesOf(checks) };
+    const checks = newestOf([...runs, ...statuses]);
+    return { state: checkState(checks), failed: redNames(checks), names: namesOf(checks), ...resultsOf(checks) };
   }
 
   /** Waits until every check of `sha` has finished, and each one that is `expected` is among them. */
   async function waitForChecks({ sha, expected, timeoutMs = 900_000, everyMs = 15_000 }) {
     const deadline = now() + timeoutMs;
     for (;;) {
-      const { state, failed, names } = await checksFor(sha);
+      const { state, failed, names, silent } = await checksFor(sha);
       const isSettled = state === 'passed' || state === 'failed';
-      if (isSettled && expected.every((name) => names.includes(name))) return { state, failed };
+      if (isSettled && expected.every((name) => names.includes(name))) return { state, failed, silent };
       const left = deadline - now();
       if (left <= 0) return { state: 'timeout', failed };
       await sleep(Math.min(everyMs, left));
     }
   }
 
-  /** Why the red jobs with these names failed on `sha`, in GitHub's words. A commit status has no such notes. */
+  /** Why the red jobs with these names failed on `sha`, in GitHub's words, as a Map by name. A commit status has no such notes. */
   async function failureNotes({ sha, names }) {
-    const red = (await runsOf(sha)).filter(isRed);
-    const notes = new Set();
+    const red = newestOf((await runsOf(sha)).filter(isRed));
+    const notes = new Map(names.map((name) => [name, []]));
     // In the order of the names, because GitHub lists the jobs in another order each time.
-    for (const { id } of names.flatMap((name) => red.filter((job) => job.name === name))) {
-      if (notes.size >= MAX_NOTES) break;
+    for (const { id, name } of names.flatMap((wanted) => red.filter((job) => job.name === wanted))) {
       const annotations = (await pages(`check-runs/${id}/annotations`)).flat();
-      annotations.map(noteIn).filter(Boolean).forEach((note) => notes.add(note));
+      notes.set(name, [...notes.get(name), ...notesIn(annotations)]);
     }
-    return [...notes].slice(0, MAX_NOTES);
+    return notes;
   }
 
   /** The commit at the tip of the base branch. */
@@ -174,12 +202,22 @@ export function createGithub({ repo, base, run, sleep = delay, now = Date.now })
     return sha;
   }
 
+  async function view(number, fields) {
+    ensure(Number.isInteger(number) && number > 0, `number must be a positive integer, got ${number}`);
+    return ghJson(['pr', 'view', String(number), '--repo', repo, '--json', fields]);
+  }
+
   /** Whether the PR is still open with `sha` as its head, so that a fix for `sha` is still wanted. */
   async function isCurrent({ number, sha }) {
-    ensure(Number.isInteger(number) && number > 0, `number must be a positive integer, got ${number}`);
-    const pr = await ghJson(['pr', 'view', String(number), '--repo', repo, '--json', 'state,headRefOid']);
+    const pr = await view(number, 'state,headRefOid');
     return pr.state === 'OPEN' && pr.headRefOid === sha;
   }
 
-  return { listFlights, openFix, commentOnce, checksFor, waitForChecks, failureNotes, baseTip, isCurrent };
+  /** Whether the fix PR is still what was checked: an open draft on our base branch with `sha` as its head. */
+  async function isUntouched({ number, sha }) {
+    const pr = await view(number, 'state,isDraft,baseRefName,headRefOid');
+    return pr.state === 'OPEN' && pr.isDraft && pr.baseRefName === base && pr.headRefOid === sha;
+  }
+
+  return { listFlights, openFix, commentOnce, checksFor, waitForChecks, failureNotes, baseTip, isCurrent, isUntouched };
 }

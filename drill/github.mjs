@@ -40,7 +40,12 @@ function createPr(root, flag, body) {
   return `${urlOf(pr)}\n`;
 }
 
-const viewPr = (root, number) => JSON.stringify(describePr(readGithub(root).prs.find((pr) => pr.number === Number(number))));
+/** The head of a pull request that Redeye opened is the tip of its branch. */
+async function viewPr(root, number) {
+  const pr = readGithub(root).prs.find((known) => known.number === Number(number));
+  const headRefOid = pr.headRefOid ?? JSON.parse(await tipOf(root, pr.headRefName)).sha;
+  return JSON.stringify(describePr({ ...pr, headRefOid }));
+}
 
 function addComment(root, pr, body) {
   const data = readGithub(root);

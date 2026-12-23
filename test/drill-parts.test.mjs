@@ -48,8 +48,8 @@ test('the GitHub on disk answers everything the real client asks', async (t) => 
   const [flight, ...others] = await github.listFlights();
   assert.deepEqual([flight.id, flight.failedChecks, others], ['pr7-aaaaaaaa', ['unit tests'], []]);
   assert.equal(await github.isCurrent(flight), true);
-  assert.deepEqual(await github.checksFor(SHA), { state: 'failed', failed: ['unit tests'], names: ['unit tests'] });
-  assert.deepEqual(await github.waitForChecks({ sha: 'f'.repeat(40), expected: ['unit tests'] }), { state: 'passed', failed: [] });
+  assert.deepEqual(await github.checksFor(SHA), { state: 'failed', failed: ['unit tests'], names: ['unit tests'], answered: ['unit tests'], silent: [] });
+  assert.deepEqual(await github.waitForChecks({ sha: 'f'.repeat(40), expected: ['unit tests'] }), { state: 'passed', failed: [], silent: [] });
 
   const fix = { branch: 'redeye/pr7', title: 'Repair', body: 'Done.' };
   const first = await github.openFix(fix);
@@ -61,6 +61,11 @@ test('the GitHub on disk answers everything the real client asks', async (t) => 
   assert.deepEqual([prs.length, comments.length], [2, 1]);
   assert.match(comments[0].body, /two$/);
   assert.equal((await github.listFlights()).length, 1);
+
+  const pushed = 'f'.repeat(40);
+  writeGithub(root, { prs: prs.map((pr) => ({ headRefOid: pushed, ...pr })), comments });
+  assert.equal(await github.isUntouched({ number: first.number, sha: pushed }), true);
+  assert.equal(await github.isUntouched({ number: first.number, sha: SHA }), false);
 });
 
 test('the GitHub on disk does not prevent a second PR, and refuses what it does not know', async (t) => {

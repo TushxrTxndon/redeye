@@ -1,9 +1,12 @@
 import { resolve } from 'node:path';
 import { end, go, noteRepair, refuse, remote } from './flight.mjs';
-import { describeCondition, describeIssue, fixPullRequest, landedComment, MAX_ISSUES, nameSome, readReview } from './orders.mjs';
+import { describeCondition, describeIssue, fixPullRequest, landedComment, MAX_ISSUES, nameSome, oneLine, readReview } from './orders.mjs';
 import { addedTest } from './repairs.mjs';
 
 const MOVED_ON = 'The author pushed a new commit or closed the PR.';
+const CHANGED = 'Somebody changed the fix PR after it was checked, so Redeye does not recommend it.';
+// How a check of GitHub can end without a result.
+const FATES = new Map([['cancelled', 'was cancelled'], ['skipped', 'was skipped'], ['neutral', 'ended neutral'], ['stale', 'went stale']]);
 
 const isCoverage = ({ metric }) => metric === 'new_coverage';
 
@@ -31,6 +34,13 @@ function blameForCoverage(conditions, share, mayAddTest) {
     return { reason, isFinal: false };
   }
   return null;
+}
+
+/** Why checks that ended without a result on the fix do not count as passed. */
+function nothingVouches(silent) {
+  const told = nameSome(silent, 5, ({ name, outcome }) => `${oneLine(name, 200)} ${FATES.get(outcome) ?? 'gave no result'}`);
+  if (silent.length === 1) return `GitHub's check ${told} on the fix, so nothing vouches for it.`;
+  return `GitHub's checks gave no result on the fix, so nothing vouches for it: ${told}.`;
 }
 
 /** Applies the Reviewer's answer and publishes what it approved. Text is scrubbed before it is cut, or half a secret could slip through. */
@@ -77,7 +87,8 @@ export function createDispatcher({ config, scrub, git, github, sonar, effects })
   /** The file with the tested share of the author's own pull request. It is asked for once, and kept also when nobody knows it. */
   async function withCoverage(file, conditions) {
     if (file.coverageBefore || !conditions.some(isCoverage)) return file;
-    return { ...file, coverageBefore: { share: await sonar.coverage({ pullRequest: file.flight.number }) } };
+    const { number, sha } = file.flight;
+    return { ...file, coverageBefore: { share: await sonar.coverage({ pullRequest: number, sha }) } };
   }
 
   async function refusedByGate(judged, conditions, findings) {
@@ -112,25 +123,31 @@ export function createDispatcher({ config, scrub, git, github, sonar, effects })
     return failed;
   }
 
-  /** Waits for GitHub's own checks of the fix. Only what is red on the base too may be red there. */
+  /**
+   * Waits for GitHub's own checks of the fix. Only what is red on the base too may be red there, and what gave the author a
+   * result has to give one here too.
+   */
   async function verify(file) {
     const { flight, fix } = file;
-    const { names: expected } = await remote('GitHub', () => github.checksFor(flight.sha));
-    const { state, failed } = await remote('GitHub', () => github.waitForChecks({ sha: fix.sha, expected }));
+    const { names: expected, answered } = await remote('GitHub', () => github.checksFor(flight.sha));
+    const { state, failed, silent } = await remote('GitHub', () => github.waitForChecks({ sha: fix.sha, expected }));
     if (state === 'timeout') return end(file, 'diverted', "GitHub's checks gave no verdict in time.");
     const inherited = failed.length > 0 ? await redOnBase() : [];
     const own = failed.filter((name) => !inherited.includes(name));
     if (own.length > 0) {
       return refuse(file, 'Dispatcher', [`GitHub's checks are red on the fix, but not on the base: ${nameSome(scrub(own))}.`]);
     }
-    const known = { ci: { sha: fix.sha, alsoRedOnBase: failed } };
-    // The gate and the checks take minutes, in which the author can go on working.
-    return await isWanted(flight) ? go(file, 'comment', known) : end(file, 'rebooked', MOVED_ON, known);
+    const lost = silent.filter(({ name }) => answered.includes(name));
+    if (lost.length > 0) return end(file, 'diverted', nothingVouches(scrub(lost)));
+    return go(file, 'comment', { ci: { sha: fix.sha, alsoRedOnBase: failed } });
   }
 
   async function comment(file) {
-    const { flight, repairs, stillRed, stillFound, ci } = file;
+    const { flight, fix, repairs, stillRed, stillFound, ci } = file;
     const { id, number } = flight;
+    // The gate and the checks take minutes, and a kill can add hours, in which people go on working.
+    if (!await isWanted(flight)) return end(file, 'rebooked', MOVED_ON);
+    if (!await remote('GitHub', () => github.isUntouched(fix))) return end(file, 'diverted', CHANGED);
     const body = landedComment({ ...file, ...scrub({ stillRed, stillFound, ci }) });
     const url = await remote('GitHub', () => github.commentOnce({ number, marker: id, body }));
     effects.note({ flight, stage: 'comment', payload: { attempt: repairs.length, url } });
