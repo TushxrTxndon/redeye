@@ -5,6 +5,8 @@
 [![ci](https://github.com/TushxrTxndon/redeye/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TushxrTxndon/redeye/actions/workflows/ci.yml)
 [![crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml/badge.svg?branch=main)](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml)
 
+[![The morning report of a night with one pull request: an airfield at dawn. Plane 4 stands at the gate below the sign Repaired 1, and a sign says that one draft needs a review.](docs/report.png)](https://tushxrtxndon.github.io/redeye/)
+
 **Every red pull request asks the same question: is it my change, or was it broken already?** Somebody has to find out before
 anybody can fix anything.
 
@@ -12,7 +14,7 @@ Redeye does that overnight. It works through a repository's red pull requests, f
 Tirion repair the ones that are really broken, and proves each repair with the tests and SonarQube. In the morning there are
 draft pull requests to look at and one report that says what needs you. A person merges.
 
-[Morning reports](https://tushxrtxndon.github.io/redeye/) · [For judges](docs/JUDGES.md) · [Evidence for each claim](docs/EVIDENCE.md) · [What it may not do](docs/TRUST.md) · [How Tirion built it](docs/TIRION.md)
+[Morning reports](https://tushxrtxndon.github.io/redeye/), where the night plays again · [For judges](docs/JUDGES.md) · [Evidence for each claim](docs/EVIDENCE.md) · [What it may not do](docs/TRUST.md) · [How Tirion built it](docs/TIRION.md)
 
 ## Does it qualify?
 
