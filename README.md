@@ -225,7 +225,7 @@ You need git and Node 22.18 or later, but no account and no key. In PowerShell, 
     npm run drill
 
 The kill, Omega, git and the tests of a tiny sample repository are real; GitHub, SonarQube and Tirion are stand-ins.
-`npm run drill -- --every-step` kills it once at each of the 18 steps. More in [drill/README.md](drill/README.md).
+`npm run drill -- --every-step` kills it once at each of the 19 steps. More in [drill/README.md](drill/README.md).
 
 ## It works on a real project
 
@@ -261,7 +261,7 @@ conditions and findings become the next work order for Tirion. "No answer" is ne
 
 | Part of Omega | What Redeye uses it for |
 | --- | --- |
-| Workflow with a loop edge, agent and tool steps | One flight: 18 steps, and the way back to the Navigator after a refusal ([crew.mjs](src/crew.mjs)) |
+| Workflow with a loop edge, agent and tool steps | One flight: 19 steps, and the way back to the Navigator after a refusal ([crew.mjs](src/crew.mjs)) |
 | Durable task journal | A checkpoint after every step, so that a restart repeats none that was finished ([durable.mjs](src/durable.mjs)) |
 | Subagent supervisor | Starts, watches and ends the Tirion that edits ([mechanic.mjs](src/mechanic.mjs)) |
 | Side-effect ledger | Every push, draft and comment is noted, so a second one would show ([effects.mjs](src/effects.mjs)) |
