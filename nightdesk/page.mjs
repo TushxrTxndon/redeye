@@ -7,6 +7,7 @@ import { drawField } from './field.mjs';
 import { followupBlock } from './followup.mjs';
 import { frame } from './frame.mjs';
 import { unbroken } from './headline.mjs';
+import { nextSection } from './next.mjs';
 import { findingList, flightLinks, link, list, section } from './parts.mjs';
 import { passOf } from './pass.mjs';
 import { picksBlock } from './picks.mjs';
@@ -262,15 +263,15 @@ function aboutText({ signs, repo, time }) {
 const hasScript = ({ moments, recording, questions }) =>
   moments.length > 0 || Boolean(recording) || questions.some(({ flights }) => flights.some(({ command }) => command));
 
-/** The page of one night. `night` and `others` come from `describeNight`. `isShared` says that the site has a picture of this page. */
-export function nightPage(night, others, root, isShared = false) {
+/** The page of one night. `night` and `others` come from `describeNight`. `isShared` says that the site has a picture of this page, and `next` is the later run that the front page tells of. */
+export function nightPage(night, others, root, isShared = false, next = null) {
   const trust = trustSection(night.trust);
   const skip = html`<a class="skip" href="#${trust ? 'trust' : 'needs'}">Skip the picture</a>\n`;
   const acts = actsOf(night);
   const gate = gateSection(night, acts.gate, `${root}raw/${night.runId}-summary.json`);
   const stops = [{ number: 1, title: 'The night', id: 'act-1' }, { ...acts.theirs, id: 'theirs' }, { ...acts.gate, id: gate.id }, { ...acts.morning, id: 'needs' }];
   const body = html`<main>
-${briefingSection(night)}${waysSection(night, root)}${hero(night)}<div class="day">
+${briefingSection(night)}${nextSection(night, next, root)}${waysSection(night, root)}${hero(night)}<div class="day">
 ${actSection(acts.theirs, 'theirs', theirsPart(night))}${gate.html}${actSection(acts.morning, 'needs', html`${needsPart(night)}${trust}${announcementSection(night, root)}`)}<div class="credits">
 ${blackBox(night, others, root)}<p class="last"><strong>Nothing was merged.</strong></p>
 <p class="next">Next episode: tonight.</p></div>

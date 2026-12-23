@@ -5,6 +5,7 @@ import { boardPage } from './board.mjs';
 import { readReceipts, warnUnused } from './followup.mjs';
 import { SHARE } from './frame.mjs';
 import { mailOf } from './mail.mjs';
+import { nextOf, spanOf } from './next.mjs';
 import { readNights } from './nights.mjs';
 import { emptyPage, nightPage, recordingPath } from './page.mjs';
 import { describeNight } from './report.mjs';
@@ -38,7 +39,7 @@ function frontOf(nights) {
 /** Builds the site from what is in `runs`, the later checks in `receipts` and the `picture` for links, so the same nights give the same bytes. */
 export function buildSite({ runs, receipts: folder, out, warn = console.warn, picture = join(import.meta.dirname, SHARE) }) {
   const receipts = readReceipts(folder, warn);
-  const nights = readNights(runs, warn).map((night) => describeNight({ ...night, receipts }))
+  const nights = readNights(runs, warn).map((night) => ({ ...describeNight({ ...night, receipts }), span: spanOf(night.shift) }))
     .map((night) => ({ ...night, hasTrace: existsSync(join(runs, `${night.runId}-trace.jsonl`)), hasDiary: existsSync(join(runs, `${night.runId}-watchman.jsonl`)) }));
   warnUnused(receipts, nights, warn);
   for (const name of ASSETS) copy(join(import.meta.dirname, name), join(out, name));
@@ -57,7 +58,7 @@ export function buildSite({ runs, receipts: folder, out, warn = console.warn, pi
   // The picture shows a real night, so it never stands for a sample.
   const isShared = front?.sample === false && existsSync(picture);
   if (isShared) copy(picture, join(out, SHARE));
-  writeAtomic(join(out, 'index.html'), front ? nightPage(front, nights.filter((night) => night !== front), './', isShared) : emptyPage());
+  writeAtomic(join(out, 'index.html'), front ? nightPage(front, nights.filter((night) => night !== front), './', isShared, nextOf(front, nights)) : emptyPage());
   return nights.length;
 }
 
