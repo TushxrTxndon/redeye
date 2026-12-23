@@ -93,11 +93,13 @@ export function parseDiff(text) {
 
 const TEST_PATHS = [
   /(?:^|\/)(?:test|tests|__tests__)\//,
-  /\.(?:test|spec)\.[^/]*$/,
   /(?:^|\/)test_[^/]*\.py$/,
   /_test\.py$/,
   /(?:^|\/)conftest\.py$/,
 ];
+
+// Only for the last part of a path: a pattern that looks for that part itself backtracks quadratically.
+const TEST_NAME = /\.(?:test|spec)\./;
 
 const PROTECTED_PATHS = [
   /(?:^|\/)\.(?:github|git|husky)(?:\/|$)/,
@@ -156,8 +158,12 @@ const matches = (patterns, text) => patterns.some((pattern) => pattern.test(text
 
 const normalize = (path) => path.replaceAll('\\', '/').toLowerCase();
 
-export const isTestPath = (path) => matches(TEST_PATHS, normalize(path));
 export const hasCredential = (text) => matches(CREDENTIALS, text);
+
+export function isTestPath(path) {
+  const normal = normalize(path);
+  return matches(TEST_PATHS, normal) || TEST_NAME.test(normal.slice(normal.lastIndexOf('/') + 1));
+}
 
 /**
  * Whether a repair undid the pull request. `changed` is what the PR changed against its merge base, `kept` is what still
@@ -255,13 +261,18 @@ function silencingLine({ added, removed }) {
 
 const MAX_PIECE = 60;
 const MAX_NAME = 30;
+const NAME_SIGN = /[\w$.@-]/;
 const scrub = createScrub();
 
 /** Where a silencing call begins, with the name before it, as in `it.skip(`. A long name is left out whole: half of it could be half a secret. */
 function callStart(text) {
   const found = firstOf(SILENCING_CALLS, text);
-  const [name] = /[\w$.@-]*$/.exec(text.slice(Math.max(0, found - MAX_NAME - 1), found));
-  return name.length > MAX_NAME ? found : found - name.length;
+  // Empty when nothing was found: `found` is Infinity then.
+  const before = text.slice(Math.max(0, found - MAX_NAME - 1), found);
+  let start = before.length;
+  while (start > 0 && NAME_SIGN.test(before[start - 1])) start -= 1;
+  const length = before.length - start;
+  return length > MAX_NAME ? found : found - length;
 }
 
 /** What silences a checker in a line, as a short text that is safe to quote, or '' when there is none. */
