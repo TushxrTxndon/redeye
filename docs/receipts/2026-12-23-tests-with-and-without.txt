@@ -1,0 +1,43 @@
+Checked on 23 December 2026, after the shift 20261222-224152-402f. For each draft, one test file ran twice in python:3.12-slim:
+on the draft, and on the draft with the folder arrow/ as it is on the main branch. Raw output of pytest, only the lines with results.
+
+Draft 33, commit 17700aee70d1697fc34098837f6bcf0acc0fdd40, tests/test_factory.py
+== with the change
+50 passed, 1 warning in 0.37s
+== without the change
+FAILED tests/test_factory.py::TestGet::test_tzinfo_none_explicit_omission_consistency
+1 failed, 49 passed, 1 warning in 0.27s
+
+Draft 34, commit ed6b8828e4f2ac183afcc1a1c7afddb56b417b18, tests/test_parser.py
+== with the change
+724 passed, 1 warning in 1.55s
+== without the change
+FAILED tests/test_parser.py::TestDateTimeParserParse::test_parse_malformed_fmt_no_indexerror
+1 failed, 723 passed, 1 warning in 1.55s
+
+Draft 40, commit 91744fbb67cb2a7d3ca985e7156e00b8b8a7fa45, tests/test_parser.py
+== with the change
+723 passed, 1 warning in 1.61s
+== without the change
+FAILED tests/test_parser.py::TestDateTimeParserISO::test_iso8601_basic_format
+FAILED tests/test_parser.py::TestTzinfoParser::test_parse_iso - AssertionErro...
+2 failed, 721 passed, 1 warning in 1.02s
+
+Draft 45, commit 9d6116477daaf949cf6de536709087c45f8018f0, tests/test_arrow.py
+== with the change
+226 passed, 1 warning in 1.80s
+== without the change
+FAILED tests/test_arrow.py::TestArrowShift::test_shift_negative_imaginary - A...
+FAILED tests/test_arrow.py::TestArrowShift::test_shift_dst_absolute_time - As...
+FAILED tests/test_arrow.py::TestArrowShift::test_shift_with_imaginary_check
+FAILED tests/test_arrow.py::TestArrowShift::test_shift_without_imaginary_check
+4 failed, 222 passed, 1 warning in 1.26s
+
+Draft 53, commit dd1a2da7c963ead9bd7bf5d0536f98e2be9ec1fd, tests/test_arrow.py
+== with the change
+226 passed, 1 warning in 1.66s
+== without the change
+FAILED tests/test_arrow.py::TestArrowDehumanize::test_singular_nouns_english
+1 failed, 225 passed, 1 warning in 1.19s
+
+Drafts 32, 37, 49 and 55 change no test file, so there was nothing to compare.
