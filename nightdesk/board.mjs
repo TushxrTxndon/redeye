@@ -1,18 +1,27 @@
 import { withoutQuote } from '../src/decisions.mjs';
 import { endsOf } from './field.mjs';
 import { link, section } from './parts.mjs';
-import { clock, heldBy, isCrowded, lengthOf, onBoard } from './replay.mjs';
+import { clock, heldBy, inWords, isCrowded, lengthOf, onBoard, paceFor, showName } from './replay.mjs';
 import { count, dataBlock, html } from './text.mjs';
 
-const SPEEDS = [['0.5', 'Half'], ['1', 'Normal'], ['2', '2 times'], ['4', '4 times'], ['8', '8 times']];
+const QUICK = [20, 60]; // the lengths of a show, in seconds
 const HEADS = ['Flight', 'Booked', 'Title', 'Status', 'Remarks'].map((name) => html`<th role="columnheader" scope="col">${name}</th>`);
 
-/** What moves the picture and the board. It stays hidden until the script has started. */
+/** The choices of speed as [value, name], the first one chosen. A length that the night does not fill is not offered. */
+function speedsOf(moments) {
+  const quick = QUICK.filter((seconds) => seconds * 1000 < lengthOf(moments));
+  return [...quick.map((seconds) => [String(seconds), inWords(paceFor(moments, seconds).length)]), ['0', 'Every step']];
+}
+
+/** The button on the picture. It stays hidden until the script has started. */
+export const playButton = ({ moments }) => moments.length > 0
+  && html`<button type="button" id="play" hidden>${showName(paceFor(moments, speedsOf(moments)[0][0]))}</button>`;
+
+/** What else moves the picture and the board. It stays hidden as long as the button. */
 export const controls = ({ moments }) => moments.length > 0 && html`<div id="controls" hidden>
-<button type="button" id="play">Play</button>
 <p class="clock"><span class="flap" id="clock">00:00:00</span></p>
 <label class="slider"><span>The night</span> <input type="range" id="slider" min="0" max="${lengthOf(moments)}" step="50" value="${lengthOf(moments)}"></label>
-<label class="speed"><span>Speed</span> <select id="speed">${SPEEDS.map(([value, name]) => html`<option value="${value}"${value === '1' && html` selected`}>${name}</option>`)}</select></label>
+<label class="speed"><span>Speed</span> <select id="speed">${speedsOf(moments).map(([value, name], index) => html`<option value="${value}"${index === 0 && html` selected`}>${name}</option>`)}</select></label>
 <p id="ticker"></p>
 <p id="spoken" class="hidden" role="status"></p>
 </div>

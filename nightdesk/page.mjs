@@ -1,4 +1,4 @@
-import { boardSection, controls } from './board.mjs';
+import { boardSection, controls, playButton } from './board.mjs';
 import { card, innerCard, refusalBox } from './card.mjs';
 import { drawField } from './field.mjs';
 import { unbroken } from './headline.mjs';
@@ -43,7 +43,7 @@ const hero = (night) => html`<figure class="field"><div class="stage"><div class
 <p>Redeye, ${night.repo}, <time${night.time.iso && html` datetime="${night.time.iso}"`}>${night.time.day}, ${night.time.hours}</time></p>
 <h1>${unbroken(night.headline)}</h1>
 ${night.subline && html`<p class="subline">${unbroken(night.subline)}</p>`}</div>
-${drawField(night)}</div>
+${drawField(night)}${playButton(night)}</div>
 ${controls(night)}<figcaption id="field-text">${night.fieldText}</figcaption></figure>
 `;
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { controls, playButton } from '../nightdesk/board.mjs';
 import { startPage } from '../nightdesk/player.mjs';
 
 /** As much of an element as the player uses. Any use of innerHTML would throw. */
@@ -20,7 +21,7 @@ function element(text = '', parts = {}) {
     scrollIntoView() { this.isInView = true; },
     querySelectorAll: (selector) => [parts[selector] ?? []].flat(),
     addEventListener: (name, listener) => { listeners[name] = listener; },
-    fire: (name) => listeners[name](),
+    fire: (name, event = {}) => listeners[name]?.({ type: name, ...event }),
   };
 }
 
@@ -41,7 +42,8 @@ function drawing() {
   return { svg, plane, hull, count, dark, shade, extra };
 }
 
-function open({ still = false, hash = '', moments = MOMENTS, more = {} } = {}) {
+/** `browser` is what the window can do beyond the bare minimum, such as telling when the picture is visible. */
+function open({ still = false, hash = '', moments = MOMENTS, more = {}, speed = '0', hidden = false, browser = {} } = {}) {
   const field = drawing();
   const parts = { '.flap': element('Landed'), '.remark': element('Done.'), '.holder': element() };
   const row = Object.assign(element('', parts), { dataset: { flight: 'a' } });
@@ -50,13 +52,16 @@ function open({ still = false, hash = '', moments = MOMENTS, more = {} } = {}) {
   ids['flight-a'] = Object.assign(element(), { tagName: 'DETAILS', open: false });
   Object.assign(ids, more);
   Object.assign(ids.slider, { step: '50' });
-  ids.speed.value = '1';
+  ids.speed.value = speed;
   ids.controls.hidden = true;
+  ids.play.hidden = true;
   const details = [element(), element()];
   const caption = element();
   const frames = [];
   let time = 0;
+  const motion = Object.assign(element(), { matches: still });
   const document = {
+    hidden, addEventListener: caption.addEventListener, fire: caption.fire,
     getElementById: (id) => ids[id],
     createElement: () => element(),
     querySelector: () => caption,
@@ -64,9 +69,10 @@ function open({ still = false, hash = '', moments = MOMENTS, more = {} } = {}) {
   };
   const window = Object.assign(element(), {
     location: { hash },
-    matchMedia: () => ({ matches: still }),
+    matchMedia: () => motion,
     performance: { now: () => time },
     requestAnimationFrame: (callback) => frames.push(callback),
+    ...browser,
   });
   startPage(document, window);
   /** Lets time pass, a tenth of a second a frame. */
@@ -80,12 +86,12 @@ function open({ still = false, hash = '', moments = MOMENTS, more = {} } = {}) {
     ids.slider.value = String(value);
     ids.slider.fire('input');
   };
-  return { ...ids, field, row, window, details, frames, pass, seek, flap: parts['.flap'], remark: parts['.remark'], holder: parts['.holder'] };
+  return { ...ids, field, row, window, document, motion, details, frames, pass, seek, flap: parts['.flap'], remark: parts['.remark'], holder: parts['.holder'] };
 }
 
 test('it starts at the end of the night, as the page does without it', () => {
   const page = open();
-  assert.equal(page.controls.hidden, false);
+  assert.deepEqual([page.controls.hidden, page.play.hidden], [false, false]);
   assert.equal(page.row.hidden, false);
   assert.equal(page.flap.textContent, 'Landed|Landed');
   page.pass(100);
@@ -109,12 +115,203 @@ test('play runs from the start to the end, stops there, and can be paused', () =
   assert.equal(page.slider.value, value);
   assert.match(page.spoken.textContent, /PR 7 Booked/);
 
-  page.speed.value = '8';
   page.play.fire('click');
-  page.pass(300);
+  page.pass(1900);
   assert.equal(page.slider.value, '2100');
-  assert.equal(page.play.textContent, 'Play');
+  assert.equal(page.play.textContent, 'The night in 2 seconds', 'the button says how long it takes from the start');
   assert.match(page.spoken.textContent, /PR 7 Landed/);
+  page.play.fire('click');
+  assert.deepEqual([page.slider.value, page.play.textContent], ['0', 'Pause']);
+});
+
+/** An hour with a flight that changes every minute and a power cut in the middle: 60 steps. */
+const HOUR = Array.from({ length: 61 }, (_, index) => ({
+  at: 1e9 + index * 60_000, cue: index * 2500, flight: 'a', status: `Step ${index}`, tone: '', place: 'work', holder: '', note: `Note ${index}.`, quiet: '',
+  ...(index === 30 && { flight: '', loud: true, caption: 'Power cut.' }),
+}));
+const HOUR_ENDS = String(HOUR.at(-1).cue);
+
+test('the whole night passes in 20 seconds, and the speed can change on the way', () => {
+  const page = open({ moments: HOUR, speed: '20' });
+  assert.equal(page.play.textContent, 'The night in 20 seconds');
+  page.play.fire('click');
+  page.pass(5000);
+  const at = Number(page.slider.value);
+  assert.ok(at > 30_000 && at < 45_000, `${at}`);
+  page.speed.value = '0';
+  page.speed.fire('change');
+  assert.equal(Number(page.slider.value), at, 'the picture stays where it is');
+  page.pass(1000);
+  assert.equal(Math.round(Number(page.slider.value) - at), 1000);
+  page.speed.value = '20';
+  page.speed.fire('change');
+  page.pass(14_000);
+  assert.notEqual(page.slider.value, HOUR_ENDS);
+  page.pass(2000);
+  assert.equal(page.slider.value, HOUR_ENDS);
+  page.speed.value = '60';
+  page.speed.fire('change');
+  assert.deepEqual([page.slider.value, page.play.textContent], [HOUR_ENDS, 'The night in 1 minute']);
+});
+
+test('the slider moves the quick show to where it is dragged', () => {
+  const page = open({ moments: HOUR, speed: '20' });
+  page.seek(100_000);
+  assert.equal(page.play.textContent, 'Play', 'it goes on from here');
+  page.play.fire('click');
+  page.pass(100);
+  const at = Number(page.slider.value);
+  assert.ok(at > 100_000 && at < 102_000, `${at}`);
+  page.seek(50_000);
+  page.pass(100);
+  assert.ok(Number(page.slider.value) < 52_000, 'it plays on from the new place');
+});
+
+test('a pause in the dark goes on in the dark, and no longer than it has to', () => {
+  const page = open({ moments: HOUR, speed: '20' });
+  const darkFor = (most) => {
+    let time = 0;
+    for (; page.field.svg.dataset.lights === 'out' && time < most; time += 100) page.pass(100);
+    return time;
+  };
+  page.play.fire('click');
+  while (page.field.svg.dataset.lights !== 'out') page.pass(100);
+  assert.deepEqual([page.ticker.textContent, page.ticker.className], ['Power cut.', 'loud quick']);
+  const before = darkFor(600);
+  page.play.fire('click');
+  page.pass(3000);
+  assert.equal(page.field.svg.dataset.lights, 'out');
+  page.play.fire('click');
+  const whole = before + darkFor(5000);
+  assert.ok(whole >= 1100 && whole <= 1500, `${whole}`);
+});
+
+test('the words under the quick show can be read, and do not push the page around', () => {
+  const page = open({ moments: HOUR, speed: '20' });
+  page.play.fire('click');
+  const said = [];
+  for (let time = 0; time < 5000; time += 100) {
+    page.pass(100);
+    if (said.at(-1) !== page.ticker.textContent) said.push(page.ticker.textContent);
+  }
+  assert.ok(said.length >= 4 && said.length <= 9, `${said.length} texts in 5 seconds`);
+  assert.equal(page.ticker.className, 'quick');
+  page.pass(16_000);
+  assert.deepEqual([page.ticker.textContent, page.ticker.className], ['PR 7: Note 60.', '']);
+});
+
+/** A page that has just been opened. `look` tells it that the picture is visible, or not. */
+function visit(options = {}) {
+  const seen = {};
+  class IntersectionObserver {
+    constructor(callback) { seen.tell = callback; }
+    observe(target) { seen.target = target; }
+    disconnect() { seen.isOver = true; }
+  }
+  const page = open({ moments: HOUR, speed: '20', ...options, browser: { IntersectionObserver, ...options.browser } });
+  const look = (isIntersecting = true) => seen.tell?.([{ isIntersecting }]);
+  return { ...page, seen, look };
+}
+
+const isAtEnd = ({ slider }) => slider.value === HOUR_ENDS;
+
+test('the night plays once by itself when the picture is visible', () => {
+  const page = visit();
+  page.look(false);
+  page.pass(1000);
+  assert.ok(isAtEnd(page), 'it waits for the picture');
+  page.look();
+  assert.deepEqual([page.slider.value, page.play.textContent], ['0', 'Stop']);
+  page.pass(10_000);
+  assert.ok(!isAtEnd(page));
+  page.pass(11_000);
+  assert.ok(isAtEnd(page));
+  assert.equal(page.play.textContent, 'The night in 20 seconds');
+  assert.equal(page.spoken.textContent, '', 'nobody asked for it, so nothing is read out');
+  page.look();
+  assert.ok(isAtEnd(page), 'once is enough');
+  page.play.fire('click');
+  assert.equal(page.play.textContent, 'Pause');
+  page.window.fire('scroll');
+  assert.ok(!isAtEnd(page), 'a show that the reader has started is not stopped by scrolling');
+});
+
+test('it does not start by itself where nobody wants or sees it', () => {
+  const cases = {
+    'reduced motion': { still: true }, 'a link into the page': { hash: '#wrong' }, 'a hidden tab': { hidden: true },
+    'further down': { browser: { scrollY: 300 } }, 'nothing to show': { moments: HOUR.slice(0, 1) },
+    'a browser that cannot tell': { browser: { IntersectionObserver: undefined } },
+  };
+  for (const [name, options] of Object.entries(cases)) {
+    const page = visit(options);
+    page.look();
+    assert.notEqual(page.play.textContent, 'Stop', name);
+    assert.equal(page.seen.target, undefined, name);
+  }
+  assert.deepEqual([visit({ moments: HOUR.slice(0, 1) }).play.hidden, visit({ moments: HOUR.slice(0, 1) }).controls.hidden], [true, true]);
+});
+
+test('whatever the visitor does ends it at once, and shows the end of the night', () => {
+  const ways = {
+    click: ({ window }) => window.fire('click'),
+    touch: ({ window }) => window.fire('pointerdown'),
+    key: ({ window, play }) => window.fire('keydown', { key: 'Tab', target: play }),
+    scroll: ({ window }) => window.fire('scroll'),
+    print: ({ window }) => window.fire('beforeprint'),
+    'another tab': ({ document }) => { document.hidden = true; document.fire('visibilitychange'); },
+    'less motion': ({ motion }) => { motion.matches = true; motion.fire('change'); },
+    speed: ({ speed }) => speed.fire('change'),
+  };
+  for (const [name, act] of Object.entries(ways)) {
+    const running = visit();
+    const home = running.field.plane.attributes.transform;
+    running.look();
+    running.pass(5000);
+    act(running);
+    assert.ok(isAtEnd(running), name);
+    assert.equal(running.play.textContent, 'The night in 20 seconds', name);
+    assert.equal(running.field.plane.attributes.transform, home, `${name}: nothing is still on its way`);
+    running.pass(2000);
+    assert.equal(running.frames.length, 0, name);
+    const waiting = visit();
+    act(waiting);
+    waiting.look();
+    assert.ok(isAtEnd(waiting), `${name}, before it began`);
+  }
+});
+
+test('a press on the button stops the show and does not start it again', () => {
+  for (const press of ['pointerdown', 'keydown']) {
+    const page = visit();
+    page.look();
+    page.pass(3000);
+    page.window.fire(press, { key: 'Enter', target: page.play });
+    page.play.fire('click');
+    page.window.fire('click', { target: page.play });
+    assert.ok(isAtEnd(page), press);
+    assert.equal(page.play.textContent, 'The night in 20 seconds');
+    page.play.fire('click');
+    assert.deepEqual([page.slider.value, page.play.textContent], ['0', 'Pause']);
+  }
+});
+
+test('the slider can be taken out of the show', () => {
+  const page = visit();
+  page.look();
+  page.pass(3000);
+  page.seek(50_000);
+  page.pass(3000);
+  assert.deepEqual([page.slider.value, page.play.textContent], ['50000', 'Play']);
+});
+
+test('the page has one button on the picture, and only speeds that make the night shorter', () => {
+  const optionsOf = (moments) => [...String(controls({ moments })).matchAll(/<option value="(\d+)"( selected)?>([^<]+)</g)].map(([, value, chosen, name]) => `${value} ${name}${chosen ?? ''}`);
+  assert.deepEqual(optionsOf(HOUR), ['20 20 seconds selected', '60 1 minute', '0 Every step']);
+  assert.deepEqual(optionsOf(HOUR.slice(0, 13)), ['20 20 seconds selected', '0 Every step']);
+  assert.deepEqual(optionsOf(MOMENTS), ['0 Every step selected']);
+  assert.match(String(playButton({ moments: HOUR })), /<button type="button" id="play" hidden>The night in 20 seconds<\/button>/);
+  assert.match(String(playButton({ moments: MOMENTS })), />The night in 2 seconds</);
+  assert.deepEqual([playButton({ moments: [] }), controls({ moments: [] })], [false, false]);
 });
 
 test('the row names who holds the flight, until nobody does', () => {

@@ -4,8 +4,10 @@ Builds the [report site](https://tushxrtxndon.github.io/redeye/) from the nights
 
     npm run nightdesk    # writes site/
 
-Each red pull request is a plane. Press Play, and the night runs again from its log: repaired ones end at the gates, those that are
-not at fault in the holding stack, and those that need a person in front. When Redeye was killed, the lights of the field go out.
+Each red pull request is a plane. The night runs again from its log, in 20 seconds unless you ask for more: repaired ones end at the
+gates, those that are not at fault in the holding stack, and those that need a person in front. When Redeye was killed, the lights of
+the field go out. It plays once by itself when you open the page at the top; a click, a key, a touch or a scroll ends that. With
+reduced motion it waits for the button.
 
 - Every number is counted from the record. What the record does not have reads "not checked".
 - Under the picture stands what a reader should know before trusting the page. A person who has read the drafts writes

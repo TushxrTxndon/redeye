@@ -76,12 +76,18 @@ button, .button {
   font: 700 1.0625rem/1.5 var(--plain); text-align: center; text-decoration: none; cursor: pointer;
 }
 button:hover, .button:hover { background: var(--ink); color: var(--yellow); }
-#play { min-width: 8rem; }
+/* On the front of the terminal, where the drawing has nothing but windows. */
+#play { position: absolute; z-index: 1; left: 19.5%; top: 53%; min-width: 8rem; min-height: 2.75rem; padding: .4rem 1.1rem; font-size: clamp(.8rem, 1.3cqw, 1.0625rem); translate: 0 -50%; box-shadow: 0 0 0 5px var(--ink); }
+#play:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; box-shadow: 0 0 0 4px var(--white); }
+#play::before { content: ""; display: inline-block; width: .7em; height: .8em; margin-right: .55em; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+#play[data-playing="true"]::before { content: none; }
 select { min-height: 3rem; padding: .4rem .8rem; border: 2px solid var(--ink); border-radius: 0; background: var(--white); color: var(--ink); font: inherit; }
 .slider { display: flex; flex: 1 1 16rem; align-items: center; gap: .75rem; }
 input[type="range"] { flex: 1; min-width: 0; height: 3rem; accent-color: var(--violet); }
 #ticker { display: grid; flex: 1 0 100%; grid-template-columns: minmax(0, 62ch); min-height: 3.2em; max-width: none; }
 #ticker.loud { font-weight: 700; }
+/* As high as its place, so that a show that nobody asked for does not push the page around. */
+#ticker.quick { height: 3.2em; overflow: hidden; }
 /* The picture in words: for a screen reader and on paper. */
 @media screen { figcaption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 
@@ -260,6 +266,8 @@ audio { width: 100%; }
   .masthead { left: 4%; top: 1.1rem; width: 92%; }
   .masthead h1 { font-size: 9.2cqw; }
   .masthead .subline { font-size: 4.6cqw; }
+  /* The picture is higher than a phone, so the button stays in sight as long as the picture does, and covers nothing at its end. */
+  #play { position: sticky; inset: auto auto .75rem; display: block; margin: .75rem auto 0; font-size: 1.0625rem; translate: none; }
   .passes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pair, .part > .records, .flights { grid-template-columns: minmax(0, 1fr); }
   .questions > li { grid-template-columns: 2rem minmax(0, 1fr); gap: .4rem .75rem; }
@@ -282,11 +290,10 @@ audio { width: 100%; }
 }
 @media screen and (max-width: 40rem) {
   #controls, .day { padding-inline: 1rem; }
-  #controls { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: .5rem .6rem; }
-  #play { min-width: 5.4rem; padding-inline: .6rem; }
+  #controls { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem .6rem; }
   .clock .flap { font-size: 1.1rem; }
   .slider { grid-area: 2 / 1 / auto / -1; }
-  .speed { grid-area: 1 / 3; }
+  .speed { grid-area: 1 / 2; }
   .speed select { width: 100%; padding-inline: .2rem; }
   .speed span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #ticker { grid-column: 1 / -1; }
@@ -309,7 +316,7 @@ audio { width: 100%; }
 @media print {
   html { background: none; }
   body { font-size: 9.5pt; }
-  .skip, #controls, .player, .copy { display: none; }
+  .skip, #play, #controls, .player, .copy { display: none; }
   figcaption { margin-top: .5rem; }
   .stage { max-width: none; }
   .day { padding: 0; }

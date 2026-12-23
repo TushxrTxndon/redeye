@@ -1,13 +1,17 @@
 import { startListening } from './listen.mjs';
 import { createPicture } from './picture.mjs';
 import { isPowerOut } from './places.mjs';
-import { boardAt, boardNote, clock, flip, heldBy, lengthOf, onBoard } from './replay.mjs';
+import { boardAt, boardNote, clock, flip, heldBy, lengthOf, onBoard, paceFor, showName } from './replay.mjs';
 
 const FLIP_MS = 500;
 // Paper gets the folds of the first level. The black box and the folds within a fold stay as the reader left them: they fill dozens of sheets.
 const PRINTED = 'details:not(.black-box, details details)';
 // A tab that was in the background goes on where it was, not where it would have been.
 const LONGEST_FRAME_MS = 250;
+// In a quick show dozens of steps pass in a second. Its planes and letters hurry, and its words stay long enough to be seen.
+const HURRY = 3;
+const WORDS_MS = 700;
+const SEEN = 0.4; // the part of the picture that has to be visible before the night plays by itself
 
 /** Letters that flip to a new word. A screen reader gets the word itself, never the letters on their way. */
 function createFlap(document, element, isStill) {
@@ -57,6 +61,49 @@ function createRow(document, element, isStill) {
   };
 }
 
+/**
+ * Plays the night once by itself, for a visitor who has just opened the page, as soon as the picture is visible.
+ * Whatever the visitor does ends that, also before it began.
+ */
+function createShow(document, window, { button, motion, start, finish }) {
+  let state = 'over'; // or 'waiting' for the picture, or 'running'
+  let watch;
+
+  /** Returns whether it was running until now. */
+  function stop() {
+    const wasRunning = state === 'running';
+    watch?.disconnect();
+    state = 'over';
+    if (wasRunning) finish();
+    return wasRunning;
+  }
+
+  /** The button gets its click after the press. If the press ended the show, the click would start it again. */
+  function onPress({ type, key, target }) {
+    if (target === button && (type !== 'keydown' || key === 'Enter' || key === ' ')) return;
+    stop();
+  }
+
+  function onSight(entries) {
+    if (state !== 'waiting' || !entries.some(({ isIntersecting }) => isIntersecting)) return;
+    watch.disconnect();
+    state = 'running';
+    start();
+  }
+
+  /** Waits for the picture, unless the visitor came for something else, wants no motion or does not look. */
+  function offer() {
+    if (motion.matches || document.hidden || window.location?.hash || window.scrollY > 0 || !window.IntersectionObserver) return;
+    state = 'waiting';
+    for (const name of ['pointerdown', 'keydown', 'click', 'scroll']) window.addEventListener(name, onPress, { passive: true });
+    for (const [target, name] of [[document, 'visibilitychange'], [motion, 'change'], [window, 'beforeprint']]) target.addEventListener(name, stop);
+    watch = new window.IntersectionObserver(onSight, { threshold: SEEN });
+    watch.observe(document.querySelector('.stage'));
+  }
+
+  return { offer, stop, isRunning: () => state === 'running' };
+}
+
 /** Adds the replay to a page that is complete without it. All text goes in as text, never as markup. */
 export function startPlayer(document, window) {
   const find = (id) => document.getElementById(id);
@@ -65,15 +112,20 @@ export function startPlayer(document, window) {
   const nameOf = new Map(names);
   const end = lengthOf(moments);
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const isStill = () => motion.matches;
+  let isJump = true; // the build has drawn the end of the night already, so nothing glides there
+  const isStill = () => isJump || motion.matches;
   const rows = new Map([...document.querySelectorAll('[data-flight]')].map((row) => [row.dataset.flight, createRow(document, row, isStill)]));
   const picture = createPicture(document, { moments, ends });
   const [when, note] = ['board-when', 'board-note'].map(find);
   const noteAtEnd = note?.textContent;
-  let isFirst = true; // the build has drawn the end of the night already, so nothing glides there
+  let pace = paceFor(moments, speed.value);
   let cue = end;
+  let spent = pace.length; // the time of the show at the cue; it goes on while the picture stays on a power cut
+  let worded = 0; // and when the words under the picture changed
   let playing = false;
   let frame = null; // the time of the last frame, or null while nothing moves
+  const isQuick = () => Number(speed.value) > 0;
+  const show = createShow(document, window, { button: play, motion, start: () => { playFrom(0); }, finish });
 
   /** The sentence of the moment. The one about a power cut stays as long as the field is dark. */
   function describe({ last, quiet }) {
@@ -83,6 +135,18 @@ export function startPlayer(document, window) {
     return last.flight ? `${nameOf.get(last.flight) ?? last.flight}: ${last.note}` : last.note;
   }
 
+  function tell(board) {
+    const isHurried = playing && isQuick() && cue < end;
+    const isLoud = !board.quiet && board.last?.loud;
+    ticker.className = [isLoud && 'loud', isHurried && 'quick'].filter(Boolean).join(' ');
+    // A power cut and a pause are always told, the other steps only when there is time for them.
+    if (isHurried && !isLoud && !board.quiet && spent >= worded && spent - worded < WORDS_MS) return;
+    const words = describe(board);
+    if (words === ticker.textContent) return;
+    ticker.textContent = words;
+    worded = spent;
+  }
+
   function draw() {
     const board = boardAt(moments, cue);
     const isOver = cue >= end;
@@ -90,11 +154,9 @@ export function startPlayer(document, window) {
     const shown = new Set(onBoard(board.rows, ends.length));
     for (const [flight, row] of rows) row.show(known.get(flight), shown.has(known.get(flight)), isOver);
     if (note) note.textContent = isOver ? noteAtEnd : boardNote(shown.size, ends.length);
-    picture.show(board, cue, isFirst || isStill());
-    isFirst = false;
+    picture.show(board, cue, isStill());
     find('clock').textContent = clock(board.time);
-    ticker.textContent = describe(board);
-    ticker.className = !board.quiet && board.last?.loud ? 'loud' : '';
+    tell(board);
     slider.value = String(cue);
     slider.setAttribute('aria-valuetext', `${clock(board.time)} IST`);
     return board;
@@ -111,11 +173,13 @@ export function startPlayer(document, window) {
     const elapsed = Math.min(LONGEST_FRAME_MS, now - frame);
     frame = now;
     if (playing) {
-      cue = Math.min(end, cue + elapsed * Number(speed.value));
+      spent = Math.min(pace.length, spent + elapsed);
+      cue = pace.cueAt(spent);
       draw();
-      if (cue === end) setPlaying(false);
+      if (spent === pace.length) setPlaying(false);
     }
-    const moving = [picture, ...rows.values()].map((part) => part.turn(elapsed)).includes(true);
+    const turned = isQuick() ? elapsed * HURRY : elapsed;
+    const moving = [picture, ...rows.values()].map((part) => part.turn(turned)).includes(true);
     if (playing || moving) window.requestAnimationFrame(tick);
     else frame = null;
   }
@@ -126,10 +190,40 @@ export function startPlayer(document, window) {
     window.requestAnimationFrame(tick);
   }
 
+  /** At the end the button starts the whole night, and says how long that takes. */
+  function nameButton() {
+    const next = cue >= end ? showName(pace) : 'Play';
+    const now = show.isRunning() ? 'Stop' : 'Pause';
+    play.textContent = playing ? now : next;
+    play.dataset.playing = String(playing);
+  }
+
   function setPlaying(value) {
     playing = value;
-    play.textContent = playing ? 'Pause' : 'Play';
-    if (!playing) announce();
+    // What nobody asked for is not read out either.
+    if (!playing && !show.stop()) announce();
+    nameButton();
+  }
+
+  function goTo(value) {
+    cue = value;
+    spent = pace.timeAt(cue);
+    nameButton();
+    draw();
+    wake();
+  }
+
+  function playFrom(value) {
+    setPlaying(true);
+    goTo(value);
+  }
+
+  /** Stops at the end of the night, with every plane and letter where it belongs. */
+  function finish() {
+    playing = false;
+    isJump = true;
+    goTo(end);
+    isJump = false;
   }
 
   /** A link leads to a card, a ticket or a section, which is of little use while it, or a part around it, is folded. */
@@ -143,16 +237,25 @@ export function startPlayer(document, window) {
   }
 
   play.addEventListener('click', () => {
-    if (!playing && cue >= end) cue = 0;
+    if (show.stop()) return;
+    if (!playing && cue >= end) {
+      playFrom(0);
+      return;
+    }
     setPlaying(!playing);
-    draw();
+    draw(); // not `goTo`, which would start a power cut again from its beginning
     wake();
   });
   slider.addEventListener('input', () => {
+    const value = Number(slider.value);
+    show.stop(); // moves the slider to the end
     // The slider moves in steps, so its last one may fall just short of the end.
-    cue = Number(slider.value) + Number(slider.step) > end ? end : Number(slider.value);
-    draw();
-    wake();
+    goTo(value + Number(slider.step) > end ? end : value);
+  });
+  speed.addEventListener('change', () => {
+    show.stop();
+    pace = paceFor(moments, speed.value);
+    goTo(cue);
   });
   slider.addEventListener('change', announce);
   window.addEventListener('hashchange', unfold);
@@ -161,10 +264,12 @@ export function startPlayer(document, window) {
   });
 
   if (when) when.textContent = 'The replay is not to scale: quiet stretches are skipped.';
-  find('controls').hidden = false;
+  // A night of one moment has an end, but nothing that leads to it.
+  for (const part of [play, find('controls')]) part.hidden = end === 0;
   unfold();
-  draw();
-  wake();
+  goTo(end);
+  isJump = false;
+  if (end > 0) show.offer();
 }
 
 const COPIED_MS = 2000;

@@ -27,6 +27,69 @@ export function playTime(seconds) {
 
 export const lengthOf = (moments) => moments.at(-1)?.cue ?? 0;
 
+const HOLD_MS = 1200; // how long a quick show stays on a power cut
+const LIGHT_MS = 400; // and how long the lights are on after it, so that two cuts do not look like one
+const LEAST = 1 / 4; // the part of a show that is left for the night itself, however many cuts it had
+
+const portion = (part, whole) => (whole > 0 ? part / whole : 0);
+
+/** How much of the show the way from one moment to the next gets: half by the clock, half by what happened. */
+function sharesOf(moments) {
+  const [events, time] = [lengthOf(moments), (moments.at(-1)?.at ?? 0) - (moments[0]?.at ?? 0)];
+  const halves = events > 0 && time > 0 ? 2 : 1;
+  return moments.slice(1).map(({ cue, at }, index) => (portion(cue - moments[index].cue, events) + portion(at - moments[index].at, time)) / halves);
+}
+
+/** Reads a line through `points` at `value`: from milliseconds to the cue, or back. Where it stands still, the first one counts. */
+function readLine(points, from, to, value) {
+  const index = points.findIndex((point) => point[from] >= value);
+  if (index <= 0) return points.at(index)[to];
+  const [a, b] = [points[index - 1], points[index]];
+  return a[to] + ((b[to] - a[to]) * (value - a[from])) / (b[from] - a[from]);
+}
+
+/**
+ * The whole night in `seconds`, with the field dark for `hold` ms at every power cut. A shorter night is not stretched.
+ * With more cuts than fit the show gets longer: shorter ones would only flicker.
+ */
+export function paceOf(moments, { seconds, hold }) {
+  const wanted = Math.min(seconds * 1000, lengthOf(moments));
+  // The night is over at its last moment, so a cut there is never dark.
+  const held = moments.slice(0, -1).filter(({ loud }) => loud).length * (hold + LIGHT_MS);
+  const moving = Math.max(wanted - held, wanted * LEAST);
+  const points = [{ ms: 0, cue: 0 }];
+  const go = (ms, cue) => points.push({ ms: points.at(-1).ms + ms, cue });
+  sharesOf(moments).forEach((share, index) => {
+    const [{ cue, loud }, next] = [moments[index], moments[index + 1]];
+    if (loud) {
+      go(hold, cue);
+      go(moving * share, Math.max(cue, next.cue - 1));
+    }
+    go(loud ? LIGHT_MS : moving * share, next.cue);
+  });
+  return {
+    length: points.at(-1).ms,
+    cueAt: (ms) => readLine(points, 'ms', 'cue', ms),
+    timeAt: (cue) => readLine(points, 'cue', 'ms', cue),
+  };
+}
+
+/** The pace for a choice in the list of speeds: a number of seconds, or 0 for every step. */
+export function paceFor(moments, choice) {
+  const seconds = Number(choice);
+  if (seconds > 0) return paceOf(moments, { seconds, hold: HOLD_MS });
+  return { length: lengthOf(moments), cueAt: (ms) => ms, timeAt: (cue) => cue };
+}
+
+/** The length of a show in words: 20 seconds, 1 minute. */
+export function inWords(milliseconds) {
+  const seconds = Math.round(milliseconds / 1000);
+  const [number, unit] = seconds < 60 ? [seconds, 'second'] : [Math.round(milliseconds / 60_000), 'minute'];
+  return `${number} ${unit}${number === 1 ? '' : 's'}`;
+}
+
+export const showName = (pace) => `The night in ${inWords(pace.length)}`;
+
 /** Who has the flight now, or '' when nobody has. */
 export const heldBy = (row) => (row?.holder ? `With the ${row.holder}` : '');
 

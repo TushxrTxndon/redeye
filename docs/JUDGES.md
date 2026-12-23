@@ -13,7 +13,7 @@ The proof for each claim, and what we have not shown yet, is in [EVIDENCE.md](EV
 | Omega | [Which part does what](../README.md#what-omega-does), [who hands what to whom](#who-hands-what-to-whom), and [the crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) |
 | All three together | [One repair that SonarQube refused first](https://github.com/TushxrTxndon/arrow-mirror/pull/49): Omega sent the reason back, Tirion repaired it again, and the author heard of it only after the gate had passed |
 | Would a team leave it running? | [What it may not do, with the test for each rule](TRUST.md). Or ask about [a repository of your own](../README.md#try-it-on-your-own-repository), without any setup |
-| The morning report | [The last night](https://tushxrtxndon.github.io/redeye/). Press Play |
+| The morning report | [The last night](https://tushxrtxndon.github.io/redeye/). Press "The night in 20 seconds" |
 
 ## Pull the plug yourself
 

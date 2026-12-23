@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { tellMoments } from '../nightdesk/moments.mjs';
-import { boardAt, clock, flip, lengthOf, span } from '../nightdesk/replay.mjs';
+import { isPowerOut } from '../nightdesk/places.mjs';
+import { boardAt, clock, flip, inWords, lengthOf, paceFor, paceOf, span } from '../nightdesk/replay.mjs';
 import { stepWords } from '../nightdesk/words.mjs';
 
 const START = Date.parse('2026-12-21T18:00:00Z');
@@ -165,6 +166,94 @@ test('the voice and Discord are told as they went, and a failure is trouble', ()
   assert.deepEqual([tell({ voice: true, discord: true }).note, tell({ voice: true }).trouble], ['The handover was spoken. Discord was told.', undefined]);
   const { note, trouble } = tell({ voice: false, discord: false });
   assert.deepEqual([note, trouble], ['The voice did not work. Discord could not be told.', 'morning']);
+});
+
+const QUICK = { seconds: 20, hold: 1200 };
+const STEP = 10;
+
+/** What the picture shows every hundredth of a second: the cue, and the cut that keeps the field dark, if any. */
+function watch(moments, pace) {
+  const frames = [];
+  for (let ms = 0; ms <= pace.length; ms += STEP) {
+    const cue = pace.cueAt(ms);
+    const { last } = boardAt(moments, cue);
+    frames.push({ cue, dark: isPowerOut(moments, last, cue) ? last : null });
+  }
+  return frames;
+}
+
+/** Holds for every pace: it never goes back, it ends at the end, and a position leads to its time. */
+function assertSound(moments, pace) {
+  const frames = watch(moments, pace);
+  assert.ok(frames.every(({ cue }, index) => index === 0 || cue >= frames[index - 1].cue), 'it never goes back');
+  assert.deepEqual([pace.cueAt(0), pace.cueAt(pace.length), pace.timeAt(lengthOf(moments))], [0, lengthOf(moments), pace.length]);
+  for (const { cue } of moments) assert.ok(Math.abs(pace.cueAt(pace.timeAt(cue)) - cue) < 0.01, `${cue}`);
+  for (const cut of moments.slice(0, -1).filter(({ loud }) => loud)) {
+    const time = frames.filter(({ dark }) => dark === cut).length * STEP;
+    assert.ok(time >= 1200, `dark for ${time} ms`);
+  }
+  return frames;
+}
+
+/** A night with `cuts` power cuts, one every `every` seconds, and work for an hour. */
+const nightWith = (cuts, every) => tellMoments(log(
+  [0, 'tower', 'flight-start', on('a')],
+  ...Array.from({ length: cuts }, (_, index) => [
+    [100 + index * every, 'tower', 'shift-resume'], [101 + index * every, 'repair', 'step-start', on('a')],
+  ]).flat(),
+  ...Array.from({ length: 60 }, (_, index) => [100 + cuts * every + index * 60, 'repair', 'step-done', on('a')]),
+));
+
+test('the long night takes 20 seconds, and each of its three cuts is seen', () => {
+  const lines = readFileSync(new URL('../runs/20261222-224152-402f.jsonl', import.meta.url), 'utf8').trim().split('\n');
+  const moments = tellMoments(lines.map((line) => JSON.parse(line)));
+  assert.equal(moments.filter(({ loud }) => loud).length, 3);
+  const pace = paceOf(moments, QUICK);
+  assert.ok(Math.abs(pace.length - 20_000) < 50);
+  const frames = assertSound(moments, pace);
+  // The lights come on between two cuts for long enough to see it.
+  const lit = frames.map(({ dark }) => (dark ? 'x' : '.')).join('').split(/x+/);
+  assert.equal(lit.length, 4);
+  assert.ok(lit.every((part) => part.length * STEP >= 400), String(lit.map((part) => part.length * STEP)));
+  // Most of the work was done in the first hour of eight. Neither it nor the rest may run off with the show.
+  const hour = pace.timeAt(moments.find(({ at }) => at >= moments[0].at + 3_600_000).cue);
+  assert.ok(hour > 5000 && hour < 12_000, `${hour}`);
+});
+
+test('a night without a cut, or with two within a minute, takes 20 seconds too', () => {
+  for (const moments of [nightWith(0, 0), nightWith(2, 25)]) {
+    const pace = paceOf(moments, QUICK);
+    assert.ok(Math.abs(pace.length - 20_000) < 50);
+    assertSound(moments, pace);
+  }
+});
+
+test('with more cuts than fit the show gets longer, and no cut gets shorter', () => {
+  const moments = nightWith(20, 600);
+  const pace = paceOf(moments, QUICK);
+  assert.ok(pace.length > 20 * 1200 && pace.length < 60_000, `${pace.length}`);
+  assertSound(moments, pace);
+});
+
+test('a short night is not stretched, and one without a length has no show', () => {
+  const short = tellMoments(log([0, 'tower', 'shift-start'], [1, 'tower', 'flight-booked', on('a')], [2, 'tower', 'shift-end']));
+  const pace = paceOf(short, QUICK);
+  assert.ok(Math.abs(pace.length - lengthOf(short)) < 1);
+  assertSound(short, pace);
+  for (const moments of [[], short.slice(0, 1)]) assert.deepEqual([paceOf(moments, QUICK).length, paceOf(moments, QUICK).cueAt(0)], [0, 0]);
+  const cutAtTheEnd = tellMoments(log([0, 'tower', 'flight-start', on('a')], [9, 'tower', 'shift-resume']));
+  assertSound(cutAtTheEnd, paceOf(cutAtTheEnd, QUICK));
+});
+
+test('every step is the pace of the moments themselves', () => {
+  const moments = nightWith(1, 60);
+  const pace = paceFor(moments, '0');
+  assert.deepEqual([pace.length, pace.cueAt(1234), pace.timeAt(1234)], [lengthOf(moments), 1234, 1234]);
+  assert.ok(Math.abs(paceFor(moments, '20').length - 20_000) < 50);
+});
+
+test('the length of a show is told in whole words', () => {
+  assert.deepEqual([20_000, 60_000, 1000, 6730, 569_642].map(inWords), ['20 seconds', '1 minute', '1 second', '7 seconds', '9 minutes']);
 });
 
 test('letters flip on the way and end on the word', () => {
