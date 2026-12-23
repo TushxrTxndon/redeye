@@ -98,7 +98,13 @@ test('refuses test paths unless allowed', () => {
 
 test('a test path is known in any case and with either slash', () => {
   for (const path of ['tests/test_a.py', 'x\\Tests\\a.js', 'a.spec.ts']) assert.equal(isTestPath(path), true, path);
-  for (const path of ['a.py', 'src/latest.js', 'package.json']) assert.equal(isTestPath(path), false, path);
+  for (const path of ['a.py', 'src/latest.js', 'package.json', 'a.test.d/b.js']) assert.equal(isTestPath(path), false, path);
+});
+
+test('checks a long path that nearly names a test quickly', () => {
+  const started = performance.now();
+  assert.equal(isTestPath(`${'.test.'.repeat(50_000)}/a.js`), false);
+  assert.ok(performance.now() - started < 1000);
 });
 
 test('a repair takes a pull request back when none of its source files differs from the base any more', () => {
@@ -261,6 +267,8 @@ test('says with what a checker is silenced, from the start of the comment or the
     ['it.skip(adds, () => {', "  it.skip('adds', () => {"],
     ['@pytest.mark.skip(reason=later)', '@pytest.mark.skip(reason="later")'],
     ['.skip(1)', 'suite().skip(1)'],
+    [`${'x'.repeat(30)}.skip(1)`, `(${'x'.repeat(30)}.skip(1)`],
+    ['.skip(1)', `(${'x'.repeat(31)}.skip(1)`],
     ['type: ignore', 'x = 1  type: ignore'],
     ['# noqa', 'x = 1', 'y = 1  # noqa', 'pytest.skip("a")'],
     ['sys.exit(0) # noqa', 'sys.exit(0)  # noqa'],
