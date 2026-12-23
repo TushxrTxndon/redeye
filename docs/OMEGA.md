@@ -1,19 +1,20 @@
 # What Omega does in Redeye
 
-One red pull request is one run of an Omega workflow: 20 steps, a model at two of them, a coding agent at one, and an edge that
-leads back when a repair is refused. The step in which the project's formatter lays out tests came after the night, which had 19.
-The numbers below are from
-[the night of 23 December 2026](../runs/20261222-224152-402f.log), eight hours with nobody at the keyboard.
+**One red pull request is one run of an Omega workflow, and a kill does not make it start again.** These are the numbers of
+[the night of 23 December 2026](../runs/20261222-224152-402f.log), eight hours with nobody at the keyboard:
 
 | | In that night |
 | --- | --- |
 | Pull requests flown | 42 |
+| Kills and restarts | 3, without a person |
+| Finished steps that ran again after a restart | 0, confirmed by `npm run blackbox` |
 | Steps started and finished | 406 and 403. The three without an end are the three that were killed |
 | Times one role handed work to another | 91 |
 | Times a refusal led back for another try | 5 |
-| Kills and restarts | 3, without a person |
-| Finished steps that ran again after a restart | 0, confirmed by `npm run blackbox` |
 | Written to GitHub | 13 pushes, 12 drafts, 9 comments, each with its row in the ledger |
+
+The workflow has 20 steps, a model at two of them, a coding agent at one, and an edge that leads back when a repair is refused.
+The night had 19: the step in which the project's formatter lays out tests came after it.
 
 ## Who hands what to whom
 
@@ -44,10 +45,46 @@ Dispatcher are plain code on purpose: whether a test passed is not a matter of o
 | `InMemoryTraceSink` | [trace.mjs](../src/trace.mjs) | No [public trace](../runs/20261222-224152-402f-trace.jsonl), 2,564 lines without any text from a pull request |
 | Workflow evals with the judge `output.exact` | [eval/](../eval) | "41 of 42 right" would be our word, not a [score](SCORECARD.md) |
 
-## Three kills in the night
+## The kills, from the strongest proof to the weakest
 
-[The watchman](../watchman) wrote the times down first, then killed the process and started it again. One of the three, as it stands in
-the two logs:
+[The watchman](../watchman) writes the planned times down first, then kills the process with SIGKILL and starts it again.
+The runs below are never added up.
+
+### Two kills while Tirion was writing, with everything real
+
+In [the second run](EVIDENCE.md#the-second-run) nothing was a stand-in: GitHub, SonarQube, Tirion and publishing were real. Both kills hit
+`mechanic-repair`, the step in which Tirion edits.
+
+| | Pull request 38 | Pull request 41 |
+| --- | --- | --- |
+| Killed, UTC | 11:52:06.634 | 11:56:54.062 |
+| First line in the log after it | 11:52:16.558, **10 seconds later** | 11:57:03.426, **9 seconds later** |
+| Finished steps kept | 8 | 8 |
+| Ran again | Only `mechanic-repair` | Only `mechanic-repair` |
+| Tirion | The same session, resumed | The same session, resumed |
+| How it ended | One draft, [63](https://github.com/TushxrTxndon/arrow-mirror/pull/63). It is [wrong](DRAFT-63.md): it cancels the author's change | Left to a person after three refused tries |
+
+The whole run had 280 finished steps, and none was repeated after a restart: `npm run blackbox -- 20261223-112556-4bed --offline`.
+Open [the watchman's record](../runs/20261223-112556-4bed-watchman.jsonl) beside [the log](../runs/20261223-112556-4bed.log).
+
+### Two kills in the middle of real repairs
+
+Before that, on the same afternoon from 13:29 to 14:05 IST, Redeye flew five pull requests of the night again on commit
+[58ffc34](https://github.com/TushxrTxndon/redeye/commit/58ffc34). Publishing was switched off, so SonarQube was not asked. Nothing else was a stand-in.
+
+| | |
+| --- | --- |
+| Kills | 2, both in `mechanic-repair`, in pull requests 7 and 8 ([the watchman's diary](../runs/20261223-075938-8668-watchman.jsonl)) |
+| Back after | 2 min 25 s and 11 s ([the log](../runs/20261223-075938-8668.log)) |
+| Finished steps | 62, none of them ran again after a restart (`npm run blackbox -- 20261223-075938-8668`) |
+| Repairs | 7, 8, 29 and 48, each proven by its tests and approved by the Reviewer |
+| Not repaired | 5. In the night Tirion repaired it; this time it changed nothing and said that the tests rule the change out |
+
+A model does not decide the same way twice.
+
+### Three kills in the night
+
+The step that was cut off ran again, and the 33 pull requests that were done stayed done. One of the three, as it stands in the two logs:
 
     01:09:04.032  inspector-head  step-start     pr43
     01:09:05.028  watchman        killed         SIGKILL
@@ -55,13 +92,12 @@ the two logs:
     01:09:30.352  tower           shift-resume   restarts 1
     01:09:32.554  inspector-head  step-start     pr43
 
-The step that was cut off ran again. The 33 pull requests that were done stayed done. **The weak point:** all three kills came within
-a minute and hit the same early step, because Redeye had been idle when they were due. None of them hit Tirion at work.
+**The weak point:** all three came within a minute and hit the same early step, not Tirion at work, because Redeye had been idle when they were due.
 
-## A kill while Tirion was writing
+### A kill while Tirion was writing, in a drill
 
-So we did that afterwards, in a drill with the real Tirion. GitHub and SonarQube were stand-ins; Redeye, Omega, git, the tests and
-Tirion were not. [The receipt](receipts/2026-12-23-kill-while-tirion-writes.json) says:
+Redeye, Omega, git, the tests and Tirion were real. GitHub and SonarQube were stand-ins.
+[The receipt](receipts/2026-12-23-kill-while-tirion-writes.json) says:
 
 | | |
 | --- | --- |
@@ -71,20 +107,11 @@ Tirion were not. [The receipt](receipts/2026-12-23-kill-while-tirion-writes.json
 | Result | Landed, with one fix pull request, one comment and one commit |
 | Left behind | No process |
 
-## Two kills in the middle of real repairs
+### 202 kills on GitHub's machines
 
-On the same afternoon, 13:29 to 14:05 IST, Redeye flew five pull requests of the night again on commit
-[58ffc34](https://github.com/TushxrTxndon/redeye/commit/58ffc34), with publishing switched off. Nothing but that was a stand-in. The watchman
-waited until Tirion was at work and then killed the process, once in pull request 7 and once in 8.
-
-| | |
-| --- | --- |
-| Kills | 2, both in `mechanic-repair` ([the watchman's diary](../runs/20261223-075938-8668-watchman.jsonl)) |
-| Finished steps | 62, none of them ran again after a restart (`npm run blackbox -- 20261223-075938-8668`) |
-| Repairs | 7, 8, 29 and 48, each proven by its tests and approved by the Reviewer |
-| Not repaired | 5. In the night Tirion repaired it; this time it changed nothing and said that the tests rule the change out |
-
-A model does not decide the same way twice. These numbers are not added to those of the night.
+[After every change to the code](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) GitHub's machines kill one flight at each
+of the 19 steps that it takes. On 23 December 2026 at 13:44 IST there were 11 finished runs, with 202 kills. All 11 passed: no finished step ran again.
+Three more runs were cancelled by a newer one. GitHub, SonarQube and Tirion are stand-ins there; the kill, Omega, git and the tests are real.
 
 ## The worst moment: GitHub has it, Redeye does not know yet
 
@@ -129,7 +156,4 @@ and [a test](../test/mechanic.test.mjs) ("a session lock that a killed night nev
     npm run drill -- --every-step  # one kill at each of the 19 steps that its flight takes
     npm run drill -- --tirion      # one kill while the real Tirion writes; it needs your Tirion account
 
-GitHub's machines do the second one [after every change to the code](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml).
-On 23 December 2026 at 13:44 IST there were 11 finished runs of it, with 202 kills. All 11 passed: no finished step ran again. Three more
-runs were cancelled by a newer one. Each log can be opened.
 In the first two, GitHub, SonarQube and Tirion are stand-ins. The kill, Omega, git and the tests are real.

@@ -34,8 +34,8 @@ to 10 minutes. It stops when the night is over or at Ctrl+C, and when Redeye end
 shift. Once a shift is open, an outage does not end the night: the watchman tries until its hours are over.
 
 `npm run night -- --plug 3` also kills Redeye three times with SIGKILL. The moments are drawn when the shift opens, in the first
-third of the night, and written down before the first one comes. Each kill waits until a step of a flight is running, and is
-skipped if none runs any more. Here nothing is a stand-in: GitHub, SonarQube and Tirion are the ones in your config.
+third of the night, and written down before the first one comes. Each kill waits until a step is running in a flight that
+was not killed yet, and is skipped if there is none any more. Here nothing is a stand-in: GitHub, SonarQube and Tirion are the ones in your config.
 
 `runs/<runId>-watchman.jsonl` holds one line for everything the watchman did. An `ended` with `"planned": false` and a code
 other than 0 was an accident.

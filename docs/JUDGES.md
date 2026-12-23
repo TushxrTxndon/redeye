@@ -11,13 +11,13 @@ The proof for each claim, and what we have not shown yet, is in [EVIDENCE.md](EV
 
 ## Where to look for what
 
-| You judge | Look at |
-| --- | --- |
-| Tirion and SonarQube in our own work | [What SonarQube refused and how Tirion repaired it, where Tirion fell short, and every session](TIRION.md). [Pull request 1](https://github.com/TushxrTxndon/redeye/pull/1), where the gate refused our code first. [The project on SonarQube Cloud](https://sonarcloud.io/project/overview?id=TushxrTxndon_redeye) |
-| Omega | [What each part does, with the numbers of the night](OMEGA.md), and [the crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) |
-| All three together | [One repair of a failing test](https://github.com/TushxrTxndon/arrow-mirror/pull/32): Omega ran it, Tirion wrote it, and the author heard of it only after the gate had passed. [Another one](https://github.com/TushxrTxndon/arrow-mirror/pull/49) was refused by SonarQube first. It passed on the second try without a new test, so read [what we say about it](../README.md#the-night-of-23-december-2026) |
-| Would a team leave it running? | [What it may not do, with the test for each rule](TRUST.md). [How well it tells an honest repair from one that cheats](REVIEWER.md). Or ask about [a repository of your own](../README.md#try-it-on-your-own-repository), without any setup |
-| The morning report | [The last night](https://tushxrtxndon.github.io/redeye/). Press "The night in 20 seconds", or [take the tour](https://tushxrtxndon.github.io/redeye/#tour). Click the eyes to go back to the night |
+| You judge | The strongest fact | Look at |
+| --- | --- | --- |
+| Tirion and SonarQube in our own work | **SonarQube refused three of our own pull requests, and Tirion repaired each cause.** Tirion wrote 90 commits, with more than 80% of the lines of code and tests | [What was refused, what Tirion changed, where it fell short](TIRION.md). [Pull request 1](https://github.com/TushxrTxndon/redeye/pull/1), refused first and then passed. [The project on SonarQube Cloud](https://sonarcloud.io/project/overview?id=TushxrTxndon_redeye) |
+| Omega | **Killed twice while Tirion was writing a repair, Redeye was back after 10 and 9 seconds, in the same Tirion session.** In the crash test on GitHub's machines, 202 kills in 11 runs repeated no finished step | [The kills, and what each part of Omega does](OMEGA.md). [The crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) |
+| All three together | **SonarQube refused [draft 68](https://github.com/TushxrTxndon/arrow-mirror/pull/68) at 64.7% coverage of new code. The reason went back as Tirion's next order, Tirion added 9 tests, and SonarQube passed the same draft at 100%.** Omega ran the loop | [Draft 67](https://github.com/TushxrTxndon/arrow-mirror/pull/67) went from 75% to 100% in the same way. [Draft 32](https://github.com/TushxrTxndon/arrow-mirror/pull/32) repaired a failing test in one try. [The log](../runs/20261223-112556-4bed.log) of drafts 67 and 68 |
+| Would a team leave it running? | **It has no way to merge.** It caught 13 of 13 planted repairs that cheat and passed 9 of 9 honest ones. One real repair that was wrong got through, and [we changed the Reviewer](DRAFT-63.md) | [Each rule with its test](TRUST.md). [The planted repairs](REVIEWER.md). Or ask about [a repository of your own](../whose/README.md), without a key or a setup |
+| The morning report | **42 red pull requests on one page, every number counted from the log.** It says what waits for you | [The last night](https://tushxrtxndon.github.io/redeye/). Press "The night in 20 seconds", or [take the tour](https://tushxrtxndon.github.io/redeye/#tour). Click the eyes to go back to the night |
 
 ## Pull the plug yourself
 
@@ -45,7 +45,7 @@ known edit and one known review. More in [drill/README.md](../drill/README.md).
 
 ## Check our night
 
-The night lasted 8 hours: [the result](../README.md#the-night-of-23-december-2026), [the log](../runs/20261222-224152-402f.log),
+The night lasted 8 hours, and all 62 claims were confirmed: [the report](../runs/20261222-224152-402f-report.md), [the log](../runs/20261222-224152-402f.log),
 [the check](../runs/20261222-224152-402f-blackbox.json). To repeat the check, run `npm run blackbox -- 20261222-224152-402f`. Without a token in
 `GH_TOKEN`, GitHub's limit leaves about 11 of the 62 claims "not checked".
 

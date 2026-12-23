@@ -37,14 +37,11 @@ when a test named here no longer exists.
 
 ## What this does not protect against
 
-- The limits are in Redeye's code, not in the GitHub account it uses. Give it an account that can do no more than it needs,
-  and protect your main branch.
-- The guards know common tricks, not all of them. A repair that passes every check can still be wrong. That is why it is a
-  draft, and why a person merges it.
-- A new test file is off until `target.newTest` names one. The code checks that its tests run and pass, not that they are good
-  tests. Only the Reviewer, a model, looks for a test that checks nothing. Read the file before you merge.
-- The formatter is off until `target.format` names one. The syntax trees are compared by the recipe in the image; a formatter
-  command of your own has to bring such a check itself. The second look cannot see a changed indentation, nor what a comma or
-  a bracket meant. The new order of imports is allowed, and in rare cases it matters.
-- Tirion runs on this computer, not in Docker. It may edit the checkout it was given and gets no shell.
-- The spending limit uses Tirion's own estimate at list prices. An attempt that has started is finished.
+- **A GitHub account that can do more than Redeye.** The limits are in our code, so give it an account with few rights and protect your main branch.
+- **A repair that passes every check and is still wrong.** [It has happened](DRAFT-63.md), so every repair is a draft and a person merges.
+- **A new test that checks nothing.** Code sees only that it runs and passes, and the Reviewer, a model, judges the rest. It is off until `target.newTest` names a file.
+- **A formatter that changes the meaning.** Our recipe compares the syntax trees; a command of your own has to do that itself. It is off until `target.format` names one.
+- **What the second look at a layout cannot see:** indentation, and what a comma or a bracket meant. Our recipe's syntax trees cover both.
+- **A new order of imports.** It is allowed, and in rare cases it matters. Open: read it in the draft.
+- **Tirion outside of Docker.** It runs on this computer, so it may edit only the checkout it was given and gets no shell.
+- **A bill above the limit.** The limit uses Tirion's estimate at list prices, and a started attempt is finished. After that no new one starts.

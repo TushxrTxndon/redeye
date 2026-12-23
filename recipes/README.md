@@ -18,6 +18,7 @@ linter with `together` follows imports and would meet the file again, so its cas
 2. Copy `target` from `arrow/redeye.config.example.json` into your `redeye.config.json`. `image` is the name you gave
    the image, `test` starts `tools.py` in it, and `junit` is the same file as after `--junit`. `format` is optional: with it
    Redeye lays out the tests of a pull request with the project's own formatters, because Tirion may not touch a test that exists.
+   `newTest` is optional too: the one path at which Tirion may add a test file, after SonarQube refused a repair for its coverage.
 
 ## Add a project
 

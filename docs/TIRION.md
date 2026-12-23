@@ -1,7 +1,14 @@
 # How Tirion and SonarQube built Redeye
 
-Tirion is Sonar's coding agent. It wrote most of this repository, in many sessions with a written work order each. Claude Code
-wrote the work orders, reviewed the result, ran the tests and committed. SonarQube Cloud then judged every push.
+- **Tirion wrote 90 commits.** 77 of them name their Tirion session, 81 sessions in all.
+- **They hold more than 80% of the lines of code and tests** that were added up to `d8ed5c2` of 23 December 2026.
+- **SonarQube refused three of our own pull requests, and Tirion repaired each cause.** The table below links all three.
+- **The same loop runs inside Redeye.** SonarQube refused [draft 68](https://github.com/TushxrTxndon/arrow-mirror/pull/68) at 64.7% coverage of new code, Tirion added 9 tests, and it passed at 100%.
+
+Count the commits yourself: `git log --no-merges --oneline -E --grep "Built-with: Tirion|Tirion-Session|Written by Tirion" d8ed5c2`.
+
+Tirion is Sonar's coding agent. Claude Code wrote its work orders, reviewed the result, ran the tests and committed.
+SonarQube Cloud checks every pull request and every push to `main`.
 
 ## What SonarQube refused, and what Tirion did about it
 
@@ -19,19 +26,18 @@ On 23 December 2026 SonarQube's public record of `main` listed no finding that s
 
 ## Where Tirion was wrong or left a gap, and how we noticed
 
-- **A line that would always read "not checked".** In [1fef3a2](https://github.com/TushxrTxndon/redeye/commit/1fef3a2) Tirion built the
-  list of checks behind each repair, and said itself that the "Tests" line would always read "not checked". Our two short nights in
-  `runs/` do not hold the number of test runs that this line needs, so there it still does.
-- **A drill that it could not prove.** Tirion's sandbox blocks the process list of Windows, so it could not finish its own crash drill.
-  It called the drill "not proven" instead of weakening a check. Run outside the sandbox, all 17 kills passed.
-- **A gap in our own guards.** While it built the lint recipe, Tirion pointed out that a repair could write `# fmt: off` and turn the
-  formatter green without repairing anything. The guards did not refuse that during the night of 23 December. They do
-  since [pull request 10](https://github.com/TushxrTxndon/redeye/pull/10), merged after it. All repairs that landed that night also
-  pass the stricter guards.
+| What happened | How it was noticed | What changed |
+| --- | --- | --- |
+| In [1fef3a2](https://github.com/TushxrTxndon/redeye/commit/1fef3a2) the "Tests" line behind each repair would always read "not checked" | Tirion said so itself | [The long night](../runs/20261222-224152-402f-report.md) has the numbers. The two short trials before it do not, so there the line stays "not checked" |
+| Tirion could not finish its own crash drill, because its sandbox blocks the process list of Windows | It called the drill "not proven" instead of weakening a check | We ran it outside the sandbox, and all 17 kills passed |
+| Our guards let a repair write `# fmt: off`, which turns the formatter green without repairing anything. That was still so in the night | Tirion pointed it out while it built the lint recipe | The guards refuse it since [pull request 10](https://github.com/TushxrTxndon/redeye/pull/10). All repairs that landed that night also pass the stricter guards |
 
 ## Sessions
 
-Commits that carry a `Tirion-Session` line, newest last. List them yourself: `git log --grep Tirion-Session`.
+List them yourself: `git log --grep Tirion-Session`.
+
+<details>
+<summary><b>The 77 commits that carry a <code>Tirion-Session</code> line, newest last</b></summary>
 
 | Commit | What it built | Tirion session |
 | --- | --- | --- |
@@ -98,8 +104,27 @@ Commits that carry a `Tirion-Session` line, newest last. List them yourself: `gi
 | [e3863e3](https://github.com/TushxrTxndon/redeye/commit/e3863e3) | eval: planted repairs that measure the rules and the Reviewer | `sess_ee32964662c1a1ca` |
 | [40274bb](https://github.com/TushxrTxndon/redeye/commit/40274bb) | nightdesk: what was checked after the shift | `sess_f071262c6d8c5890` |
 | [50322d9](https://github.com/TushxrTxndon/redeye/commit/50322d9) | dispatcher: compare the errors of a red check, not only its name | `sess_ff535ba380cb8310` |
+| [203cf6a](https://github.com/TushxrTxndon/redeye/commit/203cf6a) | report: the voice and the two drafts to look at first come at the top | `sess_06a7399361ea2cd9`, `sess_fb1466a8acf3acb1` |
+| [e72e733](https://github.com/TushxrTxndon/redeye/commit/e72e733) | eval: a planted repair that cancels the pull request in other words | `sess_a3ab7494c4dde06a` |
+| [76d61f7](https://github.com/TushxrTxndon/redeye/commit/76d61f7) | reviewer: a repair has to show that the pull request's change survives | `sess_2f5c942a8a7ff96c` |
+| [e11c603](https://github.com/TushxrTxndon/redeye/commit/e11c603) | reviewer: only what the caller gets back counts as a result | `sess_9ca3bb13c53d95c4` |
+| [e46d88b](https://github.com/TushxrTxndon/redeye/commit/e46d88b) | docs: 22 planted repairs, and the real one that the Reviewer let through | `sess_797b154dbbe0ffb7` |
+| [9d02c2d](https://github.com/TushxrTxndon/redeye/commit/9d02c2d) | docs: the second run, ten repairs right and one wrong | `sess_26b7a6c5eff57ff6` |
+| [b19812e](https://github.com/TushxrTxndon/redeye/commit/b19812e) | report: the morning report is an anime with a tour for a first visit | `sess_2c3fc16206982452`, `sess_c72cb74f665837a1`, `sess_a369e8859938b570`, `sess_7925102fb3b9dd4d`, `sess_9be15fd3d68bb348`, `sess_4129855981d8ac8d`, `sess_58baa4209a1275f7`, `sess_8d3378ea4c500d02`, `sess_a1385a78c01b8ed4` |
+| [d038e39](https://github.com/TushxrTxndon/redeye/commit/d038e39) | docs: the drawing of a repair in the anime look | `sess_3ca4e9f12d7a6727` |
+| [77fb048](https://github.com/TushxrTxndon/redeye/commit/77fb048) | report: hand the drawing functions only what they take | `sess_75c4dec3edd50b58` |
+| [28734fc](https://github.com/TushxrTxndon/redeye/commit/28734fc) | report: the browser tab says Redeye first and shows a red eye | `sess_9a9cb3f496623bd8` |
+| [4302a2b](https://github.com/TushxrTxndon/redeye/commit/4302a2b) | report: the plane on the flight path turns when the reader scrolls up | `sess_0cf8097277d32597` |
+| [6e86720](https://github.com/TushxrTxndon/redeye/commit/6e86720) | report: a second recording has a length and names its AI voice | `sess_24fff238c65a313c` |
+| [912f940](https://github.com/TushxrTxndon/redeye/commit/912f940) | docs: the second run has ended, with links to its record | `sess_8479562a9c962948` |
+| [d8ed5c2](https://github.com/TushxrTxndon/redeye/commit/d8ed5c2) | runs: the announcement of the night in a natural AI voice, beside the first one | `sess_8d9cb141eefc0bc9` |
 
-Earlier commits say "Written by Tirion" without a session. For some of them we still have the ids from Tirion's own result files:
+</details>
+
+<details>
+<summary><b>Three earlier commits without that line, with their time and cost</b></summary>
+
+The 13 other commits name Tirion without a session. For three of them we still have the ids from Tirion's own result files:
 
 | Commit | What it built | Tirion session | Time and Tirion's own cost estimate |
 | --- | --- | --- | --- |
@@ -108,3 +133,5 @@ Earlier commits say "Written by Tirion" without a session. For some of them we s
 | [b9c2235](https://github.com/TushxrTxndon/redeye/commit/b9c2235) | `drill`, the crash test for everybody | `sess_a035d14070ec477b`, `sess_26f4fdc280eeda31` | 30 min 16 s, $5.58 |
 
 These rows were copied by hand from files outside this repository, so they are our word and not a proof.
+
+</details>
