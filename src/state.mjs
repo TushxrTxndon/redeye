@@ -33,7 +33,7 @@ export function lockState(dir) {
 }
 
 // What a shift that an older Redeye saved does not have.
-const NEWER_FIELDS = { command: null, baseBranch: null, imageId: null, budget: null, spend: [] };
+const NEWER_FIELDS = { command: null, baseBranch: null, only: null, imageId: null, budget: null, spend: [] };
 
 function newShift({ config, command, imageId = null, now }) {
   const startedAt = new Date(now).toISOString();
@@ -49,11 +49,15 @@ function newShift({ config, command, imageId = null, now }) {
     headline: null,
     command,
     baseBranch: config.target.base,
+    only: config.target.only ?? null, // the numbers of the only pull requests it looks at, or null for all
     imageId,
     budget: config.budget,
     spend: [], // what each run of a model used, as src/budget.mjs notes it
   };
 }
+
+/** All that two lists of pull requests allow together. Null allows every one. */
+const eitherOf = (one, other) => one && other && [...new Set([...one, ...other])];
 
 function readState(file) {
   const state = readJson(file, { shift: null, command: null, flights: [], published: [] });
@@ -82,9 +86,11 @@ export function createState(dir) {
       Object.assign(state, { shift: newShift({ config, command, imageId, now }), command, flights: [] });
       save();
     },
-    resume({ imageId = state.shift.imageId, budget = state.shift.budget } = {}) {
+    resume({ imageId = state.shift.imageId, budget = state.shift.budget, only = state.shift.only } = {}) {
       state.shift.restarts += 1;
       state.shift.budget = budget;
+      // The config may have changed meanwhile, and the report speaks of the whole shift.
+      state.shift.only = eitherOf(state.shift.only, only);
       // Once the image was replaced, or was not noted at first, no single id is true of the whole shift.
       if (imageId !== state.shift.imageId) state.shift.imageId = null;
       save();

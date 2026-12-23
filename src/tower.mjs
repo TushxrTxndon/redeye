@@ -59,7 +59,8 @@ async function tellMorning({ config, runId, decision, handover, scrub, speak, po
 const isOver = (shift, now) => now >= Date.parse(shift.endsAt);
 
 function createTower({ config, state, crew, lessons, announce, tell, scrub, github, log, report, pr, now, sleep, effects }) {
-  const { trustedAuthors, sandbox } = config.target;
+  const { trustedAuthors, sandbox, only = null } = config.target;
+  const isChosen = (number) => only === null || only.includes(number);
   // Without a container the PR's code runs as us.
   const isTrusted = ({ author }) => sandbox === 'docker' || trustedAuthors.includes(author);
   const minutesLeft = () => Math.max(0, Math.round((Date.parse(state.shift.endsAt) - now()) / MINUTE_MS));
@@ -92,9 +93,11 @@ function createTower({ config, state, crew, lessons, announce, tell, scrub, gith
     }
     state.shift.polls += 1;
     state.save();
-    const wanted = flights.filter(({ number }) => pr === null || number === pr);
+    const wanted = flights.filter(({ number }) => isChosen(number) && (pr === null || number === pr));
     await book(wanted);
-    if (pr !== null && wanted.length === 0) log('tower', 'nothing-to-do', { pr, why: 'it is not an open red PR' });
+    if (pr !== null && wanted.length === 0) {
+      log('tower', 'nothing-to-do', { pr, why: isChosen(pr) ? 'it is not an open red PR' : 'target.only does not name it' });
+    }
     return true;
   }
 
@@ -241,7 +244,7 @@ export async function runShift({
     // Killed right after the shift was closed, it may have left an older report.
     if (goOn && !state.isOpen) return { reached: true, report: writeReport({ config, state, scrub, now: now() }) };
     const resumed = state.isOpen;
-    if (resumed) state.resume({ imageId, budget: config.budget });
+    if (resumed) state.resume({ imageId, budget: config.budget, only: config.target.only ?? null });
     else state.start({ config, command, imageId, now: now() });
 
     return await withCrew(async ({ log, report, tower }) => {

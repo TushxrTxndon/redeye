@@ -94,6 +94,14 @@ test('the headline is the counted one', () => {
   }
 });
 
+test('a night of chosen pull requests says so, and any other says nothing about it', () => {
+  const said = 'Redeye was told to look only at these pull requests: 7, 9.';
+  for (const flights of [[], [flight(7, 'landed')]]) {
+    for (const text of sections(render(flights, { only: [7, 9] }), 'The board')) assert.ok(text.includes(said));
+    for (const only of [null, undefined]) assert.ok(!render(flights, { only }).markdown.includes('look only at'));
+  }
+});
+
 test('a PR that flew twice is not counted as two PRs', () => {
   const board = render([flight(1, 'rebooked'), flight(1, 'landed')]);
   assert.ok(board.markdown.startsWith('## 1 red pull request. 1 repaired, 1 needs you.'));

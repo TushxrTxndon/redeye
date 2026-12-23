@@ -97,6 +97,14 @@ test('host mode needs trusted authors and no image', (t) => {
   assert.throws(() => load(t, { target: { ...TARGET, sandbox: 'none' } }), /target\.sandbox/);
 });
 
+test('target.only is null or a list of pull request numbers', (t) => {
+  assert.equal(load(t, { target: TARGET }).target.only, null);
+  for (const only of [null, [7], [7, 12]]) assert.deepEqual(load(t, { target: { ...TARGET, only } }).target.only, only);
+  for (const only of [[], 7, '7', ['7'], [0], [-1], [1.5], [7, null], {}, false]) {
+    assert.throws(() => load(t, { target: { ...TARGET, only } }), /target\.only/, JSON.stringify(only));
+  }
+});
+
 test('tirion command, effort and timeoutSeconds are validated', (t) => {
   const tirion = { command: ['node', 'fake.mjs'], effort: 'high', timeoutSeconds: 1.5 };
   assert.deepEqual(load(t, { target: TARGET, tirion }).tirion, { provider: null, model: null, ...tirion });

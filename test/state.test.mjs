@@ -110,6 +110,20 @@ test('a shift says what was started, on which branch and in which image', (t) =>
   assert.deepEqual(facts(state.shift), ['watch', 'main', null]);
 });
 
+test('a shift names the only pull requests it looked at, also when the list changed on the way', (t) => {
+  const dir = folder(t);
+  const state = createState(dir);
+  const config = configOf(dir);
+  state.start({ config: { ...config, target: { ...config.target, only: [7, 9] } }, command: 'watch', now: 0 });
+  state.resume();
+  assert.deepEqual(createState(dir).shift.only, [7, 9]);
+  state.resume({ only: [9, 11] });
+  assert.deepEqual(createState(dir).shift.only, [7, 9, 11]);
+  state.resume({ only: null });
+  state.resume({ only: [7] });
+  assert.equal(createState(dir).shift.only, null, 'for a while it looked at all of them');
+});
+
 test('what the models used outlives a restart and ends with the shift, and the newest limits count', (t) => {
   const dir = folder(t);
   const state = createState(dir);
@@ -134,7 +148,7 @@ test('what an older Redeye saved reads with the defaults of the newer fields', (
   writeFileSync(join(dir, 'shift.json'), JSON.stringify(saved));
   const state = createState(dir);
   state.resume({ imageId: 'sha256:1' });
-  assert.deepEqual(state.shift, { runId: 'old', finishedAt: null, restarts: 1, command: null, baseBranch: null, imageId: null, budget: null, spend: [] });
+  assert.deepEqual(state.shift, { runId: 'old', finishedAt: null, restarts: 1, command: null, baseBranch: null, only: null, imageId: null, budget: null, spend: [] });
   assert.deepEqual(state.results(), [{
     ...result, notes: [], ci: null, stillRed: [], proofs: null, effects: [],
     repairs: [{ attempt: 1, reasons: ['x'], refusedBy: null, commit: null, patch: '', gate: null }],

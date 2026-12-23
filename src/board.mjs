@@ -149,9 +149,12 @@ function boardRow(flight, project) {
   ];
 }
 
-function boardNote({ flights, landed }) {
-  if (flights === 0) return 'No arrivals.';
-  return sentences([count(flights, 'flight'), landed > 0 && 'A landed fix is an open draft PR; merging it is up to you']);
+function boardNote({ flights, landed }, only) {
+  return sentences([
+    flights === 0 ? 'No arrivals' : count(flights, 'flight'),
+    landed > 0 && 'A landed fix is an open draft PR; merging it is up to you',
+    only && `Redeye was told to look only at these pull requests: ${few(only, 20, ', ')}`,
+  ]);
 }
 
 function basesMark(bases) {
@@ -262,7 +265,7 @@ function describe(shift, results, now) {
       ...(published.length > 0 ? [list('How each repair was checked', published.map(howChecked), '')] : []),
       ...(others.length > 0 ? [list('Good to know', toDos(others), '')] : []),
       list(`What went wrong (${wrong.length})`, wrong, 'Nothing: no repair was refused or sent back, no outage, no restart.'),
-      { title: 'The board', note: boardNote(decision.counts), rows: flights.map((flight) => boardRow(flight, shift.sonarProject)) },
+      { title: 'The board', note: boardNote(decision.counts, shift.only), rows: flights.map((flight) => boardRow(flight, shift.sonarProject)) },
       list('Announcement', [announcementOf(shift, decision)], ''),
       list('Shift facts', shiftFacts(shift, flights, now)),
       list('Nothing was merged', [], 'Redeye has no code that merges or approves. That part is yours.'),

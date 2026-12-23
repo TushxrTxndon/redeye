@@ -10,6 +10,7 @@ const DEFAULTS = {
     sandbox: 'docker',
     image: null,
     trustedAuthors: [],
+    only: null,
   },
   sonar: { project: null, host: 'https://sonarcloud.io' },
   hours: 6.5,
@@ -31,6 +32,7 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 const isText = (value) => typeof value === 'string' && value !== '';
 const isTextList = (value) => Array.isArray(value) && value.every(isText);
 const isPositive = (value) => Number.isFinite(value) && value > 0;
+const isNumberList = (value) => Array.isArray(value) && value.length > 0 && value.every((number) => Number.isSafeInteger(number) && number > 0);
 const isLimit = (value) => value === null || isPositive(value);
 
 function merge(file, problems) {
@@ -51,7 +53,7 @@ function applyEnv(config, env) {
   config.discord = { webhook: env.DISCORD_WEBHOOK || null };
 }
 
-function targetProblems({ repo, test, sandbox, image, trustedAuthors }) {
+function targetProblems({ repo, test, sandbox, image, trustedAuthors, only }) {
   const checks = [
     [isText(repo) && /^[\w-]+\/[\w.-]+$/.test(repo) && !/\/\.{1,2}$/.test(repo), 'target.repo must be "owner/name"'],
     [isTextList(test) && test.length > 0, 'target.test must be a non-empty array of strings'],
@@ -59,6 +61,7 @@ function targetProblems({ repo, test, sandbox, image, trustedAuthors }) {
     [sandbox !== 'docker' || isText(image), 'target.image is required when target.sandbox is "docker"'],
     [isTextList(trustedAuthors), 'target.trustedAuthors must be an array of logins'],
     [sandbox !== 'host' || trustedAuthors?.length > 0, 'target.trustedAuthors must not be empty when target.sandbox is "host"'],
+    [only === null || isNumberList(only), 'target.only must be null or a non-empty array of pull request numbers'],
   ];
   return checks.filter(([ok]) => !ok).map(([, problem]) => problem);
 }

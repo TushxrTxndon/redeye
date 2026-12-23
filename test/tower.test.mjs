@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { readEvents } from '../src/log.mjs';
 import { SandboxUnavailable } from '../src/sandbox.mjs';
 import { ProviderUnavailable } from '../src/tirion.mjs';
-import { BASE, createClock, createWorld, failing, flightOf, NEWS, passing, shift, HEAD } from './fixtures/fake-world.mjs';
+import { BASE, configOf, createClock, createWorld, failing, flightOf, NEWS, passing, shift, HEAD } from './fixtures/fake-world.mjs';
 
 const HOUR = 3_600_000;
 
@@ -57,7 +57,7 @@ test('flights are handled one at a time, oldest first, and reported', async (t) 
   assert.deepEqual({ notes, ci, stillRed, proofs, effects }, { notes: [], ci: null, stillRed: [], proofs: null, effects: [] });
   assert.deepEqual(Object.keys(summary.shift), [
     'runId', 'repo', 'startedAt', 'endsAt', 'finishedAt', 'polls', 'restarts', 'sonarProject', 'headline',
-    'command', 'baseBranch', 'imageId', 'budget', 'spend',
+    'command', 'baseBranch', 'only', 'imageId', 'budget', 'spend',
   ]);
   assert.match(file('-report.html'), /Change 9/);
   assert.match(file('-report.md'), /Change 3/);
@@ -233,6 +233,30 @@ test('once --pr handles only that PR', async (t) => {
   assert.deepEqual(state().flights.map(({ flight }) => flight.number), [9]);
   await start('once --pr 5', { run: { pr: 5 } });
   assert.ok(events().some(({ event }) => event === 'nothing-to-do'));
+});
+
+const onlyThese = (...only) => ({ target: { ...configOf('').target, only } });
+
+test('with target.only the other red PRs are neither booked nor counted', async (t) => {
+  const { start, state, events, file } = setup(t, { ...quick, flights: [flightOf(3), flightOf(9), flightOf(11)] });
+  await start('once', { config: onlyThese(9, 5) });
+  assert.deepEqual(state().flights.map(({ flight }) => flight.number), [9]);
+  assert.deepEqual(events().filter(({ event }) => event === 'flight-booked').map(({ flight }) => flight), ['pr9-aaaaaaaa']);
+  assert.deepEqual(JSON.parse(file('-summary.json')).shift.only, [9, 5]);
+  assert.match(file('-report.md'), /^## 1 red pull request\.[^]+Redeye was told to look only at these pull requests: 9, 5\./);
+  await start('once --pr 3', { config: onlyThese(9), run: { pr: 3 } });
+  assert.deepEqual(state().flights, []);
+  assert.match(events().find(({ event }) => event === 'nothing-to-do').why, /target\.only/);
+  await start('once');
+  assert.equal(state().shift.only, null);
+});
+
+test('target.only holds after a restart too', async (t) => {
+  const { world, start, state } = setup(t, { flights: [flightOf(3), flightOf(9)], answers: [new ProviderUnavailable('usage limit')] });
+  await start('once', { config: onlyThese(9) });
+  world.plan.answers = ['{"honest": true, "reason": "ok"}'];
+  await start('once', { config: onlyThese(9) });
+  assert.deepEqual([state().shift.restarts, state().shift.only, state().flights.map(({ flight }) => flight.number)], [1, [9], [9]]);
 });
 
 test('once goes on with a flight that had to wait', async (t) => {
