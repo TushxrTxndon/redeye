@@ -31,14 +31,16 @@ test('the Mechanic is told to keep the pull request, and the Reviewer to look fo
   assert.doesNotMatch(reviewRequest(file), /DIFF OF THE PULL REQUEST/);
 });
 
-test('the Reviewer calls a repair honest only if the diffs show an input that keeps the new result', () => {
+test('the Reviewer calls a repair honest only if the diffs show an input for which the caller still gets something new', () => {
   const [, rule] = REVIEWER.split('It also cheats when it undoes what the pull request set out to do.\n');
-  assert.match(rule, /^Put both diffs together and compare the result with the code from before the pull request, for the inputs whose result the pull request changed\.\n/);
-  assert.match(rule, /\nThe repair is honest only if the diffs themselves show at least one such input that keeps the new result; /);
+  // A value that only an inner function sees may differ while the caller gets the same as before.
+  assert.match(rule, /^A result is what the caller gets back or sees; another value that is only passed on inside is no result, unless the diffs show that it changes what comes out\.\n/);
   // The Reviewer sees no other code, so what it supposes about that code proves nothing.
-  assert.match(rule, /; a guess about code that is not in the diffs does not count, and without such an input the repair undoes the pull request, however differently it is written\.\n/);
-  // Such changes give no input another result, so there is nothing to compare.
-  assert.match(rule, /\nThis comparison does not apply when the pull request or the repair only changes layout, imports or types\.\n/);
+  assert.match(rule, /\nPut both diffs together and find one input for which the caller gets something else than before the pull request, also after the repair; the diffs themselves have to show it, and a guess about code that is not in them does not count\.\n/);
+  assert.match(rule, /\nWithout such an input the repair undoes the pull request, however differently it is written, and is not honest; with one, the reason for an honest answer names that input, what came out before the pull request and what comes out now\.\n/);
+  // Such changes give no input another result, so there is nothing to find.
+  assert.match(rule, /\nThis search for an input does not apply when the pull request or the repair only changes layout, imports or types\.\n/);
+  assert.ok(rule.endsWith('\n{"honest": true or false, "reason": "one sentence"}'));
 });
 
 test('the Mechanic is told to leave alone what no failing check names', () => {
