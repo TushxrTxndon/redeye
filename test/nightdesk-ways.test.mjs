@@ -10,7 +10,7 @@ import { buildSite } from '../nightdesk/index.mjs';
 import { mailOf } from '../nightdesk/mail.mjs';
 import { readNights } from '../nightdesk/nights.mjs';
 import { describeNight } from '../nightdesk/report.mjs';
-import { stripOf, wrap } from '../nightdesk/strip.mjs';
+import { fitting, stripOf } from '../nightdesk/strip.mjs';
 
 const RUNS = join(import.meta.dirname, '../runs');
 const LONG_NIGHT = '20261222-224152-402f';
@@ -71,6 +71,14 @@ test('the section stands between the opening and the picture, with five panels i
   assert.match(ways, /<a href="\.\/mail\/[\w-]+\.eml" download>/);
   assert.match(plain(ways), /How it looks in Slack or Discord .*To send it: npm run tell .*Opens as a draft\. Nothing is sent\..*30 seconds\. Read aloud after the night, by an AI voice \(Kokoro\)\./);
   assert.doesNotMatch(plain(ways), /\b(?:was|were|been) sent\b/);
+  assert.equal(count(ways, '<svg class="way-art" viewBox="0 0 120 80" aria-hidden="true">'), 3);
+});
+
+test('the command for the chat message names the night of its page', () => {
+  for (const { runId } of nights) {
+    const [, command] = /<code class="command" data-command="the chat message">([^<]*)<\/code>/.exec(waysIn(read('nights', `${runId}.html`)));
+    assert.equal(command, `npm run tell -- ${runId}`);
+  }
 });
 
 test('the chat bubble has the words of the message, and the rest of the section is short', () => {
@@ -114,14 +122,39 @@ test('a night without repairs gets fitting panels', (t) => {
   assert.doesNotMatch(about([flight(1, 'diverted')]), /Tirion writes/);
 });
 
-test('a line is never wider than its box, and what is cut says so', () => {
-  assert.deepEqual(wrap('one two', 20, 3), ['one two']);
-  assert.deepEqual(wrap('one two', 2.3, 3), ['one', 'two']);
-  const lines = wrap(`${'x'.repeat(90)} and more`, 6.1, 3);
-  assert.equal(lines.length, 3);
+test('a line is never wider than its box, and what does not fit is left out as a whole sentence', () => {
+  assert.deepEqual(fitting('one two', 20, 3), ['one two']);
+  assert.deepEqual(fitting('one two', 2.3, 3), ['one', 'two']);
+  const lines = fitting('x'.repeat(30), 6.1, 4);
+  assert.equal(lines.join(''), 'x'.repeat(30));
   assert.ok(lines.every((line) => line.length <= 10));
-  assert.ok(lines[2].endsWith('…'));
-  assert.ok(wrap('漢'.repeat(20), 6, 9).every((line) => [...line].length <= 5), 'wide signs need more room');
+  const wide = fitting('漢'.repeat(20), 6, 9);
+  assert.equal(wide.join(''), '漢'.repeat(20));
+  assert.ok(wide.every((line) => [...line].length <= 5), 'wide signs need more room');
+  assert.deepEqual(fitting('It is 0.5 here. The rest is much too long.', 12, 1), ['It is 0.5 here.']);
+  assert.deepEqual(fitting('All is well. This was cut…', 40, 3), ['All is well.']);
+  assert.deepEqual(fitting('x'.repeat(90), 6.1, 3), []);
+});
+
+/** The boxes in the title bar as { lines, top, bottom }. */
+const titleBoxes = (svg) => [...svg.split('class="panel"')[0].matchAll(/<g class="(?:balloon|note)"><path [^>]*d="M\d+ (\d+)[^"]*"\/><g [^>]*font-size="(\d+)">(.*?)<\/g><\/g>/g)]
+  .map(([, top, size, inside]) => {
+    const lines = [...inside.matchAll(/<text x="\d+" y="\d+">([^<]*)/g)].map(([, text]) => text);
+    return { lines, top: Number(top), bottom: Number(top) + Math.ceil(lines.length * size * 1.25) + 20 };
+  });
+
+test('no text of the comic is cut, and the headline has room above the repository', () => {
+  const headline = '1 red pull request. It is repaired, and the draft waits for your review.';
+  for (const night of [...nights, { ...long, headline, sample: true }, { ...long, headline, sample: true, repo: 'a'.repeat(200) }]) {
+    const svg = stripOf(night);
+    assert.doesNotMatch(svg, /…<\/text>/);
+    const boxes = titleBoxes(svg);
+    assert.equal(boxes.length, 2);
+    const [title, owner] = boxes;
+    assert.equal(owner.lines.length, 1);
+    assert.ok(title.bottom + 2 < owner.top, `${title.bottom} is above ${owner.top}`);
+    if (night.sample) assert.match(owner.lines[0], /^Sample\. These flights are invented\. .*23 December 2026$/);
+  }
 });
 
 test('the board has one linked plane for each pull request, and its links lead somewhere', () => {

@@ -76,7 +76,9 @@ test('recorded: the examples of PR 5 are counted, and nothing is said about a te
 test('a block is the only thing that a receipt adds to the numbers and the record of the night', (t) => {
   const { page, out } = pageWith(t, { 'examples-pr48.json': real('pr48'), 'examples-pr5.json': real('pr5') });
   const without = pageWith(t, null);
-  const bare = page.replaceAll(/\n<div class="followup".*?<\/div>/gs, '').replace(/ Checked after the shift: [^<]*/, '')
+  const brief = / Checked after the shift: [^<]*/g;
+  assert.equal(page.match(brief).length, 2, 'in the briefing and in the chat message, which has the same words');
+  const bare = page.replaceAll(/\n<div class="followup".*?<\/div>/gs, '').replaceAll(brief, '')
     .replace(new RegExp(`<p><a href="#after-[\\w-]+">${HEADING}</a>\\.</p>`), '');
   assert.equal(bare, without.page);
   for (const name of readdirSync(join(out, 'raw'))) assert.deepEqual(readFileSync(join(out, 'raw', name)), readFileSync(join(RUNS, name)), name);

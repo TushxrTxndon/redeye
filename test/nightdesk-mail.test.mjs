@@ -53,7 +53,7 @@ function assertSameFacts({ text, page }) {
 }
 
 test('the site has the same address as on the page', () => {
-  assert.ok(readFileSync(join(import.meta.dirname, '../nightdesk/page.mjs'), 'utf8').includes(`const SITE = '${SITE}';`));
+  assert.ok(readFileSync(join(import.meta.dirname, '../nightdesk/frame.mjs'), 'utf8').includes(`const SITE = '${SITE}';`));
 });
 
 test('recorded: the mail of the long night has its nine drafts and the numbers of the page', () => {

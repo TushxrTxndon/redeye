@@ -99,7 +99,9 @@ ${kills && html`<p>${kills}</p>\n`}${flights.length > 0 ? boardOf(flights) : htm
 
 // The night on one page: board/<runId>.html. It has no script, and each part of it leads into the full report.
 
-const PLANE = html`<svg viewBox="0 0 44 28" aria-hidden="true"><path d="M2 15Q5 9 13 9H24L31 2H37L34 10L42 13V17Q38 20 32 20H26L18 27H13L16 20H9Q3 20 2 15Z"/><circle cx="9" cy="14" r="2"/></svg>`;
+/** The shapes of a small plane, 44 wide and 28 high. */
+export const PLANE_SHAPES = html`<path d="M2 15Q5 9 13 9H24L31 2H37L34 10L42 13V17Q38 20 32 20H26L18 27H13L16 20H9Q3 20 2 15Z"/><circle cx="9" cy="14" r="2"/>`;
+const PLANE = html`<svg viewBox="0 0 44 28" aria-hidden="true">${PLANE_SHAPES}</svg>`;
 const PLACE_NAMES = { gate: 'repaired', stack: 'not at fault or undecided', apron: 'without a repair' };
 
 const smallPlane = ({ pr, status, place, anchor }, report) => html`<li data-place="${place}"><a href="${report}#${anchor}" aria-label="${pr.text}: ${status}">${PLANE}${pr.text.replace(/^PR /, '#')}</a></li>\n`;

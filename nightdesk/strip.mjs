@@ -2,7 +2,7 @@ import { boxed, clipTo, dots, drawPlane, drawSlit, drawWord, INK, inkEdge, rushL
 import { drawController } from './controller.mjs';
 import { drawEyes } from './eyes.mjs';
 import { factsOf } from './facts.mjs';
-import { clip, count, html } from './text.mjs';
+import { count, flatten, html } from './text.mjs';
 
 // The night as a comic strip: one file that stands alone, with a title bar and six panels. Every number in it is from nightdesk/facts.mjs.
 
@@ -26,17 +26,25 @@ function piecesOf(word, room) {
   return pieces;
 }
 
-/** The text in at most `most` lines of `room`. What does not fit ends in three dots. */
-export function wrap(text, room, most) {
+/** The text in lines of `room`. */
+function wrap(text, room) {
   const lines = [''];
   for (const word of text.split(' ').flatMap((one) => piecesOf(one, room))) {
     const longer = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
     if (widthOf(longer) <= room) lines[lines.length - 1] = longer;
     else lines.push(word);
   }
-  if (lines.length <= most) return lines;
-  const [last] = piecesOf(lines[most - 1], room - 1);
-  return [...lines.slice(0, most - 1), `${last.replace(/[.,]$/, '')}…`];
+  return lines;
+}
+
+/** As many whole sentences from the start of the text as fit into `most` lines of `room`. None may fit, and none ends in three dots. */
+export function fitting(text, room, most) {
+  const sentences = text.split(/(?<=[.!?…]) (?=[\p{Lu}\p{N}])/u);
+  for (let size = sentences.length; size > 0; size -= 1) {
+    const lines = wrap(sentences.slice(0, size).join(' '), room);
+    if (lines.length <= most && !lines.at(-1).endsWith('…')) return lines;
+  }
+  return [];
 }
 
 const KINDS = {
@@ -52,10 +60,11 @@ function tailOf(way, { x, y, width, height }) {
   return html`<path fill="#ffffff" stroke="${INK}" stroke-width="5" stroke-linejoin="round" d="${d}"/>`;
 }
 
-/** Words in a box that is as large as they need. It hangs from `y` or stands on `bottom`. */
+/** Words in a box that is as large as they need, or false when no sentence fits. It hangs from `y` or stands on `bottom`. */
 function words(kind, text, { x, y, bottom, room = 330, tail, ...changes }) {
   const { size, most, fill, ink, edge, round } = { ...KINDS[kind], ...changes };
-  const lines = wrap(text, (room - 2 * PAD.x) / size, most);
+  const lines = fitting(text, (room - 2 * PAD.x) / size, most);
+  if (lines.length === 0) return false;
   const width = Math.ceil(Math.max(...lines.map((line) => widthOf(line))) * size) + 2 * PAD.x;
   const height = Math.ceil(lines.length * size * LINE) + 2 * PAD.y;
   const top = y ?? bottom - height;
@@ -183,11 +192,21 @@ function panel(tell, index, night, facts) {
 ${inkEdge(points, 8)}${wordsOf(scene, index + 1)}</g>`;
 }
 
-function titleBar({ headline, repo, time, sample }) {
+const TITLE = { x: 690, room: 870 };
+
+/** Whose night it was, in one line, so that two lines of headline have room above it. Smaller letters come first, then the repository is left out. */
+function ownerNote({ repo, time, sample }) {
   const mark = sample ? 'Sample. These flights are invented. ' : '';
+  const sizeOf = (text) => Math.min(KINDS.note.size, Math.floor((TITLE.room - 2 * PAD.x) / widthOf(text)));
+  const [full, short] = [flatten(`${mark}${repo}, ${time.day}`), `${mark}${time.day}`];
+  const text = sizeOf(full) >= 16 ? full : short;
+  return words('note', text, { ...TITLE, bottom: 165, size: sizeOf(text), most: 1 });
+}
+
+function titleBar(night) {
   const points = '24,24 1576,24 1576,170 24,170';
   return html`${clipTo('strip-title', points)}<g clip-path="url(#strip-title)"><polygon points="${points}" fill="#d6182f"/>${rushLines({ width: WIDTH, top: 24, height: 146, fill: '#5a0716', light: '#ff3b4e' })}</g>${inkEdge(points, 8)}
-${drawWord('REDEYE', { x: 78, y: 52, size: 0.75 })}${words('balloon', headline, { x: 690, y: 33, room: 870, size: 25, most: 2 })}${words('note', clip(`${mark}${repo}, ${time.day}`, 74), { x: 690, bottom: 165, room: 870 })}`;
+${drawWord('REDEYE', { x: 78, y: 52, size: 0.75 })}${words('balloon', night.headline, { ...TITLE, y: 31, size: 24, most: 2 })}${ownerNote(night)}`;
 }
 
 /** The strip of one night as the text of an SVG file. */
