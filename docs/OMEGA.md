@@ -78,4 +78,6 @@ Tirion were not. [The receipt](receipts/2026-12-23-kill-while-tirion-writes.json
     npm run drill -- --tirion      # one kill while the real Tirion writes; it needs your Tirion account
 
 GitHub's machines do the second one [after every change to the code](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml).
+On 23 December 2026 at 13:44 IST there were 11 finished runs of it, with 202 kills. All 11 passed: no finished step ran again. Three more
+runs were cancelled by a newer one. Each log can be opened.
 In the first two, GitHub, SonarQube and Tirion are stand-ins. The kill, Omega, git and the tests are real.
