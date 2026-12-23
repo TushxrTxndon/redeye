@@ -113,7 +113,8 @@ The verdicts are ours, and no one outside the team has checked them.
   Redeye was at a later commit than in the night, [d76d860](https://github.com/TushxrTxndon/redeye/commit/d76d860).
 - **Not 3 hours of work.** After 65 minutes it only looked for new pushes. At 3 hours this run is no proof of 6 hours of work alone; the night is.
 - **Public records.** `npm run blackbox -- 20261223-112556-4bed` confirms 64 claims: [the check](../runs/20261223-112556-4bed-blackbox.json).
-  It contradicts one, that the shift was at least 6 hours: it was 3. Another 6 could not be checked, because of GitHub's hourly limit. They are still open.
+  Another 6 are still open, because of GitHub's hourly limit. Every run is asked if it lasted at least 6 hours, which does not fit a shift planned for 3,
+  so the file says "contradicted" there; the night, at 8 hours, answers it with yes.
 - **The kills.** After each one [the log](../runs/20261223-112556-4bed.log) went on within 10 seconds, and the repair was resumed in the same Tirion session.
 
 </details>
