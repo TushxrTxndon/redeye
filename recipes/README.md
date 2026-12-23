@@ -4,6 +4,11 @@ A recipe lets Redeye repair lint and formatting failures. It is a Docker image w
 linters and `checks.py`, which runs both and writes one JUnit file. Every source file is one test case for each linter,
 for example `lint.black > arrow/parser.py`. A linter that is missing or crashes is an error of the run, never a verdict.
 
+Before the linters, `checks.py` parses every `*.py` file that one of them reads, for example `syntax > arrow/parser.py`. It
+never imports or runs a file for this. When a file is not valid Python and the tests then leave no usable JUnit file, the
+report has the syntax and lint cases without tests. When the file stops a linter, the linter runs again without it. A
+linter with `together` follows imports and would meet the file again, so its cases are skipped as "not checked".
+
 ## Use the arrow recipe
 
 1. Build the image, from the root of this repository. On Linux add `--build-arg UID=$(id -u)`, and do not build as root.
@@ -45,8 +50,8 @@ Comments in the code still count: `noqa`, `fmt: off`, `fmt: skip`, `isort: skip`
 The tests are the pull request's own code. pytest reads `pytest.toml`, `.pytest.toml`, `pytest.ini`, `.pytest.ini`,
 `pyproject.toml`, `tox.ini`, `setup.cfg` and every `conftest.py`. A `pytest.py` in the checkout does not replace pytest.
 
-`src/guards.mjs` refuses a repair that edits one of these files, or that adds one of these comments. It does not refuse a new
-folder `black/` or `mypy/` in the root, or an option of mypy that only makes it less strict. A person has to see those.
+`src/guards.mjs` refuses a repair that edits one of these files, or that adds one of these comments. A comment
+that the repair only moves along with its code is not a new one. The guards do not refuse a new folder `black/` or `mypy/` in the root, or an option of mypy that only makes it less strict. A person has to see those.
 
 ## Not here: dateutil
 

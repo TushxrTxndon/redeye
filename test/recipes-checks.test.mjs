@@ -138,8 +138,9 @@ test('a clean checkout passes with one case for each file and each test', option
   const { check } = await setUp(t);
   const { status, xml, report } = await check(CLEAN);
   assert.equal(status, 0);
-  assert.deepEqual([report.ran, report.failed, report.error], [3, [], null]);
-  assert.deepEqual(idsOf(xml), ['works', 'app.py', 'lib/util.py']);
+  assert.deepEqual([report.ran, report.failed, report.error], [5, [], null]);
+  assert.deepEqual(idsOf(xml), ['works', 'app.py', 'lib/util.py', 'app.py', 'lib/util.py']);
+  assert.ok(report.passed.includes('syntax > lib/util.py'));
 });
 
 test('one badly formatted file fails alone and says what should change', options, async (t) => {
@@ -148,7 +149,7 @@ test('one badly formatted file fails alone and says what should change', options
   assert.equal(status, 1);
   assert.deepEqual(report.failed, ['lint.fake > lib/util.py']);
   assert.match(report.messages['lint.fake > lib/util.py'], /-y = BAD\r?\n\+y = good/);
-  assert.equal(report.ran, 3);
+  assert.equal(report.ran, 5);
 });
 
 test('a long complaint is cut', options, async (t) => {
@@ -237,10 +238,10 @@ test('file names with spaces and XML characters survive', options, async (t) => 
   const { check } = await setUp(t);
   // Windows allows no < > or " in a file name.
   const name = process.platform === 'win32' ? "my dir/a & b's é.py" : 'my dir/a & <b> "c" \'d\' é.py';
-  const { status, report } = await check({ ...CLEAN, [name]: 'z = BAD & <tag>\n' });
+  const { status, report } = await check({ ...CLEAN, [name]: 'z = BAD  # & <tag>\n' });
   assert.equal(status, 1);
   assert.deepEqual(report.failed, [`lint.fake > ${name}`]);
-  assert.match(report.messages[report.failed[0]], /-z = BAD & <tag>/);
+  assert.match(report.messages[report.failed[0]], /-z = BAD {2}# & <tag>/);
 });
 
 test('a file name cannot pass for an option or hide in the output', options, async (t) => {
@@ -327,7 +328,8 @@ test('mypy gets all files of the package, and only those, in one run', options, 
   const { check } = await setUp(t, { arrowTool: 'mypy', formatter });
   const { status, stderr, report } = await check({ ...CLEAN, ...modules });
   assert.equal(status, 0, stderr);
-  assert.equal(report.ran, 121);
+  // Each file once for its syntax and once for mypy, and the one test.
+  assert.equal(report.ran, 241);
 });
 
 test('exit code 2 of mypy is a complaint only when it names a file', options, async (t) => {
@@ -342,6 +344,88 @@ test('exit code 2 of mypy is a complaint only when it names a file', options, as
     const { check } = await setUp(t, { arrowTool: 'mypy', formatter: says(text, 2, 'stderr') });
     cannotRun(await check(ARROW), reason);
   }
+});
+
+// pytest cannot start when it cannot import app.py, and then there is no JUnit file.
+const IMPORTING = `compile(open("app.py", "rb").read(), "app.py", "exec")\n${SUITE}`;
+const INDENTED = 'x = 1\n    y = 2\n';
+
+test('a file that is not valid Python fails with its error, although the tests cannot start', options, async (t) => {
+  const { check } = await setUp(t, { suite: IMPORTING });
+  const { status, stderr, report } = await check({ ...CLEAN, 'app.py': INDENTED });
+  assert.equal(status, 1, stderr);
+  assert.deepEqual([report.failed, report.ran], [['syntax > app.py'], 4]);
+  assert.match(report.messages['syntax > app.py'], /IndentationError: unexpected indent, line 2\n\s*y = 2/);
+  assert.match(stderr, /without tests.*no JUnit file/);
+});
+
+test('an invalid file that the tests do not need fails beside them', options, async (t) => {
+  const { check } = await setUp(t, { suite: IMPORTING });
+  const { report } = await check({ ...CLEAN, 'lib/util.py': INDENTED });
+  assert.deepEqual(report.failed, ['syntax > lib/util.py']);
+  assert.ok(report.passed.includes('tests.app > works'));
+});
+
+test('an invalid file is blamed on the PR and its repair is proven', options, async (t) => {
+  const { fly } = await setUp(t, { suite: IMPORTING });
+  const files = { ...CLEAN, 'app.py': INDENTED };
+  const [head, rerun, base] = [await fly(files), await fly(files), await fly(CLEAN)];
+  const { verdict, failures } = judge({ head, rerun, base });
+  assert.deepEqual([verdict, failures], ['pr-fault', ['syntax > app.py']]);
+  assert.deepEqual(proves({ before: head, after: await fly(CLEAN), target: failures }), { ok: true, reasons: [], stillRed: [] });
+});
+
+test('whatever parsing a hostile file raises is a failure of that file alone', options, async (t) => {
+  const { check } = await setUp(t, { suite: IMPORTING });
+  const hostile = {
+    'null.py': 'x = 1\0\n',
+    'bytes.py': Buffer.from([0x78, 0x20, 0x3d, 0x20, 0x22, 0xff, 0x22, 0x0a]),
+    'coding.py': '# coding: no-such\nx = 1\n',
+    'codec.py': '# coding: hex\nx = 1\n',
+    'brackets.py': `${'('.repeat(5000)}\n`,
+    'deep.py': `x = ${'-'.repeat(200_000)}1\n`,
+  };
+  // The formatter itself cannot read bytes.py. It still judges the other files.
+  const { status, stderr, report } = await check({ ...CLEAN, ...hostile, 'lib/util.py': 'y = BAD\n' });
+  assert.equal(status, 1, stderr);
+  const syntax = report.failed.filter((id) => id.startsWith('syntax > '));
+  assert.deepEqual(syntax, Object.keys(hostile).sort((a, b) => (a < b ? -1 : 1)).map((name) => `syntax > ${name}`));
+  assert.ok(report.failed.includes('lint.fake > lib/util.py'));
+  assert.ok(report.failed.includes('lint.fake > bytes.py'));
+  assert.ok(report.passed.includes('lint.fake > app.py'));
+});
+
+test('a warning about valid Python is neither a failure nor printed', options, async (t) => {
+  const { check } = await setUp(t);
+  const { status, stderr } = await check({ ...CLEAN, 'lib/util.py': 'y = "\\d" is 1\n' });
+  assert.deepEqual([status, stderr], [0, '']);
+});
+
+test('an invalid file does not end the run of a linter that stops at it', options, async (t) => {
+  const dies = (name) => `import sys\nif any(arg.endswith("${name}") for arg in sys.argv): sys.exit(9)`;
+  const files = { ...ARROW, 'arrow/api.py': INDENTED };
+  await t.test('one that reads file by file judges the others', async (inner) => {
+    const { check } = await setUp(inner, { formatter: dies('api.py') });
+    const { report, stderr } = await check(files);
+    assert.deepEqual(report.failed, ['lint.fake > arrow/api.py', 'syntax > arrow/api.py'], stderr);
+    const { report: alone } = await check({ 'app.py': INDENTED, 'api.py': INDENTED });
+    assert.equal(alone.error, null);
+  });
+  await t.test('one that follows imports has checked nothing', async (inner) => {
+    const { check } = await setUp(inner, { arrowTool: 'mypy', formatter: dies('api.py') });
+    const { report, xml } = await check(files);
+    assert.deepEqual(report.failed, ['syntax > arrow/api.py']);
+    assert.equal(report.passed.some((id) => id.startsWith('lint.')), false);
+    assert.match(xml, /<skipped message="not checked/);
+  });
+  await t.test('one that is broken stays an error of the run', async (inner) => {
+    const { check } = await setUp(inner, { tool: { command: ['-m', 'no_such_linter'] } });
+    cannotRun(await check(files), /No module named no_such_linter/);
+  });
+  await t.test('one that dies of a valid file stays an error of the run', async (inner) => {
+    const { check } = await setUp(inner, { arrowTool: 'mypy', formatter: dies('api.py') });
+    cannotRun(await check(ARROW), /mypy crashed/);
+  });
 });
 
 test('the arrow recipe is a config that Redeye accepts', () => {

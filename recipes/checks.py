@@ -9,6 +9,7 @@ The current folder is a pull request's checkout and is not trusted.
 """
 
 import argparse
+import ast
 import fnmatch
 import os
 import re
@@ -17,6 +18,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import warnings
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -145,19 +147,70 @@ def shorten(text):
     return clean[:TEXT_LIMIT].rsplit("\n", 1)[0] + "\n... (cut)"
 
 
-def check_files(tool, tracked, root):
+def syntax_error(source):
+    """Why the bytes of a file are not valid Python, or None. They are parsed, never run."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            ast.parse(source)
+    # Not only SyntaxError: a hostile file can also raise ValueError, RecursionError, MemoryError or what its codec raises.
+    except Exception as error:  # pylint: disable=broad-exception-caught
+        text = f"{type(error).__name__}: {getattr(error, 'msg', None) or error}"
+        number = getattr(error, "lineno", None)
+        if not number:
+            return text
+        line = b"".join(source.splitlines()[number - 1:number])
+        return f"{text}, line {number}\n{line.decode('utf-8', 'replace')[:300]}"
+    return None
+
+
+def check_syntax(tools, tracked, root):
+    """One test case for each Python file of the tools, and the set of the files that are not valid."""
+    files = {path for tool in tools for path in files_for(tool, tracked) if path.endswith(".py")}
+    cases, invalid = [], set()
+    for path in sorted(files):
+        case = ET.Element("testcase", classname="syntax", name=path)
+        error = syntax_error((root / path).read_bytes())
+        if error:
+            invalid.add(path)
+            ET.SubElement(case, "failure", message="this file is not valid Python").text = shorten(error)
+        cases.append(case)
+    return cases, invalid
+
+
+def run_beside_invalid(tool, files, invalid, root):
+    """run_tool, but an invalid file that stops the tool does not end the run. Also returns the files left unchecked."""
+    try:
+        return run_tool(tool, files, root), []
+    except CannotRun:
+        if invalid.isdisjoint(files):
+            raise
+    # Such a tool follows imports, so it would come upon the invalid file again.
+    if tool.get("together"):
+        return {}, files
+    valid = [path for path in files if path not in invalid]
+    complaints = run_tool(tool, valid, root) if valid else {}
+    complaints.update({path: "It is not valid Python." for path in files if path in invalid})
+    return complaints, []
+
+
+def check_files(tool, tracked, root, invalid):
     """One test case for each file, whatever the verdict, so that the ids stay the same from run to run."""
     files = files_for(tool, tracked)
     size = len(files) if tool.get("together") else FILES_PER_RUN
-    complaints = {}
+    complaints, unchecked = {}, set()
     for start in range(0, len(files), size):
-        complaints.update(run_tool(tool, files[start:start + size], root))
+        found, missed = run_beside_invalid(tool, files[start:start + size], invalid, root)
+        complaints.update(found)
+        unchecked.update(missed)
     cases = []
     for path in files:
         case = ET.Element("testcase", classname=f"lint.{tool['name']}", name=path)
         if path in complaints:
             failure = ET.SubElement(case, "failure", message=f"{tool['name']} complains about this file")
             failure.text = shorten(complaints[path])
+        elif path in unchecked:
+            ET.SubElement(case, "skipped", message=f"not checked: an invalid file stopped {tool['name']}")
         cases.append(case)
     return cases
 
@@ -215,12 +268,20 @@ def remove(path):
 def run_checks(project, root):
     tracked = list_files(root)
     # The linters go first: once the tests run, the pull request's code could rewrite the files they judge.
-    cases = [case for tool in project["tools"] for case in check_files(tool, tracked, root)]
+    cases, invalid = check_syntax(project["tools"], tracked, root)
+    cases.extend(case for tool in project["tools"] for case in check_files(tool, tracked, root, invalid))
     failed = sum(case.find("failure") is not None for case in cases)
     # Without a name, because Redeye puts the names of suites in front of the ids.
     lint = ET.Element("testsuite", tests=str(len(cases)), failures=str(failed))
     lint.extend(cases)
-    return [*run_tests(project["test"], root), lint]
+    try:
+        return [*run_tests(project["test"], root), lint]
+    except CannotRun as error:
+        if not invalid:
+            raise
+        # An invalid file can keep the tests from starting. That is the pull request's fault and not the run's.
+        print(f"checks.py: reported without tests: {error}", file=sys.stderr)
+        return [lint]
 
 
 def main(argv, project):
