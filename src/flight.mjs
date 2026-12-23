@@ -26,7 +26,7 @@ export function withDefaults(saved) {
 export function openFile(flight) {
   return withDefaults({
     flight, next: null, status: null, verdict: null, why: '', failures: [], messages: {}, issues: [], reasons: [], refusedBy: null,
-    paths: [], advice: null, base: null, ran: null, head: null, rerun: null, layout: null, repairs: [], fix: null, gate: null,
+    paths: [], advice: null, base: null, ran: null, head: null, rerun: null, layout: null, repairs: [], fixBranch: null, fix: null, gate: null,
     // Only the Dispatcher reads it, and a file without it was not asked. So it is no shared field, and no result gets it.
     coverageBefore: null,
   });

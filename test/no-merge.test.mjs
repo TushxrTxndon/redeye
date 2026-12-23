@@ -37,7 +37,7 @@ function isAllowed([program, ...args]) {
 }
 
 /** A main branch and a pull request that breaks it, as a bundle: a sandbox can keep git from talking to a local repository. */
-async function createSample(root) {
+async function createSample(root, { flownBefore }) {
   const desk = join(root, 'desk');
   const bundle = join(root, 'origin.bundle');
   const commit = async (text) => {
@@ -51,23 +51,27 @@ async function createSample(root) {
   await commit(`${SOUND}\n`);
   await git(['-C', desk, 'checkout', '-b', 'feature']);
   const sha = await commit(`${BROKEN}\nexport const free = 0;\n`);
+  const checks = [{ name: 'unit tests', status: 'COMPLETED', conclusion: 'FAILURE' }];
+  const prs = [{ number: 7, title: 'Free', author: 'dev', headRefName: 'feature', headRefOid: sha, baseRefName: 'main', state: 'OPEN', checks }];
+  if (flownBefore) {
+    const headRefName = `redeye/pr7-${sha.slice(0, 8)}`;
+    await git(['-C', desk, 'checkout', '-b', headRefName]);
+    const headRefOid = await commit(`${BROKEN}\nexport const refused = 0;\n`);
+    prs.push({ number: 8, title: 'Old', author: 'redeye-drill', headRefName, headRefOid, baseRefName: 'main', state: 'OPEN', draft: true, checks });
+  }
   await git(['-C', desk, 'bundle', 'create', bundle, '--all']);
 
   const { origin } = pathsOf(root);
   await git(['clone', '--bare', bundle, origin]);
   // So that a push has nothing to send but the name of the commit.
   writeFileSync(join(origin, 'objects', 'info', 'alternates'), `${join(root, 'work', 'mirror', 'objects').replaceAll('\\', '/')}\n`);
-  const checks = [{ name: 'unit tests', status: 'COMPLETED', conclusion: 'FAILURE' }];
-  writeGithub(root, {
-    prs: [{ number: 7, title: 'Free', author: 'dev', headRefName: 'feature', headRefOid: sha, baseRefName: 'main', state: 'OPEN', checks }],
-    comments: [],
-  });
+  writeGithub(root, { prs, comments: [] });
   return bundle;
 }
 
 /** The parts of a shift around the real clients, and every call that those make. */
-async function createParts(root) {
-  const bundle = await createSample(root);
+async function createParts(root, options = {}) {
+  const bundle = await createSample(root, options);
   const calls = [];
   const takePush = async (args) => {
     const [sha, ref] = args.at(-1).replace('+', '').split(':');
@@ -112,6 +116,23 @@ test('a flight that lands merges nothing, approves nothing and pushes only to a 
   assert.deepEqual(calls.filter((call) => !isAllowed(call)), []);
   assert.equal(calls.filter(([program, ...args]) => program === 'git' && pushIn(args) !== -1).length, 1);
   for (const wanted of ['pr create', 'api --method']) assert.ok(calls.some((call) => call.join(' ').startsWith(`gh ${wanted}`)), wanted);
+});
+
+test('a pull request whose fix was refused in an earlier night lands on a branch with a number', async (t) => {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'redeye no merge ')));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
+  const { calls, parts } = await createParts(root, { flownBefore: true });
+  const [, old] = readGithub(root).prs;
+  await shift(root, { parts });
+
+  const { flights } = JSON.parse(readFileSync(join(root, 'state', 'shift.json'), 'utf8'));
+  assert.deepEqual(flights.map(({ result }) => [result.number, result.status]), [[7, 'landed']], 'our own red draft is no flight');
+  const { prs } = readGithub(root);
+  assert.deepEqual([prs.length, prs[1], prs[2].headRefName], [3, old, `${old.headRefName}-2`]);
+  const tipOf = (branch) => git([`--git-dir=${pathsOf(root).origin}`, 'rev-parse', `refs/heads/${branch}`]);
+  assert.equal(await tipOf(old.headRefName), old.headRefOid);
+  assert.equal(await tipOf(prs[2].headRefName), flights[0].result.fix.sha);
+  assert.deepEqual(calls.filter((call) => !isAllowed(call)), []);
 });
 
 test('a merge, an approval, a PR marked ready and a forced or foreign push would be noticed', () => {

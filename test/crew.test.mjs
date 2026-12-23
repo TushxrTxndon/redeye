@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import { createCrew } from '../src/crew.mjs';
+import { createDispatcher } from '../src/dispatcher.mjs';
 import { run } from '../src/exec.mjs';
 import { Unreachable } from '../src/flight.mjs';
 import { createGit } from '../src/git.mjs';
@@ -589,6 +590,64 @@ test('a flight that is cut off before the share is known asks again, and one tha
   assert.equal(world.named('coverage').length, 1);
   assert.ok(world.named('repair').at(-1).detail.order.includes(LOWERED));
   assert.equal(world.named('push').length, 2);
+});
+
+const OURS = 'redeye/pr7-aaaaaaaa';
+const OLD = 'e'.repeat(40);
+const branchesIn = (world, name) => world.named(name).map(({ detail }) => detail.branch);
+
+test('the branch of an earlier night is left alone, and every attempt uses the next name', async (t) => {
+  const { world, newCrew, flight } = setup(t, { branches: { [OURS]: OLD }, gates: [red, { state: 'passed', conditions: [] }] });
+  const rows = [];
+  const file = await newCrew({ effects: { note: (row) => rows.push(row) } }).fly(flight);
+  assert.deepEqual([file.status, file.fixBranch], ['landed', `${OURS}-2`]);
+  for (const name of ['push', 'open']) assert.deepEqual(branchesIn(world, name), [`${OURS}-2`, `${OURS}-2`], name);
+  assert.deepEqual(world.branches(), { [OURS]: OLD, [`${OURS}-2`]: '2'.repeat(40) });
+  assert.deepEqual(rows.map(({ stage, payload }) => [stage, payload.branch]), [
+    ['push', `${OURS}-2`], ['draft', undefined], ['push', `${OURS}-2`], ['comment', undefined],
+  ]);
+});
+
+test('a flight cut off right after its push finds that branch again, with a number too', async (t) => {
+  for (const [branches, expected] of [[{}, OURS], [{ [OURS]: OLD }, `${OURS}-2`]]) {
+    const { world, fly } = setup(t, { branches });
+    const { push } = world.parts.git;
+    world.parts.git.push = async (...args) => {
+      await push(...args);
+      throw new Error('cut off');
+    };
+    await assert.rejects(fly(), /cut off/);
+    world.parts.git.push = push;
+    const file = await fly();
+    assert.deepEqual([file.status, file.fixBranch], ['landed', expected]);
+    assert.deepEqual(world.branches(), { ...branches, [expected]: '1'.repeat(40) });
+    assert.deepEqual(branchesIn(world, 'open'), [expected]);
+  }
+});
+
+test('a draft on another branch than that of the attempt before gets a row of its own', async (t) => {
+  const { root, world, newCrew, flight } = setup(t, { gates: [red, { state: 'passed', conditions: [] }] });
+  const { waitForGate } = world.parts.sonar;
+  // A person pushes to the draft while the gate runs.
+  world.parts.sonar.waitForGate = async (request) => {
+    if (world.named('gate').length === 0) writeFileSync(join(root, 'branches.json'), JSON.stringify({ [OURS]: OLD }));
+    return waitForGate(request);
+  };
+  const rows = [];
+  const file = await newCrew({ effects: { note: (row) => rows.push(row) } }).fly(flight);
+  assert.deepEqual([file.status, file.fix.number, world.branches()[OURS]], ['landed', 101, OLD]);
+  assert.deepEqual(rows.filter(({ stage }) => stage === 'draft').map(({ payload }) => payload), [
+    { attempt: 1, number: 100 }, { attempt: 2, number: 101 },
+  ]);
+});
+
+test('the file of an older Redeye names no branch, so it is the one without a number', async (t) => {
+  const { root, world, fly } = setup(t);
+  const { fixBranch, ...older } = await fly();
+  assert.equal(fixBranch, OURS);
+  const dispatcher = createDispatcher({ ...world.parts, config: configOf(root), scrub: createScrub({ root }), effects: { note() {} } });
+  await dispatcher.open(older);
+  assert.deepEqual(branchesIn(world, 'open'), [OURS, OURS]);
 });
 
 test('with a draft already published, an attempt that changes nothing does not end the flight in another way', async (t) => {

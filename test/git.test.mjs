@@ -197,8 +197,90 @@ test('push only creates redeye branches, is repeatable and never forces', async 
   const other = await repo.checkout('other', head);
   await writeFile(join(other, 'a.txt'), 'second\n');
   const second = await repo.commit(other, 'second');
-  await assert.rejects(repo.push(other, second, 'redeye/pr1'));
+  assert.equal(await repo.push(other, second, 'redeye/pr1'), 'redeye/pr1-2');
   assert.equal(await git(origin, 'rev-parse', 'redeye/pr1'), first);
+  assert.equal(await git(origin, 'rev-parse', 'redeye/pr1-2'), second);
+});
+
+test('push goes on with its own branch, and leaves one that a person pushed to', async (t) => {
+  const { origin, seed, repo, head } = await fixture(t);
+  const dir = await repo.checkout('pr1', head);
+  await writeFile(join(dir, 'a.txt'), 'first\n');
+  const first = await repo.commit(dir, 'first');
+  assert.equal(await repo.push(dir, first, 'redeye/pr1'), 'redeye/pr1');
+  await writeFile(join(dir, 'a.txt'), 'second\n');
+  const second = await repo.commit(dir, 'second');
+  assert.equal(await repo.push(dir, second, 'redeye/pr1'), 'redeye/pr1');
+  assert.equal(await git(origin, 'rev-parse', 'redeye/pr1'), second);
+
+  // The mirror never fetches this commit.
+  await git(seed, 'fetch', 'origin', 'redeye/pr1');
+  await git(seed, 'checkout', '--detach', 'FETCH_HEAD');
+  const theirs = await commitFile(seed, 'd.txt', 'by hand\n');
+  await git(seed, 'push', 'origin', `${theirs}:refs/heads/redeye/pr1`);
+  await writeFile(join(dir, 'a.txt'), 'third\n');
+  const third = await repo.commit(dir, 'third');
+  for (let time = 0; time < 2; time += 1) assert.equal(await repo.push(dir, third, 'redeye/pr1'), 'redeye/pr1-2');
+  assert.equal(await git(origin, 'rev-parse', 'redeye/pr1'), theirs);
+  assert.equal(await git(origin, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/redeye'), 'redeye/pr1\nredeye/pr1-2');
+});
+
+test('push picks the first name that needs no force', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'redeye-git-'));
+  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+  const seed = join(root, 'seed');
+  const bundle = join(root, 'origin.bundle');
+  await git(root, 'init', '-b', 'main', seed);
+  const head = await commitFile(seed, 'a.txt', 'one\n');
+  const foreign = await commitFile(seed, 'b.txt', 'two\n');
+  await git(seed, 'bundle', 'create', bundle, '--all');
+
+  // Only the remote is played, because a sandbox can keep git from talking to a local repository.
+  let tips = {};
+  let pushed = [];
+  const play = async (program, args, options) => {
+    if (args.includes('ls-remote')) {
+      return args.filter((ref) => tips[ref]).map((ref) => `${tips[ref]}\t${ref}\n`).join('');
+    }
+    if (!args.includes('push')) return run(program, args, options);
+    pushed.push(args.slice(args.indexOf('push')));
+    return '';
+  };
+  const repo = createGit({ repo: bundle, workDir: join(root, 'work'), run: play });
+  await repo.sync();
+  const dir = await repo.checkout('pr1', head);
+  await writeFile(join(dir, 'a.txt'), 'fixed\n');
+  const sha = await repo.commit(dir, 'fix');
+  const unknown = 'f'.repeat(40);
+  const nameOf = (number) => (number === 1 ? 'redeye/pr1' : `redeye/pr1-${number}`);
+  const take = (...taken) => {
+    tips = Object.fromEntries(taken.map((tip, index) => [`refs/heads/${nameOf(index + 1)}`, tip]).filter(([, tip]) => tip));
+    pushed = [];
+  };
+
+  for (const [title, taken, used, expected, isPushed] of [
+    ['no branch', [], 1, 1, true],
+    ['an ancestor', [head], 1, 1, true],
+    ['this very commit', [sha], 1, 1, false],
+    ['a foreign commit', [foreign], 1, 2, true],
+    ['a commit that was never fetched', [unknown], 1, 2, true],
+    ['two taken names', [foreign, unknown], 1, 3, true],
+    ['a push that was cut off', [foreign, sha], 1, 2, false],
+    ['a push that was cut off, and an older branch that is gone', [null, sha], 1, 2, false],
+    ['a second attempt', [foreign, head], 2, 2, true],
+    ['a second attempt when the first name is free again', [null, head], 2, 2, true],
+    ['the ninth name', new Array(8).fill(foreign), 1, 9, true],
+  ]) {
+    take(...taken);
+    assert.equal(await repo.push(dir, sha, 'redeye/pr1', nameOf(used)), nameOf(expected), title);
+    const push = ['push', '--no-follow-tags', 'origin', `${sha}:refs/heads/${nameOf(expected)}`];
+    assert.deepEqual(pushed, isPushed ? [push] : [], title);
+  }
+
+  take(...new Array(9).fill(foreign));
+  await assert.rejects(repo.push(dir, sha, 'redeye/pr1'), /all 9 branches from redeye\/pr1 to redeye\/pr1-9 have other commits/);
+  await assert.rejects(repo.push(dir, sha, 'redeye/pr1', 'main'), /invalid branch/);
+  assert.deepEqual(pushed, []);
 });
 
 test('remove deletes the worktree and tolerates a missing one', async (t) => {

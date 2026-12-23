@@ -5,9 +5,11 @@ import { basename, join, resolve } from 'node:path';
 const NAME = /^[a-z0-9-]+$/;
 const SHA = /^[0-9a-f]{40}$/;
 const BRANCH = /^redeye\/[\w./-]+$/;
+const HEADS = 'refs/heads/';
 const SLUG = /^[\w.-]+\/[\w.-]+$/;
 // Also for local work: checking out a big tree under a virus scanner takes minutes.
 const TIMEOUT_MS = 600_000;
+const MAX_BRANCHES = 9;
 
 // Overrides on every call: no hooks, no helper programs, stable diff output.
 const CONFIG = [
@@ -32,6 +34,26 @@ function check(pattern, value, what) {
   return value;
 }
 
+/** `base` and the same with a number. The name that the flight has used already comes first. */
+function branchNames(base, used) {
+  const numbered = Array.from({ length: MAX_BRANCHES - 1 }, (_, index) => `${base}-${index + 2}`);
+  return [...new Set([used, base, ...numbered])];
+}
+
+/**
+ * The branch that takes `sha` without force: the one that is there already, or else the first that does not exist or whose
+ * tip `sha` contains. An earlier night can have left the others. `tips` maps the branches on the remote to their commits.
+ */
+export async function chooseBranch({ sha, base, used = base, tips, contains }) {
+  const names = branchNames(base, used);
+  const pushed = names.find((name) => tips.get(name) === sha);
+  if (pushed) return pushed;
+  for (const name of names) {
+    if (!tips.has(name) || await contains(tips.get(name))) return name;
+  }
+  throw new Error(`all ${MAX_BRANCHES} branches from ${base} to ${base}-${MAX_BRANCHES} have other commits, and Redeye never forces a push`);
+}
+
 export function createGit({ repo, workDir, run }) {
   const root = resolve(workDir);
   const mirror = join(root, 'mirror');
@@ -49,6 +71,26 @@ export function createGit({ repo, workDir, run }) {
   function inTree(dir, args) {
     const name = basename(dir);
     return git([`--git-dir=${adminDir(name)}`, `--work-tree=${join(trees, name)}`, ...args]);
+  }
+
+  /** Whether `tip` is `sha` or an ancestor of it. The mirror may not know `tip`, when a person pushed it. */
+  async function contains(sha, tip) {
+    const found = await inMirror(['cat-file', '--batch-check'], { input: `${tip}\n` });
+    if (found.trim().endsWith(' missing')) return false;
+    try {
+      await inMirror(['merge-base', '--is-ancestor', tip, sha]);
+      return true;
+    } catch (error) {
+      if (error.code === 1) return false;
+      throw error;
+    }
+  }
+
+  /** The commit of each of these branches that exists on the remote. */
+  async function remoteTips(names) {
+    const out = await inMirror(['ls-remote', 'origin', ...names.map((name) => `${HEADS}${name}`)]);
+    const rows = out.split('\n').filter(Boolean).map((line) => line.split('\t'));
+    return new Map(rows.map(([tip, ref]) => [ref.replace(HEADS, ''), tip]));
   }
 
   // Cloned aside and renamed, so an interrupted clone is never mistaken for the mirror.
@@ -131,12 +173,14 @@ export function createGit({ repo, workDir, run }) {
     },
 
     // Pushed from the mirror, which shares the worktree's objects; `dir` itself is not trusted.
-    async push(dir, sha, branch) {
+    // Resolves to the branch that has `sha` now: `used`, `base`, or `base` with a number.
+    async push(dir, sha, base, used = base) {
       check(SHA, sha, 'sha');
-      const ref = `refs/heads/${check(BRANCH, branch, 'branch')}`;
-      const remote = await inMirror(['ls-remote', 'origin', ref]);
-      if (remote.split('\n').includes(`${sha}\t${ref}`)) return;
-      await inMirror(['push', '--no-follow-tags', 'origin', `${sha}:${ref}`]);
+      for (const name of [base, used]) check(BRANCH, name, 'branch');
+      const tips = await remoteTips(branchNames(base, used));
+      const branch = await chooseBranch({ sha, base, used, tips, contains: (tip) => contains(sha, tip) });
+      if (tips.get(branch) !== sha) await inMirror(['push', '--no-follow-tags', 'origin', `${sha}:${HEADS}${branch}`]);
+      return branch;
     },
 
     remove,

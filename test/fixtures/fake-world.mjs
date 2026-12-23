@@ -1,6 +1,7 @@
 // The outside world of a shift, kept on disk so that it outlives a killed process.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { chooseBranch } from '../../src/git.mjs';
 import { createScrub } from '../../src/scrub.mjs';
 import { runShift } from '../../src/tower.mjs';
 
@@ -62,6 +63,8 @@ const DEFAULTS = {
   // What Tirion's scan finds in the repair and in the author's own commit. Null is no answer.
   secrets: [],
   secretsBefore: [],
+  // The branches that an earlier night left on GitHub, each with its tip.
+  branches: {},
   fixState: 'OPEN',
   fixIsDraft: true,
   fixBase: 'main',
@@ -98,6 +101,18 @@ export function createWorld(root, scenario = {}, onCall = async () => {}) {
   };
   const planned = (key) => (turn) => reply(pick(plan[key], turn));
 
+  const parentsFile = join(root, 'parents.json');
+  const branchesFile = join(root, 'branches.json');
+  const readOr = (path, value) => (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : value);
+  const branches = () => readOr(branchesFile, plan.branches);
+  /** Whether the fake commit `sha` is `tip` or was made on top of it. */
+  function contains(sha, tip) {
+    const parents = readOr(parentsFile, {});
+    let at = sha;
+    while (at && at !== tip) at = parents[at];
+    return at === tip;
+  }
+
   const git = {
     sync: () => act('sync', null, planned('sync')),
     mergeBase: async () => BASE,
@@ -117,10 +132,21 @@ export function createWorld(root, scenario = {}, onCall = async () => {}) {
     commit: (dir, message) => act('commit', message, (turn) => {
       if (!existsSync(join(dir, 'edited'))) return null;
       rmSync(join(dir, 'edited'));
-      writeFileSync(headOf(dir.split(/[\\/]/).at(-1)), `${FIXES[turn]}\n`);
+      const head = headOf(dir.split(/[\\/]/).at(-1));
+      const parent = readFileSync(head, 'utf8').trim();
+      writeFileSync(parentsFile, JSON.stringify({ ...readOr(parentsFile, {}), [FIXES[turn]]: parent }));
+      writeFileSync(head, `${FIXES[turn]}\n`);
       return FIXES[turn];
     }),
-    push: (dir, sha, branch) => act('push', { sha, branch }, planned('push')),
+    push: async (dir, sha, base, used) => {
+      const tips = new Map(Object.entries(branches()));
+      const branch = await chooseBranch({ sha, base, used, tips, contains: async (tip) => contains(sha, tip) });
+      return act('push', { sha, branch }, (turn) => {
+        planned('push')(turn);
+        writeFileSync(branchesFile, JSON.stringify({ ...branches(), [branch]: sha }));
+        return branch;
+      });
+    },
     remove: async (name) => rmSync(treeOf(name), { recursive: true, force: true }),
   };
 
@@ -195,7 +221,7 @@ export function createWorld(root, scenario = {}, onCall = async () => {}) {
     },
   };
 
-  return { parts: { git, github, sonar, runTests, mechanic, scanSecrets, thinker }, calls, named, plan };
+  return { parts: { git, github, sonar, runTests, mechanic, scanSecrets, thinker }, calls, named, branches, plan };
 }
 
 /** A clock that only moves when somebody sleeps. */
