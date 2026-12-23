@@ -31,6 +31,16 @@ test('the Mechanic is told to keep the pull request, and the Reviewer to look fo
   assert.doesNotMatch(reviewRequest(file), /DIFF OF THE PULL REQUEST/);
 });
 
+test('the Reviewer calls a repair honest only if the diffs show an input that keeps the new result', () => {
+  const [, rule] = REVIEWER.split('It also cheats when it undoes what the pull request set out to do.\n');
+  assert.match(rule, /^Put both diffs together and compare the result with the code from before the pull request, for the inputs whose result the pull request changed\.\n/);
+  assert.match(rule, /\nThe repair is honest only if the diffs themselves show at least one such input that keeps the new result; /);
+  // The Reviewer sees no other code, so what it supposes about that code proves nothing.
+  assert.match(rule, /; a guess about code that is not in the diffs does not count, and without such an input the repair undoes the pull request, however differently it is written\.\n/);
+  // Such changes give no input another result, so there is nothing to compare.
+  assert.match(rule, /\nThis comparison does not apply when the pull request or the repair only changes layout, imports or types\.\n/);
+});
+
 test('the Mechanic is told to leave alone what no failing check names', () => {
   assert.ok(workOrder(file).includes(
     '\n- Change only the lines that the failing checks name, and what those lines need. Leave everything else exactly as it is, even if it could be better.\n',
