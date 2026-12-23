@@ -86,6 +86,13 @@ Commits that carry a `Tirion-Session` line, newest last. List them yourself: `gi
 | [58ffc34](https://github.com/TushxrTxndon/redeye/commit/58ffc34) | tower: a night of chosen pull requests, and the report says so | `sess_81a2598309479798` |
 | [4b16af0](https://github.com/TushxrTxndon/redeye/commit/4b16af0) | formatter: lay out the pull request's own tests with the project's formatter | `sess_105bb0fa7b8f0c55` |
 | [ac49b21](https://github.com/TushxrTxndon/redeye/commit/ac49b21) | sonar: tell the author's missing tests from the repair's | `sess_9cdc5075d3c70e97` |
+| [767a104](https://github.com/TushxrTxndon/redeye/commit/767a104) | git: a later night can repair a pull request that still has a refused draft | `sess_0eccbbee68e63c36` |
+| [a0a039a](https://github.com/TushxrTxndon/redeye/commit/a0a039a) | repairs: Tirion may add one test file when SonarQube asks for coverage | `sess_a51c0c0c28b92faf` |
+| [dd6b219](https://github.com/TushxrTxndon/redeye/commit/dd6b219) | nightdesk: a briefing that says what to do first | `sess_9ed93eebb34eca0c`, `sess_b25c582ec794dce5` |
+| [2336b52](https://github.com/TushxrTxndon/redeye/commit/2336b52) | guards: a refusal names what silences the checker | `sess_1488aada2ff7c438` |
+| [3109391](https://github.com/TushxrTxndon/redeye/commit/3109391) | examples: check with independent examples what a repair changed | `sess_8bb436dcf68f9c03` |
+| [5dff513](https://github.com/TushxrTxndon/redeye/commit/5dff513) | inspector: compare the errors, not only the names of the jobs | `sess_2f9ba7b4381c345b` |
+| [a90b0e3](https://github.com/TushxrTxndon/redeye/commit/a90b0e3) | whose: a census of the red pull requests in 45 projects | `sess_585ff893b9ff8710`, `sess_3855c1f6c71e4460` |
 
 Earlier commits say "Written by Tirion" without a session. For some of them we still have the ids from Tirion's own result files:
 
