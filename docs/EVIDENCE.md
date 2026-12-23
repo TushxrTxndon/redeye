@@ -132,7 +132,7 @@ before Redeye had commented. SonarQube passed the draft, but only 50% of its new
 
 ## How it was built
 
-- Tirion wrote 90 commits, counted up to `d8ed5c2` of 23 December 2026. They hold more than 80% of the lines of code and tests that were added, and 77 of them
+- Tirion wrote 90 commits, counted up to `d8ed5c2` of 23 December 2026. They hold about 90% of the lines of code and tests that were added, and 77 of them
   name the Tirion session. The model was Claude Opus 5.6, except in b5d4a3f, which names claude-sonnet-5-6.
 - Claude Code planned, wrote the work orders, reviewed, tested and committed. Nearly all commits that do not name Tirion name Claude as co-author.
 - Codex only made a basic plan.

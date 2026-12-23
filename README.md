@@ -51,7 +51,7 @@ In the report every pull request is a plane. **Asleep:** not at fault. **Smiling
 
 | Judged on | Strongest fact | Proof |
 | --- | --- | --- |
-| Tirion and SonarQube, 25 | Tirion wrote more than 80% of the added lines of code and tests. SonarQube refused three of our own pull requests, and Tirion repaired each cause | [What was refused, and every session](docs/TIRION.md), [pull request 1](https://github.com/TushxrTxndon/redeye/pull/1) |
+| Tirion and SonarQube, 25 | Tirion wrote about 90% of the added lines of code and tests. SonarQube refused three of our own pull requests, and Tirion repaired each cause | [What was refused, and every session](docs/TIRION.md), [pull request 1](https://github.com/TushxrTxndon/redeye/pull/1) |
 | Omega, 25 | Killed at 19 of its 20 steps, one after the other, Redeye goes on and repeats no finished one. 202 kills in 11 runs on GitHub's machines | [What Omega does](docs/OMEGA.md), [the crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) |
 | The tools together, 20 | SonarQube refused a repair at 64.7% coverage of new code. The reason became Tirion's next order, Tirion added 9 tests, and the same draft passed at 100% | [Draft 68](https://github.com/TushxrTxndon/arrow-mirror/pull/68). [Draft 67](https://github.com/TushxrTxndon/arrow-mirror/pull/67) did the same, from 75% to 100% |
 | Would a team leave it running, 20 | It has no way to merge. It caught 13 of 13 planted repairs that cheat and passed 9 of 9 honest ones. One real one slipped through | [Each rule with its test](docs/TRUST.md), [the planted repairs](docs/REVIEWER.md), [the one that slipped through](docs/DRAFT-63.md) |
@@ -380,8 +380,8 @@ If Redeye dies at night, `npm run night` starts it again, and it goes on after t
 
 ## How it was built
 
-**Tirion wrote 90 commits**, and they hold more than 80% of the lines of code and tests that were added up to 23 December 2026. 77 of them
-name their session: `git log --grep Tirion-Session`. Claude Code planned, wrote the work orders, reviewed, tested and committed.
+**Tirion wrote about 90% of the lines of code and tests** that were added up to 23 December 2026 ([how we counted](docs/TIRION.md)).
+They are in 90 commits, and 77 of them name their session: `git log --grep Tirion-Session`. Claude Code planned, wrote the work orders, reviewed, tested and committed.
 
 SonarQube Cloud checks every pull request and every push to `main`. What we would tell the makers of the three tools is in [docs/FEEDBACK.md](docs/FEEDBACK.md).
 

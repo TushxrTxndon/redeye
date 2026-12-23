@@ -1,11 +1,14 @@
 # How Tirion and SonarQube built Redeye
 
 - **Tirion wrote 90 commits.** 77 of them name their Tirion session, 81 sessions in all.
-- **They hold more than 80% of the lines of code and tests** that were added up to `d8ed5c2` of 23 December 2026.
+- **They hold about 90% of the lines of code and tests** that were added up to `d8ed5c2` of 23 December 2026.
 - **SonarQube refused three of our own pull requests, and Tirion repaired each cause.** The table below links all three.
 - **The same loop runs inside Redeye.** SonarQube refused [draft 68](https://github.com/TushxrTxndon/arrow-mirror/pull/68) at 64.7% coverage of new code, Tirion added 9 tests, and it passed at 100%.
 
 Count the commits yourself: `git log --no-merges --oneline -E --grep "Built-with: Tirion|Tirion-Session|Written by Tirion" d8ed5c2`.
+
+How we counted the lines: `git log --no-merges --numstat d8ed5c2`, added lines in `.mjs`, `.js` and `.py` files outside `runs/`.
+Tirion's 90 commits hold 32,823 of 36,601, which is 89.7%. Most of the rest is the base of the first evening, whose commits name Claude as co-author.
 
 Tirion is Sonar's coding agent. Claude Code wrote its work orders, reviewed the result, ran the tests and committed.
 SonarQube Cloud checks every pull request and every push to `main`.
