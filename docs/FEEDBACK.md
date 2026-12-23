@@ -34,7 +34,7 @@ What helped and what got in the way while we built Redeye and ran it. Each point
 ## Omega
 
 **What helped**
-- Checkpoints and the task journal: Redeye is killed at every step on GitHub's machines, and no finished step runs again.
+- Checkpoints and the task journal: Redeye is killed at 19 of its 20 steps on GitHub's machines, and no finished step runs again.
 - The side-effect ledger shows a second push or comment, which is what we were most afraid of after a restart.
 - `SubagentSupervisor` runs Tirion as a supervised worker. A small provider of our own lets an Omega agent think through Tirion.
 

@@ -13,7 +13,7 @@ Each claim, and what you can open now to check it. New here? Start with [JUDGES.
 | It gives a case to a person when it cannot prove a fault | Our own pull request 5: all 296 tests passed here, so Redeye repaired nothing and named SonarQube's conditions | [The log](../runs/20261222-214657-5832.jsonl) |
 | SonarQube refused our own code, Tirion repaired it, and the gate passed | Rule `jssecurity:S8707`, path traversal. The first commit was refused, the second passed | [Pull request 1](https://github.com/TushxrTxndon/redeye/pull/1) |
 | Four earlier SonarQube findings were repaired | One commit, for the rules S4036, S2871 and S8786 | [Commit b5d4a3f](https://github.com/TushxrTxndon/redeye/commit/b5d4a3f) |
-| Redeye goes on after a real kill without repeating finished steps | A workflow on GitHub's machines kills it at each of its 19 steps. GitHub, SonarQube and Tirion are stand-ins there | [Crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml), or [run it yourself](JUDGES.md#pull-the-plug-yourself) |
+| Redeye goes on after a real kill without repeating finished steps | A workflow on GitHub's machines kills it at 19 of its 20 steps; the last one is not on the way of that flight. GitHub, SonarQube and Tirion are stand-ins there | [Crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml), or [run it yourself](JUDGES.md#pull-the-plug-yourself) |
 | The same, killed many times in one flight | A test kills the process 8 times in one flight and 7 times in another. Everything around Redeye is a stand-in there, git too. A call cut off after it took effect, but before it was saved, is made again; there is still one fix pull request and one comment | [test/restart.test.mjs](../test/restart.test.mjs) |
 | Redeye has no way to merge | Two tests fail if a flight merges, or if any source file names a command that merges, approves or forces | [test/no-merge.test.mjs](../test/no-merge.test.mjs) |
 | Its other limits are code as well | Each rule with its code and its test | [TRUST.md](TRUST.md) |
@@ -25,12 +25,12 @@ Each claim, and what you can open now to check it. New here? Start with [JUDGES.
 
 - A kill during a real night while Tirion was writing a repair. The night's kills hit the Inspector. In [a drill of 23 December](receipts/2026-12-23-kill-while-tirion-writes.json)
   the real Tirion was killed at work, and Redeye went on; GitHub and SonarQube were stand-ins there.
-- Many repairs of failing tests. Seven of the night's nine needed only formatting, lint or type repairs.
+- Many repairs of failing tests. For eight of the night's nine our checks had found only formatting, lint or type errors.
 - A night on a repository where the pull requests arrive by themselves. 16 of ours were opened by a timer.
 
 ## How it was built
 
-- Tirion wrote 63 commits. Of the lines of code and tests that were added up to 23 December 2026 they hold 81%. 50 of them name the
+- Tirion wrote 67 commits. Of the lines of code and tests that were added up to 23 December 2026 they hold 81%. 54 of them name the
   Tirion session. The model was Claude Opus 5.6, except in b5d4a3f, which names claude-sonnet-5-6.
 - Claude Code planned, wrote the work orders, reviewed, tested and committed. Nearly all commits that do not name Tirion name Claude as co-author.
 - Codex was used as well.

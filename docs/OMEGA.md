@@ -1,7 +1,7 @@
 # What Omega does in Redeye
 
-One red pull request is one run of an Omega workflow: 19 steps, a model at two of them, a coding agent at one, and an edge that
-leads back when a repair is refused. The step in which the project's formatter lays out tests came after the night, which had 18.
+One red pull request is one run of an Omega workflow: 20 steps, a model at two of them, a coding agent at one, and an edge that
+leads back when a repair is refused. The step in which the project's formatter lays out tests came after the night, which had 19.
 The numbers below are from
 [the night of 23 December 2026](../runs/20261222-224152-402f.log), eight hours with nobody at the keyboard.
 
@@ -74,7 +74,7 @@ Tirion were not. [The receipt](receipts/2026-12-23-kill-while-tirion-writes.json
 ## Pull the plug yourself
 
     npm run drill                  # one kill, about half a minute, no key and no Docker
-    npm run drill -- --every-step  # one kill at each of the 19 steps
+    npm run drill -- --every-step  # one kill at each of the 19 steps that its flight takes
     npm run drill -- --tirion      # one kill while the real Tirion writes; it needs your Tirion account
 
 GitHub's machines do the second one [after every change to the code](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml).

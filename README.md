@@ -27,7 +27,10 @@ there are draft pull requests to look at and one report that says what needs you
 
 ## The night of 23 December 2026
 
-Eight hours, nobody at the keyboard. **The repair to look at is [draft 32](https://github.com/TushxrTxndon/arrow-mirror/pull/32), for [pull request 5](https://github.com/TushxrTxndon/arrow-mirror/pull/5).** Its author wanted
+**42 red pull requests: 17 were never at fault, 9 are repaired as drafts, 16 need a person. $7.04 of model time, eight hours, nobody at
+the keyboard, nothing merged.**
+
+**The repair to look at is [draft 32](https://github.com/TushxrTxndon/arrow-mirror/pull/32), for [pull request 5](https://github.com/TushxrTxndon/arrow-mirror/pull/5).** Its author wanted
 spans of several years, months or hours to start at a fixed point, and a test failed.
 
 1. The Inspector ran the tests of the pull request twice and those of its base once. The base passed: the change itself was at fault.
@@ -57,8 +60,8 @@ it moved code that was tested already. `time_diff()` still has no test. A green 
 
 What you should know before you read the numbers:
 
-- 25 pull requests were broken by their own change, and Redeye repaired 9 of those. Seven of the nine needed only formatting, lint or
-  type repairs. At least seven others were left to a person because the errors were in test files, which Redeye may not edit.
+- 25 pull requests were broken by their own change, and Redeye repaired 9 of those. For eight of the nine our checks had found only
+  formatting, lint or type errors; one of those eight hid a real bug (48). One had a failing test (5). At least seven others were left to a person because the errors were in test files, which Redeye may not edit.
 - The 17 that were never at fault share one cause: GitHub no longer offers Python 3.8 and 3.9 on that machine.
 - The pull requests are copies of real ones. 16 of them were opened by a timer during the night, so that work kept arriving.
   Redeye had nothing to do for 84% of the night.
@@ -177,8 +180,8 @@ Each claim, where its proof is, and how to check it without trusting us.
 
 | Judged on | Claim | Proof | Check it yourself |
 | --- | --- | --- | --- |
-| Tirion and SonarQube | Tirion wrote 81% of the added lines. SonarQube refused three of our own pull requests, and Tirion repaired the cause | [docs/TIRION.md](docs/TIRION.md) | `git log --grep Tirion-Session` |
-| Omega | Killed at any step, Redeye goes on and repeats no finished one. 202 kills in 11 runs on GitHub's machines, three in the night, and one while the real Tirion was writing | [docs/OMEGA.md](docs/OMEGA.md), and the [crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) on GitHub's machines | `npm run drill` |
+| Tirion and SonarQube | Tirion wrote 81% of the added lines. SonarQube refused three of our own pull requests: [a path from the command line](https://github.com/TushxrTxndon/redeye/pull/1), [commands read from a file](https://github.com/TushxrTxndon/redeye/pull/5), [a function handed on blindly](https://github.com/TushxrTxndon/redeye/pull/8). Tirion repaired each cause, and `main` is green | [docs/TIRION.md](docs/TIRION.md) | `git log --grep Tirion-Session` |
+| Omega | Killed at 19 of its 20 steps, one after the other, Redeye goes on and repeats no finished one. 202 kills in 11 runs on GitHub's machines, three in the night, and one while the real Tirion was writing | [docs/OMEGA.md](docs/OMEGA.md), and the [crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) on GitHub's machines | `npm run drill` |
 | All three together | Omega ran the repair, Tirion wrote it, and the author heard of it only after SonarQube had passed it. SonarQube refused four other tries, and each refusal went back to Tirion or to a person | [Draft pull request 32](https://github.com/TushxrTxndon/arrow-mirror/pull/32) | `npm run blackbox` |
 | Would a team leave it running? | It cannot merge, and it refuses repairs that cheat | [docs/TRUST.md](docs/TRUST.md), each rule with its code and test | `npm test` |
 | The morning report | Every number is counted from the log | [The live report](https://tushxrtxndon.github.io/redeye/) | `npm run nightdesk` |
@@ -194,7 +197,7 @@ What we have not proven yet is listed too: [docs/EVIDENCE.md](docs/EVIDENCE.md#w
 | SonarQube Cloud with a passing gate | [The project](https://sonarcloud.io/project/overview?id=TushxrTxndon_redeye) | the badge above is live |
 | Agents that run on Omega | [What Omega does here](#what-omega-does) | yes |
 | 6 hours or more unattended, with a log in `runs/` | [The log](runs/20261222-224152-402f.log), 8 h | yes |
-| Pull the plug | [Crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml), a kill at every step on GitHub's machines. Or [do it yourself](#pull-the-plug-yourself) | the badge above is live |
+| Pull the plug | [Crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml), a kill at 19 of the 20 steps on GitHub's machines. Or [do it yourself](#pull-the-plug-yourself) | the badge above is live |
 | Demo video | | not there yet |
 
 </details>
@@ -225,7 +228,7 @@ You need git and Node 22.18 or later, but no account and no key. In PowerShell, 
     npm run drill
 
 The kill, Omega, git and the tests of a tiny sample repository are real; GitHub, SonarQube and Tirion are stand-ins.
-`npm run drill -- --every-step` kills it once at each of the 19 steps. More in [drill/README.md](drill/README.md).
+`npm run drill -- --every-step` kills it once at each of the 19 steps that its flight takes. The 20th, `inspector-checks`, runs only when the tests pass here and GitHub is red. More in [drill/README.md](drill/README.md).
 
 ## It works on a real project
 
@@ -261,7 +264,7 @@ conditions and findings become the next work order for Tirion. "No answer" is ne
 
 | Part of Omega | What Redeye uses it for |
 | --- | --- |
-| Workflow with a loop edge, agent and tool steps | One flight: 19 steps, and the way back to the Navigator after a refusal ([crew.mjs](src/crew.mjs)) |
+| Workflow with a loop edge, agent and tool steps | One flight: 20 steps, and the way back to the Navigator after a refusal ([crew.mjs](src/crew.mjs)) |
 | Durable task journal | A checkpoint after every step, so that a restart repeats none that was finished ([durable.mjs](src/durable.mjs)) |
 | Subagent supervisor | Starts, watches and ends the Tirion that edits ([mechanic.mjs](src/mechanic.mjs)) |
 | Side-effect ledger | Every push, draft and comment is noted, so a second one would show ([effects.mjs](src/effects.mjs)) |
@@ -274,7 +277,7 @@ conditions and findings become the next work order for Tirion. "No answer" is ne
 
 - **Merge or approve.** The code has no function for it. This is a limit in our code, not in the GitHub account it uses.
 - **Push to your branches.** It pushes only to branches that start with `redeye/`, and never with force.
-- **Accept a repair that cheats.** It refuses changes to tests, CI, lock files, package or SonarQube settings, and `.env` or
+- **Accept a repair that cheats.** It refuses changes to existing tests, CI, lock files, package or SonarQube settings, and `.env` or
   key files. It also refuses deleted or binary files, more than 120 changed lines, and lines that match its patterns for
   silencing a checker or for credentials.
 - **Run a stranger's tests outside a container.** In Docker the tests have no network. Without Docker, only PRs by
@@ -322,7 +325,7 @@ If Redeye dies at night, `npm run night` starts it again, and it goes on after t
 
 ## How it was built
 
-Tirion wrote 63 commits, which hold 81% of the lines of code and tests that were added up to 23 December 2026. 50 of them name the
+Tirion wrote 67 commits, which hold 81% of the lines of code and tests that were added up to 23 December 2026. 54 of them name the
 Tirion session that wrote them: `git log --grep Tirion-Session`. Claude Code planned, wrote the work orders, reviewed, tested and
 committed. SonarQube Cloud checks every pull request and every push to `main`. What it refused, and
 how Tirion repaired it, is in [docs/TIRION.md](docs/TIRION.md). What we would tell the makers of the three tools is in
