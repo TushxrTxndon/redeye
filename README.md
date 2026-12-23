@@ -157,7 +157,7 @@ To check it: [the summary](runs/20261222-224152-402f-summary.json), [the log](ru
   [draft 67](https://github.com/TushxrTxndon/arrow-mirror/pull/67) and [draft 68](https://github.com/TushxrTxndon/arrow-mirror/pull/68).
 - Redeye was killed twice on purpose while Tirion was writing. It came back both times and went on in the same Tirion session.
 - 1 of the 11 drafts is wrong: [draft 63](https://github.com/TushxrTxndon/arrow-mirror/pull/63) gives every input its old result back, so it cancels the author's change.
-  Our Reviewer and SonarQube had passed it. We found it and changed the Reviewer the same evening: [what happened](docs/EVIDENCE.md#the-second-run).
+  Our Reviewer and SonarQube had passed it. We found it and changed the Reviewer the same evening: [what happened](docs/DRAFT-63.md).
 - 5 were left to a person again.
 
 These numbers are not added to those of the night. The run's id is 20261223-112556-4bed. All 16 pull requests are done, but the shift itself ends at 14:25 UTC

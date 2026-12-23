@@ -1,0 +1,61 @@
+Draft 63 against the code of arrow before pull request 38, 23 December 2026, after the second run.
+
+master           020d2eb60d14c70ea4b3c2d22f83ec54dfd9e772
+author's commit  b4a27060dd930d9bdc23f8583c7d4d95a0369016 (pull request 38)
+draft 63         c677d978b0a3aef1d4ec5f886fc4ccbf593ff706
+
+Run in Docker with the image redeye-arrow-checks, without internet, once for each of the three commits.
+
+describe: 841806 cases. The author's commit differs from master in 48716, draft 63 differs from master in 0.
+humanize: 137214 cases. The author's commit differs from master in 24593, draft 63 differs from master in 0.
+Some of the cases that the author had changed: master | the author's commit | draft 63
+  describe|en|second|-0.95|False: 'a second ago' | 'in a second' | 'a second ago'
+  describe|en|second|-0.9|False: 'a second ago' | 'in a second' | 'a second ago'
+  describe|en|second|-0.85|False: 'a second ago' | 'in a second' | 'a second ago'
+  describe|en|second|-0.8|False: 'a second ago' | 'in a second' | 'a second ago'
+  describe|en|second|-0.75|False: 'a second ago' | 'in a second' | 'a second ago'
+  describe|en|second|-0.7|False: 'a second ago' | 'in a second' | 'a second ago'
+
+All tests of the project on the author's commit:
+E       AssertionError: assert 'in 0 minutes' == '0 minutes ago'
+E         
+E         - 0 minutes ago
+E         + in 0 minutes
+FAILED tests/test_arrow.py::TestArrowHumanize::test_granularity - AssertionEr...
+1 failed, 1903 passed in 8.53s
+
+All tests of the project on draft 63:
+1904 passed in 8.54s
+
+The script, started with the folder of each commit:
+
+"""Prints what arrow answers, one line per case: python results.py <folder of arrow>"""
+import sys
+
+sys.path.insert(0, sys.argv[1])
+import arrow
+from arrow import locales
+
+FRAMES = ["now", "second", "seconds", "minute", "minutes", "hour", "hours", "day", "days", "week", "weeks", "month", "months", "quarter", "quarters", "year", "years"]
+SECONDS = [0, 1, 2, 9, 10, 29, 30, 44, 45, 59, 60, 61, 89, 90, 119, 120, 1800, 3599, 3600, 5400, 7200, 43200, 86399, 86400, 129600, 172800, 604799, 604800, 1209600, 2629800, 5259600, 31536000, 63072000]
+GRANULARITIES = ["auto", "second", "minute", "hour", "day", "week", "month", "quarter", "year", ["hour", "minute"], ["day", "hour", "minute", "second"]]
+NOW = arrow.Arrow(2026, 12, 23, 12)
+
+for name in sorted(locales._locale_map):
+    locale = locales.get_locale(name)
+    for frame in FRAMES:
+        for delta in sorted({n / 20 for n in range(-60, 61)} | {-100, -25.5, -11, -5, -4, 4, 5, 11, 25.5, 100}):
+            for only in (False, True):
+                try:
+                    said = locale.describe(frame, delta, only_distance=only)
+                except Exception as error:
+                    said = type(error).__name__
+                print("describe", name, frame, delta, only, repr(said), sep="|")
+    for seconds in SECONDS:
+        for sign in (-1, 1):
+            for granularity in GRANULARITIES:
+                try:
+                    said = NOW.shift(seconds=sign * seconds).humanize(NOW, locale=name, granularity=granularity)
+                except Exception as error:
+                    said = type(error).__name__
+                print("humanize", name, sign * seconds, granularity, repr(said), sep="|")

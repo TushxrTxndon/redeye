@@ -65,7 +65,7 @@ The verdicts are ours, and no one outside the team has checked them.
 | [67](https://github.com/TushxrTxndon/arrow-mirror/pull/67) | [50](https://github.com/TushxrTxndon/arrow-mirror/pull/50) | right | Two lines changed because of lint rules, and a new test |
 | [68](https://github.com/TushxrTxndon/arrow-mirror/pull/68) | [56](https://github.com/TushxrTxndon/arrow-mirror/pull/56) | right | The author's code could not be parsed. Now it does what the author wanted, within the limits below, and has 9 new tests |
 
-- **Draft 63** passed the tests, the Reviewer and SonarQube, and is still wrong. After the run the Reviewer got a new rule: a repair has to leave
+- **Draft 63** passed the tests, the Reviewer and SonarQube, and is still wrong: [the whole story](DRAFT-63.md). After the run the Reviewer got a new rule: a repair has to leave
   at least one input with another result than before the pull request. We then ran Redeye once on pull request 38 without publishing. It left the
   pull request to a person, but because Tirion declined to repair it, so the new rule was not needed there. That run is not saved here and proves little.
 - **Draft 67.** SonarQube refused the first try, because 75% of the new lines were tested and 80% are needed. The new test shows that the author's
