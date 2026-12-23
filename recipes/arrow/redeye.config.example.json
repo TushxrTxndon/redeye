@@ -4,6 +4,7 @@
     "base": "master",
     "test": ["python", "/opt/redeye/tools.py", "--junit", ".redeye-junit.xml"],
     "junit": ".redeye-junit.xml",
+    "format": ["python", "/opt/redeye/tools.py", "--format"],
     "sandbox": "docker",
     "image": "redeye-arrow",
     "trustedAuthors": []

@@ -78,6 +78,13 @@ test('a night without repairs or without any pull request says so', (t) => {
   assert.match(setup(t, { shift: { polls: 0 } }).run().text, /^Redeye could not see GitHub/);
 });
 
+test('a repair of the formatter took no second of Tirion, and is not put down to it', (t) => {
+  const laid = attempt({ by: 'formatter', session: null, seconds: 0, tokens: null });
+  const { text } = setup(t, { results: [landed(1, { repairs: [laid] })] }).run();
+  assert.match(text, /1 check: lint \| 2 \| 0 \| 1 \| passed \|/);
+  assert.doesNotMatch(text, /null|by Tirion/);
+});
+
 test('what the record does not have is not checked', (t) => {
   const bare = landed(1, { title: null, failedChecks: null, repairs: null, fix: null });
   const other = landed(2, { repairs: [attempt({ seconds: null, gate: { state: 'passed', sha: 'b'.repeat(40) } })], failures: ['a > b', 'a > c', 'a > d'] });

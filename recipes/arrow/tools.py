@@ -10,6 +10,9 @@ BLACK = {
         "-m", "black", "--config", "/opt/redeye/no-options.toml",
         "--check", "--diff", "--quiet", "--safe", "--target-version=py36", "--",
     ),
+    "format": (
+        "-m", "black", "--config", "/opt/redeye/no-options.toml", "--quiet", "--safe", "--target-version=py36", "--",
+    ),
     "files": ("*.py", "*.pyi"),
     "failedCodes": (1, 123),
     "complaints": (
@@ -22,6 +25,7 @@ BLACK = {
 ISORT = {
     "name": "isort",
     "command": ("-m", "isort", "--settings-file", "/opt/redeye/isort.cfg", "--check-only", "--diff", "--"),
+    "format": ("-m", "isort", "--settings-file", "/opt/redeye/isort.cfg", "--"),
     "files": ("*.py", "*.pyi"),
     "failedCodes": (1,),
     "complaints": (

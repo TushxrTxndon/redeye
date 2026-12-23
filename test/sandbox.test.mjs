@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { run as realRun } from '../src/exec.mjs';
-import { createSandbox, SandboxUnavailable } from '../src/sandbox.mjs';
+import { createFormat, createSandbox, SandboxUnavailable } from '../src/sandbox.mjs';
 import { resolveCommand } from '../src/tirion.mjs';
 
 const HOST = { sandbox: 'host', test: ['node', '--test'], junit: 'junit.xml', image: null };
@@ -169,6 +169,30 @@ test('the exit code of a suite is never an outage, not even 125', async (t) => {
   }
   const host = fake(dir, { error: failWith(125) });
   assert.match((await createSandbox({ target: HOST, run: host.run, parseJunit })(dir)).error, /exit 125/);
+});
+
+const FORMAT = { format: ['black', '--'] };
+
+test('the formatter gets its files at the end of its command, in the same container as the tests', async (t) => {
+  const dir = await workTree(t);
+  const { calls, run } = fake(dir);
+  const target = { ...DOCKER, ...FORMAT };
+  assert.deepEqual(await createFormat({ target, run })(dir, ['tests/a.py', '--b.py']), { error: null });
+  await createSandbox({ target, run, parseJunit })(dir);
+  const [format, tests] = calls.map(({ args, options }) => ({ args: args.map((arg) => arg.replace(/redeye-[0-9a-f]+/, 'NAME')), options }));
+  const image = format.args.indexOf('img');
+  assert.deepEqual(format.args.slice(image), ['img', 'black', '--', './tests/a.py', './--b.py']);
+  assert.deepEqual([format.args.slice(0, image), format.options], [tests.args.slice(0, image), tests.options]);
+});
+
+test('a formatter that fails says why, and one without docker is an outage', async (t) => {
+  const dir = await workTree(t);
+  for (const target of [{ ...DOCKER, ...FORMAT }, { ...HOST, format: ['node', 'format.mjs'] }]) {
+    assert.match((await createFormat({ target, run: fake(dir, { error: failWith(2) }).run })(dir, ['a.py'])).error, /exit 2: boom/);
+    assert.equal((await createFormat({ target, run: fake(dir, { error: failWith('ETIMEDOUT') }).run })(dir, ['a.py'])).error, 'failed with ETIMEDOUT');
+  }
+  const { run } = fakeDocker(dir, { code: 125 });
+  await assert.rejects(createFormat({ target: { ...DOCKER, ...FORMAT }, run })(dir, ['a.py']), SandboxUnavailable);
 });
 
 test('docker mode removes the container whenever its client was cut off', async (t) => {

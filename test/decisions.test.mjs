@@ -115,6 +115,7 @@ test('a landed draft tells what changed, how much, and both checks', () => {
   assert.equal(line, 'Draft #57 is up for review: 2 changed lines in src/add.mjs. Tests passed (214 ran). SonarQube gate passed.');
   assert.match(lineOf(1, 'landed'), /size not recorded\. Tests not checked\. SonarQube gate not checked\.$/);
   assert.match(lineOf(1, 'landed', { ...LANDED, stillRed: ['db'] }), /Tests passed, except 1 that is red on the base too\./);
+  assert.match(lineOf(1, 'landed', { ...LANDED, fix: { ...LANDED.fix, layout: ['tests/a.py'] } }), /src\/add\.mjs\. The project's formatter laid out tests\/a\.py, and nothing else in it changed\. Tests passed/);
   // After a red gate the second attempt goes on top of the first, so the draft holds both.
   const twice = [repair({ refusedBy: 'Dispatcher', reasons: ['The SonarQube gate failed.'], lines: 5 }), repair({ patch: PATCH.replaceAll('add', 'sub') })];
   assert.match(lineOf(1, 'landed', { ...LANDED, repairs: twice }), /7 changed lines in src\/add\.mjs, src\/sub\.mjs\./);

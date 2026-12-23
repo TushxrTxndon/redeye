@@ -5,7 +5,7 @@ import { run } from './exec.mjs';
 import { createGit } from './git.mjs';
 import { createGithub } from './github.mjs';
 import { createMechanic } from './mechanic.mjs';
-import { createSandbox } from './sandbox.mjs';
+import { createFormat, createSandbox } from './sandbox.mjs';
 import { createScrub } from './scrub.mjs';
 import { createSonar } from './sonar.mjs';
 import { createState } from './state.mjs';
@@ -38,6 +38,7 @@ const connectSonar = ({ sonar: { project, token, host } }) => createSonar({ proj
 /** The real outside world of a shift. The tests run in the image `imageId`, so that it cannot change during a night. */
 function connector({ config, imageId, env, run: runProgram, onMechanic }) {
   const { target, workDir } = config;
+  const sandbox = { target: { ...target, image: imageId ?? target.image }, run: runProgram };
   return ({ shiftDir, log }) => {
     const mechanic = createMechanic({ config, stateDir: shiftDir, log, env });
     onMechanic(mechanic);
@@ -45,7 +46,8 @@ function connector({ config, imageId, env, run: runProgram, onMechanic }) {
       github: createGithub({ repo: target.repo, base: target.base, run: runProgram }),
       git: createGit({ repo: target.repo, workDir, run: runProgram }),
       sonar: connectSonar(config),
-      runTests: createSandbox({ target: { ...target, image: imageId ?? target.image }, run: runProgram }),
+      runTests: createSandbox(sandbox),
+      formatFiles: createFormat(sandbox),
       mechanic,
       scanSecrets: createSecretsScan({ config, run: runProgram, env }),
       thinker: createThinker({ config, run: runProgram, dir: resolve(workDir, 'thinker'), env }),

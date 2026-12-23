@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { end, go, noteRepair, refuse } from './flight.mjs';
 import { checkDiff, hasCredential, parseDiff, takesBack } from './guards.mjs';
+import { checkFix } from './layout.mjs';
 import { clip, MAX_PR_DIFF, MAX_REVIEW_DIFF, oneLine, workOrder } from './orders.mjs';
 import { ProviderUnavailable } from './tirion.mjs';
 
@@ -13,6 +14,13 @@ const NO_PROSE = /^(?:\||#{1,6}\s|[^\p{L}\p{N}]*$)/u;
 /** What a person may read of an attempt later. It is untrusted text: whatever prints it has to escape it. */
 // Checked whole, because half a credential, cut at the end, would get past every later check.
 const patchOf = (diff) => (hasCredential(diff) ? '' : diff.slice(0, MAX_PATCH));
+
+/** What the entry of an attempt says about its change. */
+export function describeChange(diff) {
+  const changed = parseDiff(diff);
+  const lines = changed.reduce((sum, { added, removed }) => sum + added.length + removed.length, 0);
+  return { files: changed.length, lines, patch: patchOf(diff) };
+}
 
 /** The text up to the end of a sentence or else of a word, unless that would leave less than half of what fits. */
 function cutShort(text) {
@@ -36,13 +44,13 @@ function firstParagraph(text) {
 
 /** The steps around the Mechanic, which is Tirion editing a checkout. */
 export function createRepairs({ config, scrub, log, git, mechanic, scanSecrets, budget }) {
-  /** Starts every attempt from a clean tree: the PR's head, or the fix that is already published. */
+  /** Starts every attempt from a clean tree: the PR's head, that with its tests laid out, or the fix that is already published. */
   async function order(file) {
     const { id, sha } = file.flight;
     // Again, as the Navigator may have used the rest. From here on the attempt is finished, whatever it uses.
     const refusal = budget.refusal(id);
     if (refusal) return end(file, 'diverted', refusal);
-    await git.checkout(id, file.fix?.sha ?? sha);
+    await git.checkout(id, file.fix?.sha ?? file.layout?.sha ?? sha);
     const text = workOrder({ ...file, changes: await git.changes(file.base, sha) });
     return go(file, 'repair', { order: text, commit: null, diff: null, request: null });
   }
@@ -56,13 +64,9 @@ export function createRepairs({ config, scrub, log, git, mechanic, scanSecrets, 
     budget.note({ flight: file.flight.id, run: `${attempt} ${session}`, usdMicros });
     if (state === 'unavailable') throw new ProviderUnavailable('Tirion could not reach its model');
     const diff = await git.diff(dir);
-    const changed = parseDiff(diff);
-    const lines = changed.reduce((sum, { added, removed }) => sum + added.length + removed.length, 0);
-    const entry = {
-      attempt, session, state, files: changed.length, lines, seconds, tokens, reasons: [], commit: null, patch: patchOf(diff),
-    };
+    const entry = { attempt, session, state, ...describeChange(diff), seconds, tokens, reasons: [], commit: null };
     // Scrubbed before it is cut, or half a secret could slip through.
-    const said = changed.length === 0 ? firstParagraph(scrub(text)) : '';
+    const said = entry.files === 0 ? firstParagraph(scrub(text)) : '';
     return go(file, 'guard', { order: null, diff, said, repairs: [...file.repairs, entry] });
   }
 
@@ -115,7 +119,8 @@ export function createRepairs({ config, scrub, log, git, mechanic, scanSecrets, 
     // All that the fix PR adds to the author's commit, which after a red gate is more than this attempt.
     const { text } = await git.changes(sha, commit);
     const files = parseDiff(text);
-    const whole = checkDiff(files);
+    // Tirion's own edits passed without a test among them, so what is left of the tests is the formatter's work.
+    const { reasons: whole } = checkFix(files, file.layout?.paths ?? []);
     if (whole.length > 0) return refuse(committed, 'Mechanic', whole);
     if (text.length > MAX_REVIEW_DIFF) return refuse(committed, 'Mechanic', ['The diff is too long to be reviewed.']);
 

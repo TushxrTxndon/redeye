@@ -4,6 +4,7 @@ import { createBudget } from './budget.mjs';
 import { createDispatcher } from './dispatcher.mjs';
 import { answerStep, outputIn, readCheckpoint, runDurably, textAgent } from './durable.mjs';
 import { debrief, openFile, withDefaults } from './flight.mjs';
+import { createFormatter } from './formatter.mjs';
 import { createHandoffLog } from './handoffs.mjs';
 import { createInspector } from './inspector.mjs';
 import { createNavigator } from './navigator.mjs';
@@ -15,6 +16,7 @@ const DESCRIPTIONS = {
   'inspector-rerun': 'Runs red tests again, to tell flaky ones',
   'inspector-base': 'Runs the tests on the base, to see who broke them',
   'inspector-checks': 'Compares red GitHub checks with those of the base',
+  'inspector-layout': "Lets the project's formatter lay out the tests of the PR",
   'navigator-brief': 'Gathers the failure, the diff and earlier lessons for the Navigator',
   'navigator-plan': 'Applies the answer of the Navigator',
   'mechanic-order': 'Prepares a clean tree and a work order',
@@ -34,7 +36,9 @@ const ROUTES = [
   ['inspector-head', 'rerun', 'inspector-rerun'],
   ['inspector-head', 'checks', 'inspector-checks'],
   ['inspector-rerun', 'baseline', 'inspector-base'],
-  ['inspector-base', 'brief', 'navigator-brief'],
+  ['inspector-base', 'layout', 'inspector-layout'],
+  ['inspector-layout', 'brief', 'navigator-brief'],
+  ['inspector-layout', 'proof', 'inspector-proof'],
   ['inspector-checks', 'brief', 'navigator-brief'],
   ['navigator-brief', 'navigate', 'navigator'],
   ['navigator-plan', 'order', 'mechanic-order'],
@@ -56,12 +60,14 @@ const DEBRIEFED = [
 const ARGUMENTS = {
   // On a later pass Omega still offers the loop's first step what came before the loop.
   'navigator-brief': {
-    again: '{{nodes.tower-debrief.content}}', tests: '{{nodes.inspector-base.content}}', sonar: '{{nodes.inspector-checks.content}}',
+    again: '{{nodes.tower-debrief.content}}', tests: '{{nodes.inspector-layout.content}}', sonar: '{{nodes.inspector-checks.content}}',
   },
   'navigator-plan': { file: '{{nodes.navigator-brief.content}}', answer: '{{nodes.navigator.content}}' },
+  // Only the first pass can come here without the Mechanic.
+  'inspector-proof': { file: '{{nodes.mechanic-guard.content}}', tests: '{{nodes.inspector-layout.content}}' },
   'reviewer-ruling': { file: '{{nodes.inspector-proof.content}}', answer: '{{nodes.reviewer.content}}' },
 };
-const fileIn = ({ again, tests, sonar, file, content }) => withDefaults(again ?? tests ?? sonar ?? file ?? content);
+const fileIn = ({ again, tests, sonar, file, content }) => withDefaults(again ?? file ?? tests ?? sonar ?? content);
 
 function describeFlight({ tools, answers, maxRepairs }) {
   const steps = Object.keys(DESCRIPTIONS).map((id) => toolStep(id, tools[id], ARGUMENTS[id] && { arguments: ARGUMENTS[id] }));
@@ -92,15 +98,16 @@ function fileOf(checkpoint) {
 
 /**
  * Flies one PR through the crew. `recall` finds lessons of earlier flights, and `readLog` returns the events that
- * are in the log already. Without `scanSecrets` a repair counts as not scanned.
+ * are in the log already. Without `scanSecrets` a repair counts as not scanned. `formatFiles` is needed for `target.format`.
  */
 export function createCrew({
-  config, scrub, stateDir, shiftDir, imageId = null, log, git, github, sonar, runTests, mechanic, thinker,
+  config, scrub, stateDir, shiftDir, imageId = null, log, git, github, sonar, runTests, formatFiles, mechanic, thinker,
   scanSecrets = async () => null, recall = async () => [], readLog = () => [], effects = { note() {} },
   traceOf = () => undefined, budget = createBudget({ limits: config.budget, log }),
 }) {
+  const folderOf = ({ id }) => join(shiftDir, 'flights', id);
   const parts = {
-    config, scrub, stateDir, imageId, log, git, github, sonar, runTests, mechanic, scanSecrets, recall, effects, budget,
+    config, scrub, stateDir, imageId, log, git, github, sonar, runTests, formatFiles, mechanic, scanSecrets, recall, effects, budget,
   };
   const inspector = createInspector(parts);
   const navigator = createNavigator(parts);
@@ -111,6 +118,7 @@ export function createCrew({
     'inspector-rerun': inspector.rerun,
     'inspector-base': inspector.baseline,
     'inspector-checks': inspector.checks,
+    'inspector-layout': createFormatter({ ...parts, noteOf: (flight) => join(folderOf(flight), 'layout.json') }),
     'navigator-brief': navigator.brief,
     'navigator-plan': navigator.plan,
     'mechanic-order': repairs.order,
@@ -132,7 +140,6 @@ export function createCrew({
     reviewer: textAgent('reviewer', 'Reviewer', REVIEWER, thinker),
   };
   const logHandoff = createHandoffLog({ log, readLog });
-  const folderOf = ({ id }) => join(shiftDir, 'flights', id);
   const saved = (flight) => fileOf(readCheckpoint(folderOf(flight)));
 
   async function clearTrees({ id }) {

@@ -7,6 +7,7 @@ const DEFAULTS = {
     base: 'main',
     test: ['node', '--test'],
     junit: '.redeye-junit.xml',
+    format: null, // the command that lays out the files at its end
     sandbox: 'docker',
     image: null,
     trustedAuthors: [],
@@ -53,10 +54,11 @@ function applyEnv(config, env) {
   config.discord = { webhook: env.DISCORD_WEBHOOK || null };
 }
 
-function targetProblems({ repo, test, sandbox, image, trustedAuthors, only }) {
+function targetProblems({ repo, test, format, sandbox, image, trustedAuthors, only }) {
   const checks = [
     [isText(repo) && /^[\w-]+\/[\w.-]+$/.test(repo) && !/\/\.{1,2}$/.test(repo), 'target.repo must be "owner/name"'],
     [isTextList(test) && test.length > 0, 'target.test must be a non-empty array of strings'],
+    [format === null || (isTextList(format) && format.length > 0), 'target.format must be null or a non-empty array of strings'],
     [sandbox === 'docker' || sandbox === 'host', 'target.sandbox must be "docker" or "host"'],
     [sandbox !== 'docker' || isText(image), 'target.image is required when target.sandbox is "docker"'],
     [isTextList(trustedAuthors), 'target.trustedAuthors must be an array of logins'],

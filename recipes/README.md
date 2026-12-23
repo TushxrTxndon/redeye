@@ -16,7 +16,8 @@ linter with `together` follows imports and would meet the file again, so its cas
        docker build -f recipes/arrow/Dockerfile -t redeye-arrow recipes
 
 2. Copy `target` from `arrow/redeye.config.example.json` into your `redeye.config.json`. `image` is the name you gave
-   the image, `test` starts `tools.py` in it, and `junit` is the same file as after `--junit`.
+   the image, `test` starts `tools.py` in it, and `junit` is the same file as after `--junit`. `format` is optional: with it
+   Redeye lays out the tests of a pull request with the project's own formatters, because Tirion may not touch a test.
 
 ## Add a project
 
@@ -33,6 +34,7 @@ Copy `arrow/` and change:
   the exit codes for a complaint, `complaints` the patterns that find the `file` in the output, and `crash` (optional) a
   pattern for the tool's own errors. A match with a group `note` adds text to a complaint but is none itself.
   `together` (optional) gives the tool all files in one run instead of 100 at a time. `timeoutSeconds` is optional too.
+  `format` (optional) is the command that lays out the files at its end in place, with the same options as `command`.
 - `Dockerfile`: the paths. `tools.py` must lie beside `checks.py`.
 
 A command is what follows `python -I`, so `-m` and a module; `checks.py` adds the rest. With `-I` the checkout is not on
@@ -40,6 +42,15 @@ the import path. pytest adds the folder above `tests/` itself when `tests/` has 
 
 Copy the project's linter options into the image, as `arrow/` does. Build the image again when the
 project changes its options. Try it on the project's own default branch first: everything has to pass there.
+
+## Format files
+
+    python /opt/redeye/tools.py --format tests/test_api.py
+
+runs every tool that has a `format`, in the order of `tools`, on exactly these files. Then it compares the syntax trees
+before and after. Only the order of imports and of the names in them, and the indentation of docstrings, may differ. If
+more changed or a tool failed, every file is put back and the exit code is 2. Redeye calls it only for complaints of tools
+named `black` or `isort`. An image that was built before this has to be built again.
 
 ## What a pull request can still influence
 

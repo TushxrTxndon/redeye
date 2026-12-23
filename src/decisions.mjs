@@ -122,10 +122,20 @@ function testsSay({ ran, stillRed }) {
   return `Tests passed (${ran} ran).`;
 }
 
+/** Which tests of a published fix the formatter laid out, as one sentence, or '' when it did not. */
+export function layoutNote({ fix }) {
+  const paths = listOf(fix?.layout);
+  if (paths.length === 0) return '';
+  const more = paths.length > MAX_PATHS ? ` and ${count(paths.length - MAX_PATHS, 'more file')}` : '';
+  const shown = paths.slice(0, MAX_PATHS).map((path) => clip(path, MAX_PATH)).join(', ');
+  return `The project's formatter laid out ${shown}${more}, and nothing else in ${paths.length === 1 ? 'it' : 'them'} changed.`;
+}
+
 function landedLine(result) {
   const { fix, gate } = result;
   const draft = fix?.number ? `Draft #${clip(fix.number, 12)}` : 'A draft';
-  return `${draft} is up for review: ${changeOf(result)}. ${testsSay(result)} SonarQube gate ${clip(gate?.state, 20) || 'not checked'}.`;
+  const told = [`${draft} is up for review: ${changeOf(result)}.`, layoutNote(result), testsSay(result), `SonarQube gate ${clip(gate?.state, 20) || 'not checked'}.`];
+  return told.filter(Boolean).join(' ');
 }
 
 function stoppedLine(result) {

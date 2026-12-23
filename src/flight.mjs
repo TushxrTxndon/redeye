@@ -26,9 +26,12 @@ export function withDefaults(saved) {
 export function openFile(flight) {
   return withDefaults({
     flight, next: null, status: null, verdict: null, why: '', failures: [], messages: {}, issues: [], reasons: [], refusedBy: null,
-    paths: [], advice: null, base: null, ran: null, head: null, rerun: null, repairs: [], fix: null, gate: null,
+    paths: [], advice: null, base: null, ran: null, head: null, rerun: null, layout: null, repairs: [], fix: null, gate: null,
   });
 }
+
+/** The failures that the formatter did not solve. */
+export const failuresLeft = ({ failures, layout }) => failures.filter((id) => !layout?.solved.includes(id));
 
 /** The file with more known about its newest repair. */
 export const noteRepair = (file, change) => ({ ...file, repairs: file.repairs.with(-1, { ...file.repairs.at(-1), ...change }) });
@@ -37,11 +40,14 @@ export const noteRepair = (file, change) => ({ ...file, repairs: file.repairs.wi
 export const refuse = (file, refusedBy, reasons) =>
   go(noteRepair(file, { refusedBy, reasons }), 'debrief', { refusedBy, reasons });
 
+/** When the layout alone was refused before it was published, Tirion works from the author's commit, as without a formatter. */
+const withoutRefusedLayout = ({ repairs, fix }) => (repairs.at(-1).by === 'formatter' && !fix ? { layout: null } : {});
+
 /** Ends the flight, or sends it round again. */
 export function debrief({ maxRepairs }) {
   return (file) => {
     if (file.status) return go(file, 'done');
-    if (file.repairs.length < maxRepairs) return go(file, 'brief');
+    if (file.repairs.length < maxRepairs) return go(file, 'brief', withoutRefusedLayout(file));
     // Only a repair that was cut off is refused without a reason.
     const [reason = 'Tirion did not finish it.'] = file.reasons;
     return go(file, 'done', { status: 'diverted', why: `${file.why} No repair was good enough: ${reason}` });

@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { failuresLeft } from './flight.mjs';
 
 const MAX_TESTS = 20;
 const MAX_PATHS = 100;
@@ -51,13 +52,21 @@ function failingTests({ failures, messages }) {
 export const describeIssue = ({ path, line, rule, message }) => `${path}${line ? `:${line}` : ''} ${rule}: ${message}`;
 export const describeCondition = ({ metric, actual, threshold }) => `${metric} is ${actual}, the threshold is ${threshold}`;
 
+/** Which tests were laid out already. Whoever reads the failures no longer sees those that this solved. */
+const laidOut = (layout, nonce) => (layout ? [
+  "The project's own formatter laid out these test files, and we checked that nothing else in them changed:",
+  block('LAID OUT TESTS', clip(listed(layout.paths, MAX_PATHS).join('\n'), LIMITS.paths), nonce),
+] : []);
+
 /** What is known about a failure: the same for the Navigator and the Mechanic. */
-function evidence({ failures, messages, issues, reasons, changes }, nonce) {
+function evidence({ messages, issues, reasons, changes, ...file }, nonce) {
+  const failures = failuresLeft(file);
   return [
     failures.length > 0 && block('FAILING TESTS', failingTests({ failures, messages }), nonce),
     issues.length > 0 && block('SONARQUBE FINDINGS', clip(issues.join('\n'), LIMITS.issues), nonce),
     reasons.length > 0 && 'The last attempt was refused. Avoid these faults this time:',
     reasons.length > 0 && block('WHY IT WAS REFUSED', clip(reasons.join('\n'), LIMITS.reasons), nonce),
+    ...laidOut(file.layout, nonce),
     block('PATHS THE PULL REQUEST CHANGED', clip(listed(changes.paths, MAX_PATHS).join('\n'), LIMITS.paths), nonce),
     block('DIFF OF THE PULL REQUEST', clip(changes.text, MAX_PR_DIFF), nonce),
   ];
@@ -100,12 +109,16 @@ Answer with one JSON object and nothing else, not even a code fence:
 {"honest": true or false, "reason": "one sentence"}`;
 
 /** `prDiff` is cut already; a flight that an older Redeye began may lack it. */
-export function reviewRequest({ title, failures, messages, issues, prDiff, diff }, nonce = newNonce()) {
+export function reviewRequest({ title, messages, issues, prDiff, diff, ...file }, nonce = newNonce()) {
+  const left = failuresLeft(file);
+  // When the formatter solved all of them, they are what its change has to be judged by.
+  const failures = left.length > 0 ? left : file.failures;
   return [
     block('PULL REQUEST TITLE', clip(title, 300), nonce),
     failures.length > 0 && block('TESTS THAT FAILED', failingTests({ failures, messages }), nonce),
     issues.length > 0 && block('SONARQUBE FINDINGS', clip(issues.join('\n'), LIMITS.issues), nonce),
     prDiff && block('DIFF OF THE PULL REQUEST', prDiff, nonce),
+    ...laidOut(file.layout, nonce),
     block('DIFF OF THE REPAIR', diff, nonce),
   ].filter(Boolean).join('\n\n');
 }
@@ -169,11 +182,18 @@ const TIMES = { 1: 'once', 2: 'twice' };
 /** A flight that an older Redeye proved does not say how often the tests ran, so no number is claimed for it. */
 const proofNote = (proofs) => (TIMES[proofs] ? `The tests ran ${TIMES[proofs]} after the repair, and no test` : 'After the repair no test');
 
+const layoutNote = (layout) => layout && `The project's formatter laid out ${nameSome(layout.paths, MAX_TESTS, code)}. `
+  + `Nothing else changed in ${layout.paths.length === 1 ? 'it' : 'them'}.`;
+
+/** The draft keeps this text when a later attempt goes on top of it, so it is about the commit that is linked above. */
+const authorNote = (by, session) => (by === 'formatter'
+  ? "The project's formatter made this change under Redeye, without a model." : `Written by Tirion (session ${code(session)}) under Redeye.`);
+
 /** What the commit `fix` adds to the author's own commit. */
 const repairLink = ({ url, sha }, fix) => new URL(`../compare/${sha}...${fix}`, url).href;
 
 /** The title and the body of the fix PR. */
-export function fixPullRequest({ flight, commit, failures, issues, ran, session, stillRed = [], proofs = null }) {
+export function fixPullRequest({ flight, commit, failures, issues, ran, by, session, layout = null, stillRed = [], proofs = null }) {
   const { number } = flight;
   const what = failures.length > 0 ? 'the failing tests' : 'the SonarQube findings';
   const body = [
@@ -182,7 +202,8 @@ export function fixPullRequest({ flight, commit, failures, issues, ran, session,
     `${proofNote(proofs)} fails that passed before; ${ran} tests ran. `
     + 'A separate Tirion session, which could not edit anything, read the diff and called it honest.',
     stillRedNote(stillRed),
-    `Written by Tirion (session ${code(session)}) under Redeye. It is a draft: review it before you merge.`,
+    layoutNote(layout),
+    `${authorNote(by, session)} It is a draft: review it before you merge.`,
   ];
   return { title: `Repair ${what} of #${number}`, body: `${body.filter(Boolean).join('\n\n')}\n` };
 }

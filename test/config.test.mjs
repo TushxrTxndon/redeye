@@ -89,6 +89,15 @@ test('repo must be owner/name', (t) => {
   assert.equal(load(t, { target: { ...TARGET, repo: 'future-agi/.github' } }).target.repo, 'future-agi/.github');
 });
 
+test('the formatter is off at first, and otherwise a command', (t) => {
+  assert.equal(load(t, { target: TARGET }).target.format, null);
+  const format = ['python', 'tools.py', '--format'];
+  assert.deepEqual(load(t, { target: { ...TARGET, format } }).target.format, format);
+  for (const bad of [[], [''], 'black', false, ['black', 1]]) {
+    assert.throws(() => load(t, { target: { ...TARGET, format: bad } }), /target\.format/, JSON.stringify(bad));
+  }
+});
+
 test('host mode needs trusted authors and no image', (t) => {
   const host = { repo: 'owner/name', sandbox: 'host' };
   assert.throws(() => load(t, { target: host }), /trustedAuthors/);

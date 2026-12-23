@@ -1,4 +1,5 @@
-import { checkDiff, parseDiff } from '../src/guards.mjs';
+import { parseDiff } from '../src/guards.mjs';
+import { checkFix } from '../src/layout.mjs';
 import { isSettled, redNames } from './jobs.mjs';
 import { count, few, short, stamp } from './text.mjs';
 import { check } from './verdict.mjs';
@@ -61,15 +62,16 @@ const pathOf = ({ path, oldPath }) => path ?? oldPath;
 
 /** `diff` is what the fix adds to the author's commit. */
 export function allowedDiff({ claim, diff }) {
-  const end = check('fix-diff', 'The fix passes the guards: no test, no CI file, nothing protected');
+  const end = check('fix-diff', 'The fix passes the guards: nothing but layout in tests, no CI file, nothing protected');
   if (!diff.ok) return end.notChecked(diff.why);
   const text = String(diff.data);
   if (text.trim() !== '' && !text.startsWith('diff --git ')) return end.notChecked('GitHub sent something that is not a diff.');
   const files = parseDiff(text);
-  const reasons = checkDiff(files);
+  const { laid, reasons } = checkFix(files);
   if (reasons.length > 0) return end.contradicted(`The guards refuse it: ${few(reasons)}.`);
   const range = `from ${short(claim.sha)} to ${short(claim.fixSha)}`;
-  return end.confirmed(`${count(files.length, 'file')} changed ${range}: ${few(files.map(pathOf))}.`);
+  const layout = laid.length > 0 ? ` In ${few(laid)} only the layout changed.` : '';
+  return end.confirmed(`${count(files.length, 'file')} changed ${range}: ${few(files.map(pathOf))}.${layout}`);
 }
 
 const GATES = { OK: 'passed', ERROR: 'failed' };

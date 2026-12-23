@@ -320,6 +320,15 @@ test('the limits claim only what the saved patch shows', () => {
   }
 });
 
+test('the limits name the tests that the formatter laid out', () => {
+  const laid = (paths, last) => checksOf(checked({ fix: { ...fix(2), layout: paths } }, last))[0];
+  assert.ok(laid(['tests/a.py']).includes(
+    'Limits: Changed 2 lines in 1 file, no tests and no settings. The project&#39;s formatter laid out tests/a.py, and nothing else in it changed.',
+  ));
+  assert.match(laid(['a.py', 'b.py', 'c.py']), /laid out a\.py, b\.py and 1 more file, and nothing else in them changed\./);
+  assert.doesNotMatch(checksOf(checked())[0], /formatter/);
+});
+
 test('tests that are red on the base too are counted, and not all are said to have passed', () => {
   for (const text of checksOf(checked({ proofs: 1, stillRed: ['db', 'net'] }))) {
     assert.ok(text.includes('Tests: 1,904 tests ran once on the commit that was published; 2 are red on the base too, and no other test failed.'));
@@ -366,6 +375,9 @@ test('shift facts come from what was recorded', () => {
   assert.match(facts(runs({ input: 1200, output: 40 }, { input: 1000, output: 2 })), /2,200 in, 42 out\n/);
   assert.match(facts(runs({ input: 1200, output: 40 }, undefined)), /1,200 in, 40 out, recorded for 1 of 2 runs/);
   assert.match(facts(runs(undefined)), /Tokens: not recorded/);
+  const laid = repair(1, [], { by: 'formatter', session: null, seconds: 0, tokens: null });
+  assert.match(facts([flight(1, 'landed', { repairs: [laid] })]), /Tirion repair runs: 0\n- Tokens: none\n/);
+  assert.match(facts([flight(1, 'landed', { repairs: [laid, repair(2, [], { tokens: { input: 5, output: 1 } })] })]), /runs: 1\n- Tokens: 5 in, 1 out\n/);
   assert.match(facts([]), /6 h 30 min, 22:00 to 04:30 GMT\+5:30, planned until 04:30/);
   assert.match(facts([], { finishedAt: null }), /2 h 10 min so far, 22:00 to 00:10/);
   assert.match(facts([], { startedAt: null }), /On duty: not recorded/);

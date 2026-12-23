@@ -31,6 +31,7 @@ const STEPS = new Map([
   ['inspector-rerun', { during: 'Inspected', doing: 'Running the red tests again, to tell flaky ones', called: 'the second test run' }],
   ['inspector-base', { during: 'Inspected', doing: 'Running the tests without the pull request, to see who broke them', called: 'the test run without the pull request' }],
   ['inspector-checks', { during: 'Inspected', doing: 'Comparing the red checks with those of the main branch', called: 'the comparison of the red checks' }],
+  ['inspector-layout', { during: 'Inspected', doing: "Laying out the tests with the project's formatter", called: 'the layout of the tests' }],
   ['navigator-brief', { during: 'Diagnosing', doing: 'Gathering what is known about the failure', called: 'the briefing of the Navigator' }],
   ['navigator', { during: 'Diagnosing', doing: 'The Navigator looks for the cause', called: "the Navigator's search for the cause" }],
   ['navigator-plan', { during: 'Diagnosing', doing: 'Applying the answer of the Navigator', called: "the reading of the Navigator's answer" }],

@@ -322,6 +322,18 @@ test('a fix that edits a test, a CI file or nothing is contradicted by the guard
   assertOnly(await examine({ record: { [compare]: '<html>' } }), { 'fix-diff': 'not checked' });
 });
 
+test('a fix may lay out a test, and the evidence says that nothing else in it changed', async () => {
+  const compare = `/repos/acme/app/compare/${HEAD}...${FIX}`;
+  const inTest = (removed, added) => DIFF.replaceAll('src/add.mjs', 'tests/test_add.py').replace(/^-export.*$/m, `-${removed}`).replace(/^\+export.*$/m, `+${added}`);
+  const laid = inTest('assert add(1,2)==3', 'assert add(1, 2) == 3');
+  const both = await examine({ record: { [compare]: DIFF + laid } });
+  assertOnly(both, {});
+  assert.match(both.by['fix-diff'].evidence, /^2 files changed from \w+ to \w+: src\/add\.mjs, tests\/test_add\.py\. In tests\/test_add\.py only the layout changed\.$/);
+  assertOnly(await examine({ record: { [compare]: laid } }), {});
+  assertOnly(await examine({ record: { [compare]: DIFF + inTest('assert add(1, 2) == 3', 'assert add(1, 2)') } }), { 'fix-diff': 'contradicted' });
+  assert.doesNotMatch((await examine()).by['fix-diff'].evidence, /layout/);
+});
+
 test('the gate has to have passed, and for the fix commit', async () => {
   const status = '/api/qualitygates/project_status';
   const list = '/api/project_pull_requests/list';

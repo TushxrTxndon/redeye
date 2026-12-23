@@ -26,12 +26,13 @@ export function createDispatcher({ config, scrub, git, github, sonar, effects })
 
   async function open(file) {
     const { flight, failures, issues, ran, proofs, stillRed, repairs, commit } = file;
-    const { session } = repairs.at(-1);
-    const text = fixPullRequest({ flight, commit, ran, proofs, ...scrub({ failures, issues, stillRed, session }) });
+    const { by, session } = repairs.at(-1);
+    const { layout = null } = file;
+    const text = fixPullRequest({ flight, commit, ran, proofs, by, ...scrub({ failures, issues, stillRed, session, layout }) });
     const { number, url, state, isDraft, base } = await remote('GitHub', () => github.openFix({ branch: branchOf(flight), ...text }));
     // A later attempt reuses the draft.
     if (!file.fix) effects.note({ flight, stage: 'draft', payload: { attempt: repairs.length, number } });
-    const fix = { number, url, sha: commit };
+    const fix = { number, url, sha: commit, ...(layout && { layout: layout.paths }) };
     if (state !== 'OPEN') return end(file, 'diverted', `Somebody already ${state.toLowerCase()} the fix PR.`, { fix });
     if (!isDraft || base !== config.target.base) {
       return end(file, 'diverted', 'Somebody changed the fix PR, so Redeye leaves it alone.', { fix });

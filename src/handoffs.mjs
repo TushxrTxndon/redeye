@@ -1,10 +1,11 @@
+import { failuresLeft } from './flight.mjs';
 import { oneLine } from './orders.mjs';
 
 const MAX_SENTENCE = 200;
 const count = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`;
 
-const findings = ({ failures, issues }) =>
-  `${failures.length > 0 ? count(failures.length, 'failing test') : count(issues.length, 'SonarQube finding')} to explain.`;
+const findings = (file) =>
+  `${file.failures.length > 0 ? count(failuresLeft(file).length, 'failing test') : count(file.issues.length, 'SonarQube finding')} to explain.`;
 const advice = (file) => (file.advice ? `Likely cause: ${file.advice.cause}` : 'The failure as it is, without advice.');
 function repair({ repairs }) {
   const { files, lines } = repairs.at(-1);
@@ -14,7 +15,7 @@ const refusal = ({ reasons }) => `Refused: ${reasons.join(' ') || 'the repair wa
 
 // Work that passes to another role: [from, to, what is handed over], by the step that is done and its `next`.
 const HANDOFFS = {
-  'inspector-base brief': ['Inspector', 'Navigator', findings],
+  'inspector-layout brief': ['Inspector', 'Navigator', findings],
   'inspector-checks brief': ['Inspector', 'Navigator', findings],
   'navigator-plan order': ['Navigator', 'Mechanic', advice],
   'mechanic-guard proof': ['Mechanic', 'Inspector', repair],

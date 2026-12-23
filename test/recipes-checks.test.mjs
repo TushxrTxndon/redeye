@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -116,6 +116,18 @@ async function setUp(t, { arrowTool, tool = {}, formatter = FORMATTER, suite = S
     return { status, stderr, xml, report: parseJunit(xml), dir };
   }
 
+  /** Runs the formatters on `names` and resolves to what the files hold afterwards. */
+  async function format(files, names, prepare = async () => {}) {
+    count += 1;
+    const dir = join(home, `checkout ${count}`);
+    await writeFiles(dir, files);
+    await prepare(dir);
+    const { status, stderr } = spawnSync(python, [start, '--format', ...names], { cwd: dir, encoding: 'utf8' });
+    const texts = {};
+    for (const name of Object.keys(files)) texts[name] = existsSync(join(dir, name)) ? await readFile(join(dir, name), 'utf8') : null;
+    return { status, stderr, texts };
+  }
+
   /** The way Redeye itself runs it. */
   async function fly(files) {
     count += 1;
@@ -123,7 +135,7 @@ async function setUp(t, { arrowTool, tool = {}, formatter = FORMATTER, suite = S
     await writeFiles(dir, files);
     return createSandbox({ target: { sandbox: 'host', test: [python, start, '--junit', JUNIT], junit: JUNIT, image: null }, run, parseJunit })(dir);
   }
-  return { check, fly };
+  return { check, fly, format };
 }
 
 const idsOf = (xml) => [...xml.matchAll(/<testcase [^>]*\bname="([^"]*)"/g)].map((match) => match[1]);
@@ -428,7 +440,104 @@ test('an invalid file does not end the run of a linter that stops at it', option
   });
 });
 
+
+/** Stands in for a formatter that writes: it replaces texts in each file it gets, one after the other. */
+const rewriter = (...changes) => `
+import sys
+for name in sys.argv[1:]:
+    assert name.startswith("./"), name
+    with open(name, encoding="utf-8", newline="") as file:
+        text = file.read()
+    for old, new in ${JSON.stringify(changes)}:
+        text = text.replace(old, new)
+    with open(name, "w", encoding="utf-8", newline="") as file:
+        file.write(text)
+`;
+
+/** A recipe whose tools format, each with the program of that name. A tool without one only checks. */
+async function setUpFormat(t, programs, change = {}) {
+  const folder = await mkdtemp(join(tmpdir(), 'redeye formatters-'));
+  t.after(() => rm(folder, { recursive: true, force: true, maxRetries: 5 }));
+  await writeFiles(folder, Object.fromEntries(Object.entries(programs).map(([name, text]) => [`${name}.py`, text])));
+  const tools = Object.keys(programs).map((name) => ({ name, files: ['*.py'], command: ['none'], format: [join(folder, `${name}.py`)], ...change }));
+  return setUp(t, { project: { tools: [{ name: 'linter', files: ['*.py'], command: ['none'] }, ...tools] } });
+}
+
+test('the formatters lay out exactly the named files, one tool after the other', options, async (t) => {
+  const { format } = await setUpFormat(t, { first: rewriter(['x=1', 'x  =  1']), second: rewriter(['x  =  1', 'x = 1']) });
+  const files = { 'a.py': 'x=1\n', 'b.py': 'x=1\n', 'dir/--c.py': 'x=1\n', '--d.py': 'x=1\n' };
+  const { status, stderr, texts } = await format(files, ['a.py', './dir/--c.py', '--d.py']);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(texts, { 'a.py': 'x = 1\n', 'b.py': 'x=1\n', 'dir/--c.py': 'x = 1\n', '--d.py': 'x = 1\n' });
+});
+
+test('a new order of imports, and a docstring or a string written in another way, are layout', options, async (t) => {
+  const source = "'''Adds.\n      More.\n   '''\nimport sys\nimport os\nfrom a import (d, b as c)\n\ndef f():\n    '''  Doc '''\n    return u'x'\n";
+  const laid = '"""Adds.\n   More.\n"""\nimport os\nimport sys\nfrom a import b as c\nfrom a import d\n\ndef f():\n  """Doc"""\n  return "x"\n';
+  const { format } = await setUpFormat(t, { fixer: rewriter([source, laid]) });
+  const { status, stderr, texts } = await format({ 'a.py': source }, ['a.py']);
+  assert.equal(status, 0, stderr);
+  assert.equal(texts['a.py'], laid);
+});
+
+test('a formatter that changes more than the layout, or fails, leaves every file as it was', options, async (t) => {
+  const files = { 'a.py': 'x=1\r\n', 'b.py': 'import a\nif x:\n    y = 1\nz = "a, b"\nimport b\n' };
+  const tidy = ['x=1', 'x = 1'];
+  const cases = {
+    'another value': [rewriter(tidy, ['y = 1', 'y = 2']), /more than the layout of 'b\.py'/],
+    'another string': [rewriter(tidy, ['a, b', 'a b']), /more than the layout/],
+    'another indentation': [rewriter(tidy, ['\nz', '\n    z']), /more than the layout/],
+    'another import': [rewriter(tidy, ['import a', 'import c']), /more than the layout/],
+    'an import that moved over code': [rewriter(tidy, ['import a\n', ''], ['import b', 'import a\nimport b']), /more than the layout/],
+    'a file that is no Python any more': [rewriter(tidy, ['if x:', 'if x']), /cannot be read as Python/],
+    'an exit code': [`${rewriter(tidy)}\nsys.exit(1)`, /fixer crashed/],
+    'a traceback': [`${rewriter(tidy)}\nraise RuntimeError("boom")`, /fixer crashed/],
+    'an error it only prints': [`${rewriter(tidy)}\nprint("INTERNAL ERROR")`, /error of its own/],
+    'too much time': [`${rewriter(tidy)}\nimport time\ntime.sleep(60)`, /longer than 2 seconds/],
+  };
+  for (const [name, [program, reason]] of Object.entries(cases)) {
+    await t.test(name, async (inner) => {
+      const { format } = await setUpFormat(inner, { fixer: program }, { crash: '^INTERNAL', timeoutSeconds: 2 });
+      const { status, stderr, texts } = await format(files, ['a.py', 'b.py']);
+      assert.equal(status, 2, stderr);
+      assert.match(stderr, reason);
+      assert.deepEqual(texts, files);
+    });
+  }
+});
+
+test('no file, a missing one, one outside, a link and one without a formatter are refused', options, async (t) => {
+  const { format } = await setUpFormat(t, { fixer: rewriter(['x=1', 'x = 1']) });
+  const files = { 'a.py': 'x=1\n', 'dir/b.py': 'x=1\n', 'c.txt': 'x=1\n' };
+  const outside = join(tmpdir(), 'outside.py');
+  for (const names of [[], ['none.py'], ['dir'], ['../a.py'], [outside], ['a.py', 'c.txt'], ['']]) {
+    const { status, stderr, texts } = await format(files, names);
+    assert.equal(status, 2, JSON.stringify(names));
+    assert.match(stderr, /checks\.py: /);
+    assert.deepEqual(texts, files);
+  }
+  await t.test('behind a link', async (inner) => {
+    let refusal = null;
+    // A junction needs no special right on Windows, but a sandbox can refuse it.
+    const link = (dir) => symlink(join(dir, 'dir'), join(dir, 'link'), 'junction').catch((error) => { refusal = error; });
+    const { status, stderr, texts } = await format(files, ['link/b.py'], link);
+    if (refusal) {
+      inner.skip(`no link can be made here: ${refusal.code}`);
+      return;
+    }
+    assert.deepEqual([status, texts], [2, files], stderr);
+  });
+});
+
+test('the arrow recipe formats with black and then isort, with the options of its checks', async () => {
+  const text = await readFile(join(RECIPES, 'arrow', 'tools.py'), 'utf8');
+  assert.match(text, /"format": \(\s*"-m", "black", "--config", "\/opt\/redeye\/no-options\.toml", "--quiet", "--safe", "--target-version=py36", "--",\s*\)/);
+  assert.match(text, /"format": \("-m", "isort", "--settings-file", "\/opt\/redeye\/isort\.cfg", "--"\)/);
+  assert.match(text, /"tools": \(BLACK, ISORT, /);
+});
+
 test('the arrow recipe is a config that Redeye accepts', () => {
   const { target } = loadConfig({ env: {}, file: join(RECIPES, 'arrow', 'redeye.config.example.json') });
   assert.equal(target.junit, target.test[target.test.indexOf('--junit') + 1]);
+  assert.deepEqual(target.format, ['python', '/opt/redeye/tools.py', '--format']);
 });

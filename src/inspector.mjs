@@ -61,7 +61,7 @@ export function createInspector({ config, stateDir, imageId = null, log, git, gi
     const known = { verdict, failures, why };
     if (verdict !== 'pr-fault') return end(file, FATES[verdict], why, known);
     if (config.maxRepairs === 0) return end(file, 'diverted', `${why} Repairs are switched off.`, known);
-    return go(file, 'brief', { ...known, messages: messagesOf(file.head, failures) });
+    return go(file, 'layout', { ...known, messages: messagesOf(file.head, failures) });
   }
 
   async function head(file) {

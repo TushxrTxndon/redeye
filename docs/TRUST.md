@@ -12,7 +12,9 @@ when a test named here no longer exists.
 | Publishing is off until the config or `REDEYE_PUBLISH` turns it on | [src/config.mjs](../src/config.mjs) | [crew](../test/crew.test.mjs): "without publishing the flight is cleared, and nothing leaves this machine" |
 | A stranger's tests run in Docker, without network and with limits | [src/sandbox.mjs](../src/sandbox.mjs) | [sandbox](../test/sandbox.test.mjs): "docker mode isolates the run and names each container" |
 | A program that a pull request plants in the checkout is not started | [src/tirion.mjs](../src/tirion.mjs) | [mechanic](../test/mechanic.test.mjs): "a program planted in the checkout is never started" |
-| A repair may not touch tests, unless the config allows it | [src/guards.mjs](../src/guards.mjs) | [guards](../test/guards.test.mjs): "refuses test paths unless allowed" |
+| Tirion may not touch a test, not even its layout | [src/guards.mjs](../src/guards.mjs) | [formatter](../test/formatter.test.mjs): "Tirion may not touch a test, not even one that the formatter laid out" |
+| Only the project's own formatter may change a test, one that the pull request changed itself, and only its layout. The syntax trees before and after have to be equal, except for the order of imports | [recipes/checks.py](../recipes/checks.py) | [recipes](../test/recipes-checks.test.mjs): "a formatter that changes more than the layout, or fails, leaves every file as it was" |
+| A second look outside of the container compares the same change token by token | [src/layout.mjs](../src/layout.mjs) | [layout](../test/layout.test.mjs): "the check of a fix lets the layout of a test through, and nothing else in tests" |
 | A repair may not touch CI, lock files, SonarQube's settings or an agent's instructions | [src/guards.mjs](../src/guards.mjs) | [guards](../test/guards.test.mjs): "refuses protected paths even when tests are allowed" |
 | A repair may not silence a checker. A comment that was there may only move along with its code | [src/guards.mjs](../src/guards.mjs) | [guards](../test/guards.test.mjs): "refuses added lines that silence a checker, not removed ones" |
 | A repair may not bring in a secret. Tirion's own scan looks as well | [src/tirion-checks.mjs](../src/tirion-checks.mjs) | [crew](../test/crew.test.mjs): "a secret that the repair brings in is refused, and its patch is not kept" |
@@ -31,5 +33,8 @@ when a test named here no longer exists.
   and protect your main branch.
 - The guards know common tricks, not all of them. A repair that passes every check can still be wrong. That is why it is a
   draft, and why a person merges it.
+- The formatter is off until `target.format` names one. The syntax trees are compared by the recipe in the image; a formatter
+  command of your own has to bring such a check itself. The second look cannot see a changed indentation, nor what a comma or
+  a bracket meant. The new order of imports is allowed, and in rare cases it matters.
 - Tirion runs on this computer, not in Docker. It may edit the checkout it was given and gets no shell.
 - The spending limit uses Tirion's own estimate at list prices. An attempt that has started is finished.

@@ -1,7 +1,7 @@
 import { stripVTControlCharacters } from 'node:util';
 import { repairChecks } from '../nightdesk/checks.mjs';
 import { describeSpend } from './budget.mjs';
-import { decide, handoverOf, isTrueOf, needsYou, plainly } from './decisions.mjs';
+import { decide, handoverOf, isTrueOf, layoutNote, needsYou, plainly } from './decisions.mjs';
 import { describeEffects } from './effects.mjs';
 
 // The words on the board. Each key is also the CSS class of its colour.
@@ -104,9 +104,11 @@ function toDo({ label, line }, flight) {
   return { mark: flightMark(flight), lines };
 }
 
-const howChecked = (flight) => ({
-  mark: flightMark(flight), lines: repairChecks(flight).map(([check, found]) => [sentence(`${check}: ${clip(found)}`)]),
-});
+function howChecked(flight) {
+  const lines = repairChecks(flight).map(([check, found]) =>
+    [sentences([`${check}: ${clip(found)}`, check === 'Limits' && layoutNote(flight)])]);
+  return { mark: flightMark(flight), lines };
+}
 
 function proof({ status, verdict, failures, ran, repairs }) {
   const facts = [
@@ -223,7 +225,7 @@ function tokensUsed(repairs) {
 }
 
 function shiftFacts(shift, flights, now) {
-  const repairs = flights.flatMap((flight) => flight.repairs);
+  const repairs = flights.flatMap((flight) => flight.repairs).filter(({ by }) => by !== 'formatter');
   const facts = {
     'On duty': onDuty(shift, now),
     Polls: shift.polls,

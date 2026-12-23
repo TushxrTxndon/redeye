@@ -1,16 +1,19 @@
 """Runs a project's linters and its tests, and writes one JUnit file with the verdicts of both.
 
     python /opt/redeye/tools.py --junit .redeye-junit.xml
+    python /opt/redeye/tools.py --format tests/test_api.py
 
 tools.py is the project's own module. It names the tools and hands them to main().
 
 Exit code 0: all passed. 1: something failed. 2: something could not run, and then there is no JUnit file.
+With --format the project's formatters lay out these files in place. 0: done. 2: every file is as it was before.
 The current folder is a pull request's checkout and is not trusted.
 """
 
 import argparse
 import ast
 import fnmatch
+import itertools
 import os
 import re
 import shutil
@@ -76,9 +79,12 @@ def matches(path, patterns):
     return any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)
 
 
+def reads(tool, path):
+    return matches(path, tool["files"]) and not matches(path, tool.get("exclude", []))
+
+
 def files_for(tool, tracked):
-    exclude = tool.get("exclude", [])
-    files = [path for path in tracked if matches(path, tool["files"]) and not matches(path, exclude)]
+    files = [path for path in tracked if reads(tool, path)]
     if not files:
         raise CannotRun(f"{tool['name']}: the checkout has no file for it")
     # Such a name could be split over two lines of the tool's output and so hide its own failure.
@@ -125,18 +131,25 @@ def collect_complaints(tool, files, root, outputs):
     return {path: text for path, text in texts.items() if path in blamed}
 
 
-def run_tool(tool, files, root):
-    name = tool["name"]
-    done = start_tool(tool, files, root)
-    said = f"exit {done.returncode}: {tail(done.stderr or done.stdout)}"
-    if done.returncode not in [0, *tool["failedCodes"]] or CRASHED.search(done.stderr):
-        raise CannotRun(f"{name} crashed or is missing, {said}")
-    if "crash" in tool and re.search(tool["crash"], done.stdout + "\n" + done.stderr, re.MULTILINE):
-        raise CannotRun(f"{name} reports an error of its own, {said}")
+def describe_end(done):
+    return f"exit {done.returncode}: {tail(done.stderr or done.stdout)}"
 
+
+def refuse_crash(tool, done, codes):
+    """Raises when the tool failed by itself. `codes` are the exit codes that say something about the files."""
+    name = tool["name"]
+    if done.returncode not in codes or CRASHED.search(done.stderr):
+        raise CannotRun(f"{name} crashed or is missing, {describe_end(done)}")
+    if "crash" in tool and re.search(tool["crash"], done.stdout + "\n" + done.stderr, re.MULTILINE):
+        raise CannotRun(f"{name} reports an error of its own, {describe_end(done)}")
+
+
+def run_tool(tool, files, root):
+    done = start_tool(tool, files, root)
+    refuse_crash(tool, done, [0, *tool["failedCodes"]])
     complaints = collect_complaints(tool, files, root, [done.stdout, done.stderr])
     if done.returncode != 0 and not complaints:
-        raise CannotRun(f"{name} crashed or is missing: it failed but names no file, {said}")
+        raise CannotRun(f"{tool['name']} crashed or is missing: it failed but names no file, {describe_end(done)}")
     return complaints
 
 
@@ -284,21 +297,106 @@ def run_checks(project, root):
         return [lint]
 
 
-def main(argv, project):
+def file_to_format(root, value):
+    """The file as a relative path. A missing one, one outside of the checkout and one behind a link are refused."""
+    path = os.path.normpath(os.path.join(root, value))
+    is_inside = path.startswith(f"{root}{os.sep}") and os.path.normcase(os.path.realpath(path)) == os.path.normcase(path)
+    if not (is_inside and os.path.isfile(path)):
+        raise CannotRun(f"--format needs files of the checkout, not {ascii(value)}")
+    return Path(path).relative_to(root).as_posix()
+
+
+def names_of(statement):
+    """One text for each name that an import statement brings in."""
+    source = ""
+    if isinstance(statement, ast.ImportFrom):
+        source = f"from {'.' * statement.level}{statement.module or ''} "
+    return [f"{source}import {alias.name} as {alias.asname}" for alias in statement.names]
+
+
+def sort_imports(statements):
+    """The same statements, with the names of imports that follow each other in an order of ours."""
+    result = []
+    for is_import, group in itertools.groupby(statements, lambda node: isinstance(node, (ast.Import, ast.ImportFrom))):
+        result.extend(sorted(name for node in group for name in names_of(node)) if is_import else group)
+    return result
+
+
+def strip_docstring(node):
+    first = node.body[0] if node.body else None
+    if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+        first.value.value = "\n".join(line.strip() for line in first.value.value.splitlines()).strip()
+
+
+def syntax_of(source, path):
+    """The syntax tree as text, without what a formatter may change: the order of imports and the indentation of docstrings."""
+    try:
+        tree = ast.parse(source)
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                strip_docstring(node)
+            if isinstance(node, ast.Constant):
+                # Only says whether a string was written as u"...".
+                node.kind = None
+            for name, value in ast.iter_fields(node):
+                if isinstance(value, list) and value and isinstance(value[0], ast.stmt):
+                    setattr(node, name, sort_imports(value))
+        return ast.dump(tree)
+    except (SyntaxError, ValueError, RecursionError) as error:
+        raise CannotRun(f"{ascii(path)} cannot be read as Python: {type(error).__name__}") from error
+
+
+def formatters_for(project, files):
+    """The project's formatters, each with those of the files that it reads."""
+    tools = [tool for tool in project["tools"] if "format" in tool]
+    for path in files:
+        if not any(reads(tool, path) for tool in tools):
+            raise CannotRun(f"no formatter reads {ascii(path)}")
+    chosen = [(tool, [path for path in files if reads(tool, path)]) for tool in tools]
+    return [(tool, paths) for tool, paths in chosen if paths]
+
+
+def format_files(names, project, root):
+    files = sorted({file_to_format(str(root), name) for name in names})
+    if not files:
+        raise CannotRun("--format needs at least one file")
+    chosen = formatters_for(project, files)
+    before = {path: (root / path).read_bytes() for path in files}
+    try:
+        for tool, paths in chosen:
+            refuse_crash(tool, start_tool({**tool, "command": tool["format"]}, paths, root), [0])
+        for path, source in before.items():
+            if syntax_of(source, path) != syntax_of((root / path).read_bytes(), path):
+                raise CannotRun(f"the formatters changed more than the layout of {ascii(path)}")
+    except BaseException:
+        for path, source in before.items():
+            (root / path).write_bytes(source)
+        raise
+
+
+def check_project(argv, project, root):
     parser = argparse.ArgumentParser(description="Runs linters and tests and writes one JUnit file.")
     parser.add_argument("--junit", required=True)
     options = parser.parse_args(argv)
+    junit = path_inside(str(root), options.junit)
+    remove(junit)
+    suites = run_checks(project, root)
+    remove(junit)
+    write_report(junit, suites)
+    return FAILED if has_failures(suites) else PASSED
+
+
+def main(argv, project):
     root = Path.cwd().resolve()
     try:
-        junit = path_inside(str(root), options.junit)
-        remove(junit)
-        suites = run_checks(project, root)
-        remove(junit)
-        write_report(junit, suites)
+        # Not for argparse, which would take a file called --x.py for an option.
+        if argv[:1] == ["--format"]:
+            format_files(argv[1:], project, root)
+            return PASSED
+        return check_project(argv, project, root)
     except CannotRun as error:
         print(f"checks.py: {error}", file=sys.stderr)
         return CANNOT_RUN
     except BAD_INPUT as error:
         print(f"checks.py: {type(error).__name__}: {error}", file=sys.stderr)
         return CANNOT_RUN
-    return FAILED if has_failures(suites) else PASSED

@@ -281,6 +281,7 @@ test('the config for Arrow is valid, and publishing is off', () => {
   const { target, sonar, runsDir, publish } = loadConfig({ env: {}, file: 'targets/arrow/redeye.config.json' });
   assert.deepEqual([target.repo, target.base, target.sandbox, target.image], ['TushxrTxndon/arrow-mirror', 'master', 'docker', 'redeye-arrow-checks']);
   assert.deepEqual(target.test.slice(-2), ['--junit', target.junit]);
+  assert.deepEqual(target.format, ['python', '/opt/redeye/tools.py', '--format']);
   assert.deepEqual([sonar.project, runsDir, publish], ['TushxrTxndon_arrow-mirror', '../../runs', false]);
 });
 
