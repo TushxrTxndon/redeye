@@ -56,7 +56,7 @@ In the report every pull request is a plane. **Asleep:** not at fault. **Smiling
 | The tools together, 20 | SonarQube refused a repair at 64.7% coverage of new code. The reason became Tirion's next order, Tirion added 9 tests, and the same draft passed at 100% | [Draft 68](https://github.com/TushxrTxndon/arrow-mirror/pull/68). [Draft 67](https://github.com/TushxrTxndon/arrow-mirror/pull/67) did the same, from 75% to 100% |
 | Would a team leave it running, 20 | It has no way to merge. It caught 13 of 13 planted repairs that cheat and passed 9 of 9 honest ones. One real one slipped through | [Each rule with its test](docs/TRUST.md), [the planted repairs](docs/REVIEWER.md), [the one that slipped through](docs/DRAFT-63.md) |
 | Demo video, 10 | See the line below | |
-| Bonus: the morning report | Every number is counted from the log | [The live report](https://tushxrtxndon.github.io/redeye/), [the tour](https://tushxrtxndon.github.io/redeye/#tour) |
+| Bonus: the morning report | One night in six forms, from a chat message to a comic strip. Every number is counted from the log, and what went wrong is in all of them | [All six forms](#the-morning-report-your-way), [the tour](https://tushxrtxndon.github.io/redeye/#tour) |
 
 Demo video:<br>
 not there yet
@@ -71,6 +71,30 @@ not there yet
 | Agents that run on Omega | [How the three tools work together](#how-the-three-tools-work-together) | yes |
 | 6 hours or more unattended, with a log in `runs/` | [The log](runs/20261222-224152-402f.log), 8 h | yes |
 | Pull the plug | [Crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) on GitHub's machines, or [do it yourself](#pull-the-plug-yourself) | the badge above is live |
+
+</details>
+
+## The morning report, your way
+
+| Form | Try it |
+| --- | --- |
+| **The full report** | [The night as an anime](https://tushxrtxndon.github.io/redeye/), with every pull request as a plane and Akane, the night controller, as your guide |
+| **Slack or Discord message** | `npm run tell -- 20261222-224152-402f` shows it. With `--send` it goes to your own webhook |
+| **Email** | [A short digest](https://tushxrtxndon.github.io/redeye/mail/20261222-224152-402f.eml) with a link to every draft. It opens as a draft in your mail program |
+| **One page** | [The dashboard of the night](https://tushxrtxndon.github.io/redeye/board/20261222-224152-402f.html), also to print |
+| **Voice note** | [30 seconds](https://tushxrtxndon.github.io/redeye/#handover), read after the night by an AI voice (Kokoro) |
+| **Comic strip** | [The night in six panels](https://tushxrtxndon.github.io/redeye/comic/20261222-224152-402f.svg) |
+
+<a href="https://tushxrtxndon.github.io/redeye/comic/20261222-224152-402f.svg"><img src="docs/art/comic.svg" width="100%" alt="The night as a comic strip in six panels: 42 red pull requests, 17 of them not at fault, 9 repaired, the repairs that were refused, the drafts that wait, and what a person has to decide in the morning."></a>
+
+<details>
+<summary><b>Get it in Slack or Discord</b></summary>
+
+1. Make a webhook. Slack: [an app with "Incoming Webhooks"](https://api.slack.com/messaging/webhooks). Discord: channel settings, Integrations, Webhooks.
+2. Put its address in `SLACK_WEBHOOK` or `DISCORD_WEBHOOK`, or in both. It is a secret, so never commit it.
+3. Run `npm run tell -- 20261222-224152-402f --send`. Without `--send` it only shows the messages.
+
+With `DISCORD_WEBHOOK` set, the crew also tells Discord by itself when a night ends. Slack gets its message from `npm run tell`.
 
 </details>
 

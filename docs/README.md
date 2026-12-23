@@ -14,4 +14,4 @@
 | [CENSUS.md](CENSUS.md) | Whose fault 283 red pull requests in 45 public projects are |
 | [FEEDBACK.md](FEEDBACK.md) | What helped and what got in the way with Tirion, SonarQube and Omega |
 
-`night.gif` is the replay of the night of 23 December 2026, `report.png` is the end of the same night. `flight.svg` is a drawing of how a repair goes.
+`night.gif` is the replay of the night of 23 December 2026, `report.png` is the opening of its report, and `art/comic.svg` is the comic strip that `npm run nightdesk` draws of it. `flight.svg` is a drawing of how a repair goes.
