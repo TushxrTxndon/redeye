@@ -112,6 +112,8 @@ The verdicts are ours, and no one outside the team has checked them.
 - **The shift** ran for 3 h 0 min, from 11:25 UTC until 14:26 UTC on 23 December 2026, and ended by itself. It had 2 restarts, both planned.
   Redeye was at a later commit than in the night, [d76d860](https://github.com/TushxrTxndon/redeye/commit/d76d860).
 - **Not 3 hours of work.** After 65 minutes it only looked for new pushes. At 3 hours this run is no proof of 6 hours of work alone; the night is.
+- **Public records.** `npm run blackbox -- 20261223-112556-4bed` confirms 64 claims: [the check](../runs/20261223-112556-4bed-blackbox.json).
+  It contradicts one, that the shift was at least 6 hours: it was 3. Another 6 could not be checked, because of GitHub's hourly limit. They are still open.
 - **The kills.** After each one [the log](../runs/20261223-112556-4bed.log) went on within 10 seconds, and the repair was resumed in the same Tirion session.
 
 </details>

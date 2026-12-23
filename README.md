@@ -334,7 +334,7 @@ A bad moment to be killed is [right after GitHub accepted a draft](docs/OMEGA.md
 | 1 | [Take the tour](https://tushxrtxndon.github.io/redeye/#tour) in your browser | None | 90 seconds | The real night in five stops, shown by Akane, the night controller |
 | 2 | [Pull the plug](#pull-the-plug-yourself) | None | 43 seconds here, plus the clone | Redeye is killed in the middle of a repair, starts again and finishes |
 | 3 | [Ask whose fault it is](#try-it-on-your-own-repository) | None | One command | Whose fault the red pull requests of any public repository are |
-| 4 | [Send the real crew](#the-real-crew-on-one-pull-request) to one of our pull requests | Your GitHub and Tirion sign-ins | Minutes, after building an image | A real repair attempt, its report and its log. Nothing is published |
+| 4 | [Send the real crew](#the-real-crew-on-one-pull-request) to one of our pull requests | Your GitHub and Tirion sign-ins | 3 minutes here, after building an image | A real repair attempt, its report and its log. Nothing is published |
 | 5 | [Run a whole night](#a-whole-night-on-your-own-repository) on your repository | The same. A SonarQube token if your project is private | 6.5 hours, or as you set it | The morning report about your own pull requests |
 
 Levels 2 to 5 need git and Node 22.18 or later. In PowerShell, write `npm.cmd` if `npm` is refused.
@@ -388,8 +388,11 @@ Start in the root of the clone, after the `npm ci` of level 2. On Linux, add `--
 - **Nothing is published:** `publish` is `false`, so there is no push, no draft and no comment. Leave `REDEYE_PUBLISH` and `DISCORD_WEBHOOK` unset.
 - **What still goes out:** Tirion sends code to its model. Redeye reads GitHub, and both `node` commands ask SonarQube whether the project is there.
 
-The same command for pull request 38 took us two minutes on 23 December 2026. A model does not decide the same way twice, and
-SonarQube does not judge an unpublished repair. So your result can differ from [draft 68](https://github.com/TushxrTxndon/arrow-mirror/pull/68).
+We ran exactly these commands from a fresh clone on 23 December 2026, with the image built before. **It took 3 minutes** (176 seconds).
+The repair passed 1,998 tests, the flight ended as "cleared" (repaired, not published), and nothing was published. That run is not saved here.
+
+A model does not decide the same way twice, and SonarQube does not judge an unpublished repair.
+So your result can differ from ours and from [draft 68](https://github.com/TushxrTxndon/arrow-mirror/pull/68).
 
 ### A whole night on your own repository
 
