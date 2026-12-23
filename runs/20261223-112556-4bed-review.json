@@ -1,0 +1,62 @@
+{
+  "by": "Amogh, with Claude's help",
+  "at": "2026-12-23T18:39:00+05:30",
+  "source": "docs/EVIDENCE.md",
+  "drafts": [
+    {
+      "number": 58,
+      "verdict": "right",
+      "note": "Only the order of the imports in a test file"
+    },
+    {
+      "number": 59,
+      "verdict": "right",
+      "note": "Only layout and imports, in two debug scripts that the pull request itself had added"
+    },
+    {
+      "number": 60,
+      "verdict": "right",
+      "note": "Only layout, and a comment for the type checker back on its line. The author's new error path has no test"
+    },
+    {
+      "number": 61,
+      "verdict": "right",
+      "note": "Only layout, in a test file"
+    },
+    {
+      "number": 62,
+      "verdict": "right",
+      "note": "Layout, and one line written differently because of a lint rule"
+    },
+    {
+      "number": 63,
+      "verdict": "wrong",
+      "note": "It cancels the author's change: no result differs from master"
+    },
+    {
+      "number": 64,
+      "verdict": "right",
+      "note": "Only layout and a doubled import"
+    },
+    {
+      "number": 65,
+      "verdict": "right",
+      "note": "Only the order of the imports"
+    },
+    {
+      "number": 66,
+      "verdict": "right",
+      "note": "Only blank lines, in a test file"
+    },
+    {
+      "number": 67,
+      "verdict": "right",
+      "note": "Two lines changed because of lint rules, and a new test"
+    },
+    {
+      "number": 68,
+      "verdict": "right",
+      "note": "The author's code could not be parsed. Now it does what the author wanted, within the limits below, and has 9 new tests"
+    }
+  ]
+}
