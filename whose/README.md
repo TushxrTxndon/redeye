@@ -51,3 +51,19 @@ It only reads, and only from api.github.com. One run sends at most 40 requests, 
 without a key. If they run out, it says so and prints what it has. `GITHUB_TOKEN` is used if it is set, and sent nowhere else.
 
 The exit code is 0 for an answer, also for "cannot tell", 1 if GitHub could not be read, and 2 for wrong arguments.
+
+## The census: many projects, one table
+
+    npm run census -- eval/census-projects.txt --write    # ask GitHub, save the answers, write the page
+    npm run census -- --write                             # make the page again from the saved answers
+
+The list is a file in `eval/` with one `owner/repo` per line; empty lines and lines that start with `#` are skipped. Each
+project is asked about as above, one after the other, but with at most 100 requests each. That is more than the 60 an hour
+without a key, so set `GITHUB_TOKEN`: with it GitHub allows 5,000 an hour, enough for 45 projects. A project that cannot be
+read is a row with the reason. When GitHub's limit is used up, the rest reads "not checked".
+
+Below the headline the page says for how many of "cannot tell" a red check has no result on the base. What could only be read
+in part is listed below the table, one line for each reason.
+
+The answers go to `eval/census.json`: numbers, verdicts and the names of the checks, but no titles, people or links. The page
+`docs/CENSUS.md` is counted from that file alone. Without `--write` it is printed.

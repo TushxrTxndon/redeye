@@ -1,0 +1,4914 @@
+{
+  "readAt": "2026-12-23T08:44:57.782Z",
+  "projects": [
+    {
+      "project": "pallets/flask",
+      "why": null,
+      "lookedAt": 3,
+      "red": 0,
+      "pulls": []
+    },
+    {
+      "project": "psf/requests",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 48,
+      "red": 2,
+      "pulls": [
+        {
+          "number": 7660,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "urllib3 1.x"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 7619,
+          "verdict": "own",
+          "own": [
+            "lint"
+          ],
+          "shared": [
+            "urllib3 1.x"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "psf/black",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 41,
+      "red": 8,
+      "pulls": [
+        {
+          "number": 5938,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 5937,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 5936,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 5891,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "pre-commit.ci - pr"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 5890,
+          "verdict": "own",
+          "own": [
+            "analysis / target / preview-new-changes",
+            "mypyc wheels cp311-manylinux_x86_64",
+            "mypyc wheels cp313-macosx_x86_64",
+            "mypyc wheels cp315-win_amd64"
+          ],
+          "shared": [],
+          "missing": [
+            "analysis / target / assert-no-changes",
+            "compare / assert-no-changes"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 5849,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 5845,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 5834,
+          "verdict": "own",
+          "own": [
+            "mypyc wheels cp311-manylinux_x86_64",
+            "mypyc wheels cp313-macosx_x86_64",
+            "mypyc wheels cp315-win_amd64",
+            "test (3.11, macos-latest)",
+            "test (3.11, ubuntu-latest)",
+            "test (3.11, windows-11-arm)",
+            "test (3.11, windows-latest)",
+            "test (3.12, macos-latest)",
+            "test (3.12, ubuntu-latest)",
+            "test (3.12, windows-11-arm)",
+            "test (3.12, windows-latest)",
+            "test (3.13, macos-latest)",
+            "test (3.13, ubuntu-latest)",
+            "test (3.13, windows-11-arm)",
+            "test (3.13, windows-latest)",
+            "test (3.14, macos-latest)",
+            "test (3.14, ubuntu-latest)",
+            "test (3.14, windows-11-arm)",
+            "test (3.14, windows-latest)",
+            "test (3.15, macos-latest)",
+            "test (3.15, ubuntu-latest)",
+            "test (3.15, windows-11-arm)",
+            "test (3.15, windows-latest)",
+            "test (pypy3.12, macos-latest)",
+            "test (pypy3.12, ubuntu-latest)",
+            "test (pypy3.12, windows-latest)"
+          ],
+          "shared": [],
+          "missing": [
+            "check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "pytest-dev/pytest",
+      "why": null,
+      "lookedAt": 28,
+      "red": 10,
+      "pulls": [
+        {
+          "number": 15718,
+          "verdict": "own",
+          "own": [
+            "check"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 15716,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "build (ubuntu-py310-pluggy)",
+            "build (windows-py310-pluggy)"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 15714,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "codecov/patch"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 15699,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "codecov/patch"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 15694,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "pre-commit.ci - pr"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 15690,
+          "verdict": "own",
+          "own": [
+            "build (doctesting)",
+            "build (ubuntu-py310-pluggy)",
+            "build (ubuntu-py310-unittest-asynctest)",
+            "build (ubuntu-py310-unittest-twisted24)",
+            "build (ubuntu-py310-unittest-twisted25)",
+            "build (ubuntu-py310-xdist)",
+            "build (windows-py310-unittest-twisted24)",
+            "build (windows-py310-unittest-twisted25)",
+            "build (windows-py311)"
+          ],
+          "shared": [
+            "check"
+          ],
+          "missing": [
+            "build (macos-py310)",
+            "build (macos-py312)",
+            "build (macos-py313)",
+            "build (macos-py314)",
+            "build (macos-py315)",
+            "build (plugins)",
+            "build (ubuntu-py310-lsof-numpy-pexpect)",
+            "build (ubuntu-py311)",
+            "build (ubuntu-py312)",
+            "build (ubuntu-py313-pexpect)",
+            "build (ubuntu-py314)",
+            "build (ubuntu-py315)",
+            "build (ubuntu-py316)",
+            "build (ubuntu-pypy3-xdist)",
+            "build (windows-py310-pluggy)",
+            "build (windows-py310-unittest-asynctest)",
+            "build (windows-py310-xdist)",
+            "build (windows-py312)",
+            "build (windows-py313)",
+            "build (windows-py314)",
+            "build (windows-py315)"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 15683,
+          "verdict": "own",
+          "own": [
+            "build (macos-py310)",
+            "build (macos-py312)",
+            "build (macos-py313)",
+            "build (macos-py314)",
+            "build (macos-py315)",
+            "build (ubuntu-py310-lsof-numpy-pexpect)",
+            "build (ubuntu-py310-pluggy)",
+            "build (ubuntu-py310-xdist)",
+            "build (ubuntu-py311)",
+            "build (ubuntu-py312)",
+            "build (ubuntu-py313-pexpect)",
+            "build (ubuntu-py314)",
+            "build (ubuntu-py315)",
+            "build (ubuntu-py316)",
+            "build (ubuntu-pypy3-xdist)",
+            "build (windows-py310-pluggy)",
+            "build (windows-py310-xdist)",
+            "build (windows-py311)",
+            "build (windows-py312)",
+            "build (windows-py313)",
+            "build (windows-py314)",
+            "build (windows-py315)",
+            "check"
+          ],
+          "shared": [],
+          "missing": [
+            "codecov/patch"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 15671,
+          "verdict": "own",
+          "own": [
+            "build (windows-py310-pluggy)",
+            "build (windows-py310-xdist)",
+            "build (windows-py311)",
+            "build (windows-py312)",
+            "build (windows-py313)",
+            "build (windows-py314)",
+            "build (windows-py315)",
+            "check"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 15666,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "codecov/patch"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 15652,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "codecov/patch"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "fastapi/fastapi",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 36,
+      "red": 8,
+      "pulls": [
+        {
+          "number": 16998,
+          "verdict": "own",
+          "own": [
+            "coverage-combine",
+            "test-alls-green"
+          ],
+          "shared": [],
+          "missing": [
+            "coverage"
+          ],
+          "unclear": [],
+          "silent": [
+            "latest-changes/label"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 16368,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "test-redistribute",
+            "test-redistribute-alls-green"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 15646,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "check",
+            "check-labels",
+            "coverage-combine"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 15617,
+          "verdict": "own",
+          "own": [
+            "test (macos-latest, 3.10, lowest-direct, no-deprecation, coverage)",
+            "test (macos-latest, 3.14, no-deprecation, highest, starlette-git)",
+            "test (macos-latest, 3.14, no-deprecation, highest, starlette-pypi)",
+            "test (macos-latest, 3.14t, no-deprecation, highest, starlette-git)",
+            "test (macos-latest, 3.14t, no-deprecation, highest, starlette-pypi)",
+            "test (ubuntu-latest, 3.13, highest, no-deprecation, codspeed)",
+            "test (ubuntu-latest, 3.13, highest, no-deprecation, coverage)",
+            "test (ubuntu-latest, 3.13, highest, no-deprecation, true)",
+            "test (ubuntu-latest, 3.14, highest, starlette-git, test-deprecation, coverage)",
+            "test (ubuntu-latest, 3.14t, highest, no-deprecation, coverage)",
+            "test (windows-latest, 3.12, lowest-direct, no-deprecation, coverage)",
+            "test (windows-latest, 3.14, no-deprecation, highest, starlette-git)",
+            "test (windows-latest, 3.14, no-deprecation, highest, starlette-pypi)",
+            "test (windows-latest, 3.14t, no-deprecation, highest, starlette-git)",
+            "test (windows-latest, 3.14t, no-deprecation, highest, starlette-pypi)",
+            "test-alls-green",
+            "test-redistribute",
+            "test-redistribute-alls-green"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 15364,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "check-labels"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 15234,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "check",
+            "check-labels",
+            "coverage-combine"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 15226,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Add to project"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 15079,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Add to project"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "pydantic/pydantic",
+      "why": null,
+      "lookedAt": 17,
+      "red": 10,
+      "pulls": [
+        {
+          "number": 14599,
+          "verdict": "own",
+          "own": [
+            "CodSpeed Performance Analysis"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14577,
+          "verdict": "own",
+          "own": [
+            "CodSpeed Performance Analysis"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14515,
+          "verdict": "own",
+          "own": [
+            "Lint 3.11",
+            "Lint 3.12",
+            "Lint 3.13",
+            "Lint 3.14",
+            "Lint 3.15",
+            "Test build on PyEmscripten (Pyodide) (3.14)",
+            "Test macos-15-intel / 3.15",
+            "Test macos-15-intel / 3.15t",
+            "Test macos-latest / 3.11",
+            "Test macos-latest / 3.12",
+            "Test macos-latest / 3.13",
+            "Test macos-latest / 3.14",
+            "Test macos-latest / 3.15",
+            "Test macos-latest / 3.15t",
+            "Test macos-latest / pypy3.11",
+            "Test memray",
+            "Test typing-extensions (`main` branch) on Python 3.11",
+            "Test typing-extensions (`main` branch) on Python 3.12",
+            "Test typing-extensions (`main` branch) on Python 3.13",
+            "Test typing-extensions (`main` branch) on Python 3.14",
+            "Test typing-extensions (`main` branch) on Python 3.15",
+            "Test ubuntu-latest / 3.11",
+            "Test ubuntu-latest / 3.12",
+            "Test ubuntu-latest / 3.13",
+            "Test ubuntu-latest / 3.14",
+            "Test ubuntu-latest / 3.15",
+            "Test ubuntu-latest / 3.15t",
+            "Test ubuntu-latest / pypy3.11",
+            "Test windows-latest / 3.11",
+            "Test windows-latest / 3.12",
+            "Test windows-latest / 3.13",
+            "Test windows-latest / 3.14",
+            "Test windows-latest / 3.15",
+            "Test windows-latest / 3.15t",
+            "Test windows-latest / pypy3.11",
+            "check",
+            "core / Test with debug build (3.14)",
+            "core / Test with debug build (pypy3.11)"
+          ],
+          "shared": [
+            "CodSpeed Performance Analysis"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14480,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "CodSpeed Performance Analysis"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14426,
+          "verdict": "own",
+          "own": [
+            "CodSpeed Performance Analysis"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14400,
+          "verdict": "own",
+          "own": [
+            "CodSpeed Performance Analysis"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14369,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "CodSpeed Performance Analysis"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14367,
+          "verdict": "own",
+          "own": [
+            "CodSpeed Performance Analysis"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14366,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "CodSpeed Performance Analysis"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14365,
+          "verdict": "own",
+          "own": [
+            "CodSpeed Performance Analysis"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "encode/httpx",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 44,
+      "red": 6,
+      "pulls": [
+        {
+          "number": 3970,
+          "verdict": "own",
+          "own": [
+            "Python 3.11"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Python 3.14",
+            "Python 3.13",
+            "Python 3.12",
+            "Python 3.10"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 3964,
+          "verdict": "own",
+          "own": [
+            "Python 3.12"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Python 3.14",
+            "Python 3.10",
+            "Python 3.11",
+            "Python 3.13"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 3955,
+          "verdict": "own",
+          "own": [
+            "Python 3.13",
+            "Python 3.14"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Python 3.11",
+            "Python 3.10",
+            "Python 3.12"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 3952,
+          "verdict": "own",
+          "own": [
+            "Python 3.13"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Python 3.10",
+            "Python 3.12",
+            "Python 3.11",
+            "Python 3.14"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 3951,
+          "verdict": "own",
+          "own": [
+            "Python 3.11"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Python 3.12",
+            "Python 3.14",
+            "Python 3.13",
+            "Python 3.10"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 3932,
+          "verdict": "own",
+          "own": [
+            "Python 3.14"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Python 3.10",
+            "Python 3.11",
+            "Python 3.13",
+            "Python 3.12"
+          ],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "pypa/pip",
+      "why": null,
+      "lookedAt": 34,
+      "red": 10,
+      "pulls": [
+        {
+          "number": 14541,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Check PR template"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14537,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "pre-commit.ci - pr"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14533,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Check PR template"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14522,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Check PR template"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14508,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Check PR template"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14507,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "pre-commit.ci - pr"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14505,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Check PR template"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14501,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Check PR template"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14457,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Check PR template"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14451,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Check PR template"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "python-poetry/poetry",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 42,
+      "red": 9,
+      "pulls": [
+        {
+          "number": 11374,
+          "verdict": "own",
+          "own": [
+            "Status",
+            "macOS aarch64 (Python 3.15) / pytest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 11370,
+          "verdict": "own",
+          "own": [
+            "Status",
+            "Ubuntu (Python 3.12) / pytest",
+            "Ubuntu (Python 3.15) / pytest",
+            "Windows (Python 3.14) / pytest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Ubuntu (Python 3.11) / pytest"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 11368,
+          "verdict": "own",
+          "own": [
+            "Status",
+            "Ubuntu (Python 3.15) / pytest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 11366,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "pre-commit.ci - pr"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 11363,
+          "verdict": "own",
+          "own": [
+            "Status",
+            "Ubuntu (Python 3.14) / pytest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 11356,
+          "verdict": "own",
+          "own": [
+            "Status",
+            "Ubuntu (Python 3.15) / pytest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 11340,
+          "verdict": "own",
+          "own": [
+            "Status",
+            "Ubuntu (Python 3.11) / pytest",
+            "Ubuntu (Python 3.12) / pytest",
+            "Ubuntu (Python 3.13) / pytest",
+            "Ubuntu (Python 3.14) / pytest",
+            "Ubuntu (Python 3.15) / pytest",
+            "Windows (Python 3.11) / pytest",
+            "Windows (Python 3.12) / pytest",
+            "Windows (Python 3.13) / pytest",
+            "Windows (Python 3.14) / pytest",
+            "Windows (Python 3.15) / pytest",
+            "macOS aarch64 (Python 3.11) / pytest",
+            "macOS aarch64 (Python 3.12) / pytest",
+            "macOS aarch64 (Python 3.13) / pytest",
+            "macOS aarch64 (Python 3.14) / pytest",
+            "macOS aarch64 (Python 3.15) / pytest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 11330,
+          "verdict": "own",
+          "own": [
+            "Status",
+            "Ubuntu (Python 3.15) / pytest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 11320,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "pre-commit.ci - pr"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "aio-libs/aiohttp",
+      "why": null,
+      "lookedAt": 12,
+      "red": 10,
+      "pulls": [
+        {
+          "number": 14924,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Backport label added"
+          ],
+          "unclear": [],
+          "silent": [
+            "Lint / Git",
+            "Generate llhttp sources",
+            "Greptile Review"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 14920,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Backport label added"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14919,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Backport label added"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14918,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Backport label added"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14917,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Backport label added",
+            "Test (android, cp313, ubuntu-latest)",
+            "check"
+          ],
+          "unclear": [],
+          "silent": [
+            "Test (android, cp314, ubuntu-latest)",
+            "Test (ios, cp314, macos-latest)",
+            "Test (ios, cp313, macos-latest)"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 14916,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Backport label added"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14915,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Backport label added"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14914,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Backport label added",
+            "codecov/patch"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 14912,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Backport label added",
+            "check"
+          ],
+          "unclear": [],
+          "silent": [
+            "Test (3.14, ubuntu-24.04-firewall, false)"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 14900,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Backport label added",
+            "Timeline protection"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "pandas-dev/pandas",
+      "why": null,
+      "lookedAt": 25,
+      "red": 10,
+      "pulls": [
+        {
+          "number": 73193,
+          "verdict": "own",
+          "own": [
+            "macos-26-intel py313"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 73191,
+          "verdict": "own",
+          "own": [
+            "macos-26-intel py314",
+            "macos-26-intel py315"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 73190,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "pre-commit.ci - pr"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 73182,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "pre-commit.ci - pr"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 73166,
+          "verdict": "own",
+          "own": [
+            "Doc Build and Upload (ubuntu-26.04)",
+            "Doc Build and Upload (windows-2025-vs2026)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 73165,
+          "verdict": "own",
+          "own": [
+            "macos-26-intel py314"
+          ],
+          "shared": [],
+          "missing": [
+            "pre-commit.ci - pr"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 73164,
+          "verdict": "own",
+          "own": [
+            "Doc Build and Upload (ubuntu-26.04)",
+            "Doc Build and Upload (windows-2025-vs2026)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 73159,
+          "verdict": "own",
+          "own": [
+            "Clang (ASAN/LSAN)",
+            "Future configs legacy values",
+            "Type Checking",
+            "macos-26-intel py314"
+          ],
+          "shared": [],
+          "missing": [
+            "pre-commit.ci - pr"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 73157,
+          "verdict": "own",
+          "own": [
+            "Doc Build and Upload (ubuntu-26.04)",
+            "Doc Build and Upload (windows-2025-vs2026)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 73150,
+          "verdict": "own",
+          "own": [
+            "macos-26-intel py315"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "scikit-learn/scikit-learn",
+      "why": null,
+      "lookedAt": 27,
+      "red": 10,
+      "pulls": [
+        {
+          "number": 35829,
+          "verdict": "own",
+          "own": [
+            "Check all job statuses",
+            "macOS x86-64 pylatest_conda_forge_mkl_no_openmp"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 35820,
+          "verdict": "own",
+          "own": [
+            "Lint",
+            "ci/circleci: lint"
+          ],
+          "shared": [],
+          "missing": [
+            "A reviewer will let you know if it is required or can be bypassed"
+          ],
+          "unclear": [
+            "Check all job statuses"
+          ],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 35818,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "A reviewer will let you know if it is required or can be bypassed"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 35814,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [
+            "Linux x86-64 pylatest_pip_scipy_dev"
+          ],
+          "missing": [],
+          "unclear": [
+            "Check all job statuses"
+          ],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 35800,
+          "verdict": "own",
+          "own": [
+            "macOS x86-64 pylatest_conda_forge_mkl_no_openmp"
+          ],
+          "shared": [],
+          "missing": [
+            "A reviewer will let you know if it is required or can be bypassed"
+          ],
+          "unclear": [
+            "Check all job statuses"
+          ],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 35796,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "A reviewer will let you know if it is required or can be bypassed"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 35795,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "A reviewer will let you know if it is required or can be bypassed"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 35794,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "A reviewer will let you know if it is required or can be bypassed"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 35792,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "A reviewer will let you know if it is required or can be bypassed"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 35791,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "A reviewer will let you know if it is required or can be bypassed"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "matplotlib/matplotlib",
+      "why": null,
+      "lookedAt": 32,
+      "red": 10,
+      "pulls": [
+        {
+          "number": 32848,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "precommit",
+            "ruff"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 32847,
+          "verdict": "own",
+          "own": [
+            "Python 3.12 on macos-15",
+            "Python 3.12 on ubuntu-22.04",
+            "Python 3.12 on ubuntu-22.04 (Minimum Versions)",
+            "Python 3.13 on macos-26",
+            "Python 3.13 on ubuntu-22.04 (Extra TeX packages)",
+            "Python 3.14 on macos-26",
+            "Python 3.14 on ubuntu-24.04"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Python 3.15t on ubuntu-24.04 Free-threaded"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 32825,
+          "verdict": "own",
+          "own": [
+            "Python 3.12 on ubuntu-22.04 (Minimum Versions)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 32819,
+          "verdict": "own",
+          "own": [
+            "Python 3.12 on ubuntu-22.04"
+          ],
+          "shared": [],
+          "missing": [
+            "Prevent Merging",
+            "codecov/project/tests"
+          ],
+          "unclear": [],
+          "silent": [
+            "Python 3.12 on ubuntu-24.04-arm"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 32816,
+          "verdict": "own",
+          "own": [
+            "Python 3.12 on macos-15",
+            "Python 3.12 on ubuntu-22.04",
+            "Python 3.12 on ubuntu-22.04 (Minimum Versions)",
+            "Python 3.13 on macos-26",
+            "Python 3.13 on ubuntu-22.04 (Extra TeX packages)",
+            "Python 3.14 on macos-26",
+            "Python 3.14 on ubuntu-24.04",
+            "ci/circleci: docs-python3"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 32771,
+          "verdict": "own",
+          "own": [
+            "Python 3.15 on ubuntu-24.04"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 32768,
+          "verdict": "own",
+          "own": [
+            "conda-forge: Python 3.12 on windows-2022"
+          ],
+          "shared": [],
+          "missing": [
+            "pr_clean"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 32767,
+          "verdict": "own",
+          "own": [
+            "codecov/project/tests"
+          ],
+          "shared": [],
+          "missing": [
+            "continuous-integration/appveyor/pr"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 32757,
+          "verdict": "own",
+          "own": [
+            "Python 3.12 on macos-15",
+            "Python 3.12 on ubuntu-22.04",
+            "Python 3.12 on ubuntu-22.04 (Minimum Versions)",
+            "Python 3.12 on ubuntu-24.04-arm",
+            "Python 3.13 on macos-26",
+            "Python 3.13 on ubuntu-22.04 (Extra TeX packages)",
+            "Python 3.14 on macos-26",
+            "Python 3.14 on ubuntu-24.04",
+            "Python 3.14t on ubuntu-22.04 Free-threaded",
+            "Python 3.15 on macos-15",
+            "Python 3.15 on ubuntu-24.04",
+            "Python 3.15t on ubuntu-24.04 Free-threaded",
+            "conda-forge: Python 3.12 on windows-2022",
+            "pip/MSVC: Python 3.12 on windows-2022",
+            "pip/MSVC: Python 3.13 on windows-latest"
+          ],
+          "shared": [],
+          "missing": [
+            "precommit",
+            "ruff"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 32752,
+          "verdict": "own",
+          "own": [
+            "Python 3.14 on ubuntu-24.04"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "celery/celery",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 19,
+      "red": 2,
+      "pulls": [
+        {
+          "number": 11290,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "codecov/patch",
+            "codecov/project"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 11285,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Smoke-tests (t/smoke/tests/test_beat_shutdown.py) / testing-with (3.12)"
+          ],
+          "unclear": [],
+          "silent": [
+            "Smoke-tests (t/smoke/tests/test_dedup_chain_dispatch.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_worker_heartbeats.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_dedup_chain_dispatch.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_worker_heartbeats.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/quorum_queues/test_cycle_detection.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_worker_heartbeats.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_worker_heartbeats.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/quorum_queues/test_cycle_detection.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/quorum_queues/test_cycle_detection.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_task_queue_max_priority.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_worker_heartbeats.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_thread_safe.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/quorum_queues/test_native_delayed_delivery_binding.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_task_queue_max_priority.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/failover/test_worker_failover.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_beat_remote_control.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/failover/test_worker_failover.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_thread_safe.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_thread_safe.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_beat_remote_control.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/failover/test_worker_failover.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_beat_remote_control.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_thread_safe.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_redis_backend_gevent.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_redis_backend_gevent.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_canvas.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_tasks.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_canvas.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_canvas.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_redis_backend_gevent.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_thread_safe.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_canvas.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_redis_backend_gevent.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_tasks.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_concurrency_auto.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_redis_backend_gevent.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_tasks.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_concurrency_auto.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_canvas.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_tasks.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_control.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_concurrency_auto.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_tasks.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_concurrency_auto.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_control.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_control.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_backend_outage.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_control.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_gossip.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_gossip.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_backend_outage.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_gossip.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/quorum_queues/test_backend_outage.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/quorum_queues/test_backend_outage.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_autoscale.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_autoscale.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_autoscale.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_task_queue_routing_key.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_disabled_backend.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_disabled_backend.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/stamping/test_revoke.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_result_consumer_drain.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_disabled_backend.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_result_consumer_drain.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_result_consumer_drain.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_chord_headers_exchange.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_chord_headers_exchange.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_chord_headers_exchange.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_chord_headers_exchange.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_rpc_backend.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_rpc_backend.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_rpc_backend.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_revoked_sync.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_revoked_sync.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_revoked_sync.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/quorum_queues/test_native_delayed_delivery.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_pool_fds_after_broker_restart.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_pool_fds_after_broker_restart.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_pool_fds_after_broker_restart.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/quorum_queues/test_native_delayed_delivery.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_pool_fds_after_broker_restart.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/quorum_queues/test_native_delayed_delivery.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/quorum_queues/test_quorum_queues.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/quorum_queues/test_native_delayed_delivery.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/quorum_queues/test_chord_unlock_routing.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/quorum_queues/test_chord_unlock_routing.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/quorum_queues/test_quorum_queues.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_revoke.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/stamping/test_hybrid_cluster.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_memcached_backend.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_memcached_backend.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_memcached_backend.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_memcached_backend.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/stamping/test_hybrid_cluster.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/stamping/test_hybrid_cluster.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/stamping/test_hybrid_cluster.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_signals.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/quorum_queues/test_default_queue_type.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/failover/test_broker_failover.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/failover/test_broker_failover.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/stamping/test_hybrid_cluster.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_signals.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_signals.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_signals.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_query_task.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_signals.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/quorum_queues/test_qos.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_redis_backend_reentrant.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_redis_backend_reentrant.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_redis_backend_reentrant.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_rate_limit.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_callback_publish_retry.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_callback_publish_retry.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_callback_publish_retry.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_callback_publish_retry.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_chord_unlock_retry.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_callback_publish_retry.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_revoke_queued.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_revoke_queued.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_revoke_queued.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_consumer.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_consumer.py) / testing-with (3.14)",
+            "Smoke-tests (t/smoke/tests/test_worker.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_consumer.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_consumer.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_worker_shutdown_acks.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_worker_shutdown_acks.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_consumer.py) / testing-with (3.13)",
+            "Smoke-tests (t/smoke/tests/test_worker.py) / testing-with (3.12)",
+            "Smoke-tests (t/smoke/tests/test_worker_shutdown_acks.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_worker.py) / testing-with (3.11)",
+            "Smoke-tests (t/smoke/tests/test_worker.py) / testing-with (3.15)",
+            "Smoke-tests (t/smoke/tests/test_worker.py) / testing-with (3.14)"
+          ],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "scrapy/scrapy",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 40,
+      "red": 6,
+      "pulls": [
+        {
+          "number": 8518,
+          "verdict": "own",
+          "own": [
+            "checks (3.14, pylint)",
+            "tests (macos, 3.11, py)",
+            "tests (macos, 3.15, no-reactor)",
+            "tests (macos, 3.15, py)",
+            "tests (ubuntu, 3.11, py)",
+            "tests (ubuntu, 3.11.17, min)",
+            "tests (ubuntu, 3.11.17, min-default-reactor)",
+            "tests (ubuntu, 3.11.17, min-extra-deps)",
+            "tests (ubuntu, 3.15, default-reactor)",
+            "tests (ubuntu, 3.15, extra-deps)",
+            "tests (ubuntu, 3.15, no-reactor)",
+            "tests (ubuntu, 3.15, no-reactor-extra-deps)",
+            "tests (ubuntu, 3.15, py)",
+            "tests (windows, 3.11.9, min)",
+            "tests (windows, 3.11.9, min-extra-deps)",
+            "tests (windows, 3.15, default-reactor)",
+            "tests (windows, 3.15, extra-deps)",
+            "tests (windows, 3.15, no-reactor)",
+            "tests (windows, 3.15, py)"
+          ],
+          "shared": [],
+          "missing": [
+            "tests (windows, 3.11, py)"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 8218,
+          "verdict": "own",
+          "own": [
+            "tests (ubuntu, 3.11.17, min)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 7756,
+          "verdict": "own",
+          "own": [
+            "tests (3.11, py)"
+          ],
+          "shared": [],
+          "missing": [
+            "tests (pypy3.11-7.3.20, min-pypy3)"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 7688,
+          "verdict": "own",
+          "own": [
+            "checks (3.10, mypy)"
+          ],
+          "shared": [],
+          "missing": [
+            "codecov/patch"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6698,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "codecov/patch"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": true
+        },
+        {
+          "number": 6218,
+          "verdict": "own",
+          "own": [
+            "checks (3.10, mypy)"
+          ],
+          "shared": [],
+          "missing": [
+            "codecov/patch"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "axios/axios",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 47,
+      "red": 3,
+      "pulls": [
+        {
+          "number": 11626,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Greptile Review"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 11625,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Greptile Review",
+            "Unit tests (Node 22)"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 11618,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Greptile Review"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "expressjs/express",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 46,
+      "red": 3,
+      "pulls": [
+        {
+          "number": 7561,
+          "verdict": "own",
+          "own": [
+            "Node.js 16 - ubuntu-latest",
+            "Node.js 16 - windows-latest",
+            "Node.js 17 - ubuntu-latest",
+            "Node.js 17 - windows-latest",
+            "Node.js 18 - ubuntu-latest",
+            "Node.js 18 - windows-latest",
+            "Node.js 19 - ubuntu-latest",
+            "Node.js 19 - windows-latest",
+            "Node.js 20 - ubuntu-latest",
+            "Node.js 20 - windows-latest",
+            "Node.js 21 - ubuntu-latest",
+            "Node.js 21 - windows-latest",
+            "Node.js 22 - ubuntu-latest",
+            "Node.js 22 - windows-latest",
+            "Node.js 23 - ubuntu-latest",
+            "Node.js 23 - windows-latest",
+            "Node.js 24 - ubuntu-latest",
+            "Node.js 24 - windows-latest",
+            "Node.js 25 - ubuntu-latest",
+            "Node.js 25 - windows-latest",
+            "Node.js 26 - ubuntu-latest",
+            "Node.js 26 - windows-latest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 7548,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Node.js 16 - ubuntu-latest",
+            "Node.js 16 - windows-latest",
+            "Node.js 17 - ubuntu-latest",
+            "Node.js 17 - windows-latest",
+            "Node.js 18 - ubuntu-latest",
+            "Node.js 18 - windows-latest",
+            "Node.js 19 - ubuntu-latest",
+            "Node.js 19 - windows-latest",
+            "Node.js 21 - ubuntu-latest",
+            "Node.js 21 - windows-latest"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 7531,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Lint",
+            "Node.js 16 - ubuntu-latest",
+            "Node.js 16 - windows-latest",
+            "Node.js 17 - ubuntu-latest",
+            "Node.js 17 - windows-latest",
+            "Node.js 18 - ubuntu-latest",
+            "Node.js 18 - windows-latest",
+            "Node.js 19 - ubuntu-latest",
+            "Node.js 19 - windows-latest",
+            "Node.js 20 - ubuntu-latest",
+            "Node.js 20 - windows-latest",
+            "Node.js 21 - ubuntu-latest",
+            "Node.js 21 - windows-latest",
+            "Node.js 22 - ubuntu-latest",
+            "Node.js 22 - windows-latest",
+            "Node.js 23 - ubuntu-latest",
+            "Node.js 23 - windows-latest",
+            "Node.js 24 - ubuntu-latest",
+            "Node.js 24 - windows-latest",
+            "Node.js 25 - ubuntu-latest",
+            "Node.js 25 - windows-latest",
+            "Node.js 26 - ubuntu-latest",
+            "Node.js 26 - windows-latest"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "react/react",
+      "why": "GitHub did not send the whole list.",
+      "lookedAt": 19,
+      "red": 10,
+      "pulls": [
+        {
+          "number": 38901,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 38900,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 38898,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "DCO"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 38897,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "DCO"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 38895,
+          "verdict": "own",
+          "own": [
+            "Vercel Security Review"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 38894,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "DCO"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 38893,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "DCO"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 38891,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "DCO"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 38889,
+          "verdict": "own",
+          "own": [
+            "yarn test -r=experimental --env=development (Shard 2/5)",
+            "yarn test -r=experimental --env=development --persistent (Shard 2/5)",
+            "yarn test -r=experimental --env=production (Shard 2/5)",
+            "yarn test-build (-r=experimental --env=development, 8/10)",
+            "yarn test-build (-r=experimental --env=production, 8/10)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 38884,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "vuejs/core",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 48,
+      "red": 1,
+      "pulls": [
+        {
+          "number": 16597,
+          "verdict": "own",
+          "own": [
+            "continuous-release",
+            "test / e2e-test",
+            "test / lint-and-test-dts",
+            "test / unit-test",
+            "test / unit-test-windows",
+            "upload"
+          ],
+          "shared": [],
+          "missing": [
+            "Header rules",
+            "Pages changed",
+            "Redirect rules",
+            "autofix",
+            "deploy/netlify",
+            "renovate/artifacts"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "vitejs/vite",
+      "why": null,
+      "lookedAt": 20,
+      "red": 10,
+      "pulls": [
+        {
+          "number": 24579,
+          "verdict": "own",
+          "own": [
+            "Build&Test: node-20, ubuntu-latest",
+            "Build&Test: node-22, ubuntu-latest",
+            "Build&Test: node-24, ubuntu-latest",
+            "Build&Test: node-26, macos-latest",
+            "Build&Test: node-26, ubuntu-latest"
+          ],
+          "shared": [
+            "Build&Test: node-26, windows-latest"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 24568,
+          "verdict": "own",
+          "own": [
+            "Build&Test: node-26, windows-latest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 24560,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Build&Test: node-26, windows-latest"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 24558,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Header rules - vite-docs-main",
+            "Pages changed - vite-docs-main",
+            "Redirect rules - vite-docs-main",
+            "netlify/vite-docs-main/deploy-preview"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 24557,
+          "verdict": "own",
+          "own": [
+            "Build&Test: node-20, ubuntu-latest",
+            "Build&Test: node-22, ubuntu-latest",
+            "Build&Test: node-24, ubuntu-latest",
+            "Build&Test: node-26, macos-latest",
+            "Build&Test: node-26, ubuntu-latest",
+            "Build&Test: node-26, windows-latest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 24554,
+          "verdict": "own",
+          "own": [
+            "Build&Test: node-26, windows-latest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 24546,
+          "verdict": "own",
+          "own": [
+            "Build&Test: node-20, ubuntu-latest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 24515,
+          "verdict": "own",
+          "own": [
+            "Build&Test: node-20, ubuntu-latest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 24506,
+          "verdict": "own",
+          "own": [
+            "Build&Test: node-24, ubuntu-latest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 24505,
+          "verdict": "own",
+          "own": [
+            "Build&Test: node-20, ubuntu-latest",
+            "Build&Test: node-26, windows-latest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "sveltejs/svelte",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 41,
+      "red": 8,
+      "pulls": [
+        {
+          "number": 19949,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Vercel Security Review"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 19926,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Vercel Security Review"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 19911,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Vercel Security Review"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 19894,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "CodeQL"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 19888,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "vite-ecosystem-ci"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 19848,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Vercel Security Review"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 19836,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Vercel Security Review"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 19835,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Vercel Security Review"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "eslint/eslint",
+      "why": null,
+      "lookedAt": 39,
+      "red": 4,
+      "pulls": [
+        {
+          "number": 21734,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "EasyCLA",
+            "commit-message"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 21663,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "EasyCLA"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 21338,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Test Ecosystem Plugin (@eslint/css)",
+            "Test Ecosystem Plugin (@eslint/json)"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 20523,
+          "verdict": "own",
+          "own": [
+            "Test (ubuntu-latest, 26.x)",
+            "Test Ecosystem Plugin (@eslint/css)",
+            "Test Ecosystem Plugin (@typescript-eslint/typescript-eslint)",
+            "Test Ecosystem Plugin (eslint-plugin-unicorn)",
+            "Verify Files"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Test (macOS-latest, lts/*)",
+            "Test (ubuntu-latest, 24.x, --experimental-transform-types)",
+            "Test (ubuntu-latest, 20.19.0)",
+            "Test (windows-latest, lts/*)",
+            "Test (ubuntu-latest, 24.x)",
+            "Test (ubuntu-latest, 20.x)",
+            "Test (ubuntu-latest, 22.x)"
+          ],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "prettier/prettier",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 48,
+      "red": 1,
+      "pulls": [
+        {
+          "number": 20736,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Header rules",
+            "Pages changed",
+            "Redirect rules",
+            "deploy/netlify"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "webpack/webpack",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 40,
+      "red": 9,
+      "pulls": [
+        {
+          "number": 24431,
+          "verdict": "own",
+          "own": [
+            "integration (ubuntu-latest, 10.x)"
+          ],
+          "shared": [
+            "integration (windows-latest, 22.x)",
+            "integration (windows-latest, 24.x)",
+            "integration (windows-latest, 26.x)"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 24410,
+          "verdict": "own",
+          "own": [
+            "integration (ubuntu-latest, 10.x)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "coverage-notify",
+            "benchmarks / benchmark (4/8)",
+            "benchmarks / benchmark (6/8)",
+            "benchmarks / benchmark (2/8)",
+            "benchmarks / benchmark (1/8)"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 23984,
+          "verdict": "own",
+          "own": [
+            "integration (ubuntu-latest, 10.x)"
+          ],
+          "shared": [],
+          "missing": [
+            "minimize"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 23583,
+          "verdict": "own",
+          "own": [
+            "unit"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 21563,
+          "verdict": "own",
+          "own": [
+            "integration (macos-latest, 22.x)",
+            "integration (macos-latest, 24.x)",
+            "integration (macos-latest, 26.x)",
+            "integration (ubuntu-latest, 10.x)",
+            "integration (ubuntu-latest, 22.x)",
+            "integration (ubuntu-latest, 24.x)",
+            "integration (ubuntu-latest, 26.x)",
+            "integration (ubuntu-latest, lts/*, 1)",
+            "integration (windows-latest, 22.x)",
+            "integration (windows-latest, 24.x)",
+            "integration (windows-latest, 26.x)",
+            "runtimes (bun)",
+            "runtimes (deno)"
+          ],
+          "shared": [],
+          "missing": [
+            "codecov/patch",
+            "codecov/project"
+          ],
+          "unclear": [],
+          "silent": [
+            ".github/dependabot.yml"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 21237,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "codecov/project"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 21209,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "codecov/project"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 19018,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 18672,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "babel/babel",
+      "why": null,
+      "lookedAt": 26,
+      "red": 10,
+      "pulls": [
+        {
+          "number": 18981,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Ensure npm packages exist"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 18902,
+          "verdict": "own",
+          "own": [
+            "Prepublish on Windows",
+            "Required Checks",
+            "Test (babel)",
+            "Test (babel-old-version)",
+            "Test @babel/eslint-* with ESLint (9)",
+            "Test Babel 9 changes (macos-latest)",
+            "Test Babel 9 changes (windows-latest)",
+            "Test Babel 9 changes (with coverage)",
+            "Test on (macos-latest)",
+            "Test on (windows-latest)",
+            "Test on Node.js 22",
+            "Test on Node.js 24",
+            "Test on Node.js >=27.0.0-alpha <27.0.0",
+            "Test on Node.js Latest (with coverage)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 18889,
+          "verdict": "own",
+          "own": [
+            "Required Checks"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Test @babel/eslint-* with ESLint",
+            "test262",
+            "Test Babel 9 changes",
+            "Test on",
+            "Test on Node.js ${{ matrix.node-version }}",
+            "Codspeed (${{ matrix.mode }}${{ ((matrix.shard && format(' {0}', matrix.shard)) || '') }})",
+            "Test"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 18871,
+          "verdict": "own",
+          "own": [
+            "Test (angular-cli)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 18809,
+          "verdict": "own",
+          "own": [
+            "Required Checks"
+          ],
+          "shared": [
+            "Ensure npm packages exist"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Test on",
+            "Test Babel 9 changes",
+            "Test @babel/eslint-* with ESLint",
+            "Test",
+            "test262",
+            "Test on Node.js ${{ matrix.node-version }}",
+            "Codspeed (${{ matrix.mode }}${{ ((matrix.shard && format(' {0}', matrix.shard)) || '') }})"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 18808,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Ensure npm packages exist"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 18807,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Ensure npm packages exist"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 18802,
+          "verdict": "own",
+          "own": [
+            "Ensure npm packages exist"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 18795,
+          "verdict": "own",
+          "own": [
+            "Ensure npm packages exist"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 18784,
+          "verdict": "own",
+          "own": [
+            "Ensure npm packages exist",
+            "Lint",
+            "Lint (Babel 9)",
+            "Required Checks"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "jestjs/jest",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 40,
+      "red": 9,
+      "pulls": [
+        {
+          "number": 16661,
+          "verdict": "own",
+          "own": [
+            "Node LTS on Ubuntu with coverage (2/4)",
+            "Node LTS on Ubuntu with coverage (4/4)",
+            "Static Checks (Lint, Typecheck, Yarn Validate)",
+            "Ubuntu with shard 2/4 / Node LTS using jest-jasmine2",
+            "Ubuntu with shard 2/4 / Node v22.x",
+            "Ubuntu with shard 2/4 / Node v24.x",
+            "Ubuntu with shard 2/4 / Node v26.x",
+            "Ubuntu with shard 4/4 / Node LTS using jest-jasmine2",
+            "Ubuntu with shard 4/4 / Node v22.x",
+            "Ubuntu with shard 4/4 / Node v24.x",
+            "Ubuntu with shard 4/4 / Node v26.x",
+            "Windows with shard 2/4 / Node v26.x",
+            "Windows with shard 4/4 / Node v26.x",
+            "macOS with shard 2/3 / Node v26.x",
+            "macOS with shard 3/3 / Node v26.x"
+          ],
+          "shared": [],
+          "missing": [
+            "codecov/project"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 16658,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Node LTS on Ubuntu with coverage (1/4)",
+            "Node LTS on Ubuntu with coverage (3/4)",
+            "Node LTS on Ubuntu with coverage (4/4)",
+            "Ubuntu with shard 1/4 / Node LTS using jest-jasmine2",
+            "Ubuntu with shard 1/4 / Node v22.x",
+            "Ubuntu with shard 1/4 / Node v24.x",
+            "Ubuntu with shard 1/4 / Node v26.x",
+            "Ubuntu with shard 3/4 / Node LTS using jest-jasmine2",
+            "Ubuntu with shard 3/4 / Node v22.x",
+            "Ubuntu with shard 3/4 / Node v24.x",
+            "Ubuntu with shard 3/4 / Node v26.x",
+            "Ubuntu with shard 4/4 / Node LTS using jest-jasmine2",
+            "Ubuntu with shard 4/4 / Node v22.x",
+            "Ubuntu with shard 4/4 / Node v24.x",
+            "Ubuntu with shard 4/4 / Node v26.x",
+            "Windows with shard 1/4 / Node LTS using jest-jasmine2",
+            "Windows with shard 1/4 / Node v22.x",
+            "Windows with shard 1/4 / Node v24.x",
+            "Windows with shard 1/4 / Node v26.x",
+            "Windows with shard 3/4 / Node LTS using jest-jasmine2",
+            "Windows with shard 3/4 / Node v22.x",
+            "Windows with shard 3/4 / Node v24.x",
+            "Windows with shard 3/4 / Node v26.x",
+            "Windows with shard 4/4 / Node LTS using jest-jasmine2",
+            "Windows with shard 4/4 / Node v22.x",
+            "Windows with shard 4/4 / Node v24.x",
+            "Windows with shard 4/4 / Node v26.x",
+            "macOS with shard 1/3 / Node LTS using jest-jasmine2",
+            "macOS with shard 1/3 / Node v22.x",
+            "macOS with shard 1/3 / Node v24.x",
+            "macOS with shard 1/3 / Node v26.x",
+            "macOS with shard 2/3 / Node LTS using jest-jasmine2",
+            "macOS with shard 2/3 / Node v22.x",
+            "macOS with shard 2/3 / Node v24.x",
+            "macOS with shard 2/3 / Node v26.x",
+            "macOS with shard 3/3 / Node LTS using jest-jasmine2",
+            "macOS with shard 3/3 / Node v22.x",
+            "macOS with shard 3/3 / Node v24.x",
+            "macOS with shard 3/3 / Node v26.x"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 16647,
+          "verdict": "own",
+          "own": [
+            "Static Checks (Lint, Typecheck, Yarn Validate)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 16632,
+          "verdict": "own",
+          "own": [
+            "codecov/project"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 16631,
+          "verdict": "own",
+          "own": [
+            "publish"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 16626,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "EasyCLA"
+          ],
+          "unclear": [],
+          "silent": [
+            "macOS with shard 1/3 / Node v26.x",
+            "macOS with shard 3/3 / Node v26.x",
+            "macOS with shard 2/3 / Node v26.x",
+            "Ubuntu with shard 4/4 / Node LTS using jest-jasmine2",
+            "Ubuntu with shard 4/4 / Node v26.x",
+            "Ubuntu with shard 2/4 / Node v22.x",
+            "Ubuntu with shard 2/4 / Node v26.x",
+            "Ubuntu with shard 2/4 / Node v24.x",
+            "Ubuntu with shard 4/4 / Node v24.x",
+            "Ubuntu with shard 4/4 / Node v22.x",
+            "Ubuntu with shard 1/4 / Node v22.x",
+            "Ubuntu with shard 2/4 / Node LTS using jest-jasmine2",
+            "Ubuntu with shard 1/4 / Node v24.x",
+            "Ubuntu with shard 1/4 / Node v26.x",
+            "Ubuntu with shard 3/4 / Node v26.x",
+            "Ubuntu with shard 3/4 / Node v22.x",
+            "Ubuntu with shard 1/4 / Node LTS using jest-jasmine2",
+            "Ubuntu with shard 3/4 / Node v24.x",
+            "Ubuntu with shard 3/4 / Node LTS using jest-jasmine2",
+            "Node LTS on Ubuntu with coverage (3/4)",
+            "Node LTS on Ubuntu with coverage (4/4)",
+            "Node LTS on Ubuntu with coverage (2/4)",
+            "Node LTS on Ubuntu with coverage (1/4)",
+            "Node 24.x on Ubuntu with --experimental-vm-modules (jest-runtime)",
+            "Node 26.x on Ubuntu with --experimental-vm-modules (jest-runtime)",
+            "Node 22.x on Ubuntu with --experimental-vm-modules (jest-runtime)",
+            "Static Checks (Lint, Typecheck, Yarn Validate)",
+            "Node LTS on Ubuntu with watchman",
+            "TypeScript Compatibility",
+            "Node LTS on Ubuntu with leak detection",
+            "Windows with shard 1/4 / Node v26.x",
+            "Windows with shard 3/4 / Node v26.x",
+            "Windows with shard 2/4 / Node v26.x",
+            "Windows with shard 4/4 / Node v26.x"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 16624,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "EasyCLA"
+          ],
+          "unclear": [],
+          "silent": [
+            "macOS with shard 1/3 / Node v26.x",
+            "macOS with shard 3/3 / Node v26.x",
+            "macOS with shard 2/3 / Node v26.x",
+            "Windows with shard 2/4 / Node v26.x",
+            "Windows with shard 4/4 / Node v26.x",
+            "Windows with shard 3/4 / Node v26.x",
+            "Windows with shard 1/4 / Node v26.x",
+            "Ubuntu with shard 2/4 / Node v26.x",
+            "Ubuntu with shard 2/4 / Node v24.x",
+            "Ubuntu with shard 4/4 / Node v22.x",
+            "Ubuntu with shard 4/4 / Node v26.x",
+            "Ubuntu with shard 4/4 / Node v24.x",
+            "Ubuntu with shard 3/4 / Node v22.x",
+            "Ubuntu with shard 4/4 / Node LTS using jest-jasmine2",
+            "Ubuntu with shard 1/4 / Node v24.x",
+            "Ubuntu with shard 3/4 / Node v24.x",
+            "Ubuntu with shard 3/4 / Node LTS using jest-jasmine2",
+            "Ubuntu with shard 1/4 / Node v22.x",
+            "Ubuntu with shard 2/4 / Node v22.x",
+            "Ubuntu with shard 2/4 / Node LTS using jest-jasmine2",
+            "Ubuntu with shard 3/4 / Node v26.x",
+            "Ubuntu with shard 1/4 / Node v26.x",
+            "Ubuntu with shard 1/4 / Node LTS using jest-jasmine2",
+            "Node LTS on Ubuntu with coverage (3/4)",
+            "Node LTS on Ubuntu with coverage (2/4)",
+            "Node LTS on Ubuntu with coverage (4/4)",
+            "Node LTS on Ubuntu with coverage (1/4)",
+            "Node 26.x on Ubuntu with --experimental-vm-modules (jest-runtime)",
+            "Node 22.x on Ubuntu with --experimental-vm-modules (jest-runtime)",
+            "Static Checks (Lint, Typecheck, Yarn Validate)",
+            "Node 24.x on Ubuntu with --experimental-vm-modules (jest-runtime)",
+            "Node LTS on Ubuntu with leak detection",
+            "Node LTS on Ubuntu with watchman",
+            "TypeScript Compatibility"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 16623,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "EasyCLA"
+          ],
+          "unclear": [],
+          "silent": [
+            "Windows with shard 2/4 / Node v26.x",
+            "Windows with shard 1/4 / Node v26.x",
+            "Windows with shard 4/4 / Node v26.x",
+            "Windows with shard 3/4 / Node v26.x",
+            "Ubuntu with shard 4/4 / Node v24.x",
+            "Ubuntu with shard 4/4 / Node v26.x",
+            "Ubuntu with shard 3/4 / Node v26.x",
+            "Ubuntu with shard 3/4 / Node v24.x",
+            "Ubuntu with shard 1/4 / Node v26.x",
+            "Ubuntu with shard 3/4 / Node v22.x",
+            "Ubuntu with shard 3/4 / Node LTS using jest-jasmine2",
+            "Ubuntu with shard 4/4 / Node v22.x",
+            "Ubuntu with shard 2/4 / Node v22.x",
+            "Ubuntu with shard 1/4 / Node v24.x",
+            "Ubuntu with shard 2/4 / Node v24.x",
+            "Ubuntu with shard 2/4 / Node LTS using jest-jasmine2",
+            "Ubuntu with shard 4/4 / Node LTS using jest-jasmine2",
+            "Ubuntu with shard 2/4 / Node v26.x",
+            "Ubuntu with shard 1/4 / Node v22.x",
+            "Ubuntu with shard 1/4 / Node LTS using jest-jasmine2",
+            "Node LTS on Ubuntu with coverage (1/4)",
+            "Node LTS on Ubuntu with coverage (2/4)",
+            "Node LTS on Ubuntu with coverage (4/4)",
+            "Node 22.x on Ubuntu with --experimental-vm-modules (jest-runtime)",
+            "Node LTS on Ubuntu with coverage (3/4)",
+            "Node 26.x on Ubuntu with --experimental-vm-modules (jest-runtime)",
+            "Node 24.x on Ubuntu with --experimental-vm-modules (jest-runtime)",
+            "Node LTS on Ubuntu with leak detection",
+            "Node LTS on Ubuntu with watchman",
+            "TypeScript Compatibility",
+            "Static Checks (Lint, Typecheck, Yarn Validate)",
+            "macOS with shard 3/3 / Node v26.x",
+            "macOS with shard 2/3 / Node v26.x",
+            "macOS with shard 1/3 / Node v26.x"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 16600,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "mochajs/mocha",
+      "why": null,
+      "lookedAt": 26,
+      "red": 10,
+      "pulls": [
+        {
+          "number": 6545,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "EasyCLA"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6544,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "EasyCLA"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6543,
+          "verdict": "own",
+          "own": [
+            "lint / lint"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6541,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "EasyCLA"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6539,
+          "verdict": "own",
+          "own": [
+            "Test integration in all environments / test-node:integration with node.js 24.6.0 on windows-latest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6515,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "not-blocked"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6510,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Test integration in all environments / test-node:integration with node.js 26.8.2 on windows-latest"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6504,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "EasyCLA"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6492,
+          "verdict": "own",
+          "own": [
+            "octoguide"
+          ],
+          "shared": [],
+          "missing": [
+            "EasyCLA",
+            "lint / lint"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6478,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "lint / lint"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "nodejs/undici",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 45,
+      "red": 3,
+      "pulls": [
+        {
+          "number": 6435,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Test with Node.js 26 on macos-latest / Test with Node.js 26 on macos-latest"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6429,
+          "verdict": "own",
+          "own": [
+            "Lint"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6373,
+          "verdict": "own",
+          "own": [
+            "Test with Node.js 26 on macos-latest / Test with Node.js 26 on macos-latest"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "tokio-rs/tokio",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 36,
+      "red": 0,
+      "pulls": []
+    },
+    {
+      "project": "serde-rs/serde",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 44,
+      "red": 1,
+      "pulls": [
+        {
+          "number": 3062,
+          "verdict": "own",
+          "own": [
+            "Miri",
+            "Test suite (windows)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [
+            "Test suite"
+          ],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "clap-rs/clap",
+      "why": null,
+      "lookedAt": 10,
+      "red": 10,
+      "pulls": [
+        {
+          "number": 6627,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "advisories (advisories)"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6626,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "advisories (advisories)"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6624,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "advisories (advisories)"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6619,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "advisories (advisories)"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6597,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "advisories (advisories)"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6564,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Coverage",
+            "advisories (advisories)"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6560,
+          "verdict": "own",
+          "own": [
+            "CI",
+            "Shell Integration"
+          ],
+          "shared": [
+            "advisories (advisories)"
+          ],
+          "missing": [
+            "Lint Commits"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6549,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Coverage",
+            "advisories (advisories)"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6534,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Coverage",
+            "advisories (advisories)"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 6532,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Coverage",
+            "advisories (advisories)"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "BurntSushi/ripgrep",
+      "why": null,
+      "lookedAt": 28,
+      "red": 3,
+      "pulls": [
+        {
+          "number": 3664,
+          "verdict": "own",
+          "own": [
+            "test (stable-arm-musleabi, ubuntu-latest, stable, armv7-unknown-linux-musleabi)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 3660,
+          "verdict": "own",
+          "own": [
+            "test (stable-musl, ubuntu-latest, stable, x86_64-unknown-linux-musl)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 3638,
+          "verdict": "own",
+          "own": [
+            "test (stable-aarch64, ubuntu-latest, stable, aarch64-unknown-linux-gnu)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "rust-lang/cargo",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 44,
+      "red": 5,
+      "pulls": [
+        {
+          "number": 17969,
+          "verdict": "own",
+          "own": [
+            "Tests Linux x86_64 stable",
+            "conclusion"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Tests Windows x86_64 MSVC nightly",
+            "Tests Linux aarch64 nightly",
+            "Tests Windows aarch64 MSVC stable",
+            "Tests macOS aarch64 nightly",
+            "Tests Windows x86_64 gnu nightly",
+            "Tests Linux aarch64 stable",
+            "Tests Windows x86_64 MSVC stable",
+            "Tests Linux x86_64 nightly",
+            "Tests macOS aarch64 stable",
+            "Tests Linux x86_64 beta",
+            "Tests Windows aarch64 MSVC nightly"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 17895,
+          "verdict": "own",
+          "own": [
+            "Clippy Linux x86_64",
+            "Tests macOS aarch64 stable",
+            "conclusion",
+            "docs"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Clippy macOS aarch64",
+            "Clippy Windows x86_64 MSVC",
+            "Tests Windows x86_64 gnu nightly",
+            "Tests Windows aarch64 MSVC nightly",
+            "Tests Windows aarch64 MSVC stable",
+            "Tests Linux aarch64 nightly",
+            "Tests macOS aarch64 nightly",
+            "Tests Linux aarch64 stable",
+            "Tests Linux x86_64 beta",
+            "Tests Linux x86_64 nightly",
+            "Tests Linux x86_64 stable",
+            "Tests Windows x86_64 MSVC nightly",
+            "Tests Windows x86_64 MSVC stable"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 17673,
+          "verdict": "own",
+          "own": [
+            "Tests Linux x86_64 stable",
+            "conclusion"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Tests Windows x86_64 MSVC nightly",
+            "Tests Linux aarch64 nightly",
+            "Tests Linux aarch64 stable",
+            "Tests macOS aarch64 stable",
+            "Tests macOS aarch64 nightly",
+            "Tests Windows x86_64 MSVC stable",
+            "Tests Linux x86_64 beta",
+            "Tests Windows aarch64 MSVC nightly",
+            "Tests Windows aarch64 MSVC stable",
+            "Tests Windows x86_64 gnu nightly",
+            "Tests Linux x86_64 nightly"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 17627,
+          "verdict": "own",
+          "own": [
+            "Tests Linux x86_64 beta",
+            "conclusion"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Tests Linux x86_64 stable",
+            "Tests Linux aarch64 stable",
+            "Tests Windows aarch64 MSVC stable",
+            "Tests Windows x86_64 MSVC nightly",
+            "Tests Linux x86_64 nightly",
+            "Tests Windows x86_64 MSVC stable",
+            "Tests Windows x86_64 gnu nightly",
+            "Tests macOS aarch64 stable",
+            "Tests Linux aarch64 nightly",
+            "Tests macOS aarch64 nightly",
+            "Tests Windows aarch64 MSVC nightly"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 17533,
+          "verdict": "own",
+          "own": [
+            "Tests Linux aarch64 stable",
+            "conclusion"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Tests Windows aarch64 MSVC stable",
+            "Tests macOS aarch64 nightly",
+            "Tests Windows x86_64 MSVC nightly",
+            "Tests Windows aarch64 MSVC nightly",
+            "Tests Linux x86_64 nightly",
+            "Tests Windows x86_64 gnu nightly",
+            "Tests macOS aarch64 stable",
+            "Tests Linux x86_64 stable",
+            "Tests Windows x86_64 MSVC stable",
+            "Tests Linux x86_64 beta",
+            "Tests Linux aarch64 nightly"
+          ],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "gin-gonic/gin",
+      "why": null,
+      "lookedAt": 31,
+      "red": 10,
+      "pulls": [
+        {
+          "number": 4979,
+          "verdict": "own",
+          "own": [
+            "lint"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [
+            "Trivy Security Scan"
+          ],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 4977,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [],
+          "unclear": [
+            "Trivy Security Scan"
+          ],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 4970,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Trivy Security Scan",
+            "lint"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 4969,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Trivy Security Scan",
+            "lint"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 4968,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Trivy Security Scan",
+            "lint"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 4966,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Trivy Security Scan",
+            "lint"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 4965,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Trivy Security Scan",
+            "lint"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 4963,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Trivy Security Scan",
+            "lint"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 4961,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Trivy Security Scan",
+            "lint"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 4956,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Trivy Security Scan",
+            "lint"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "spf13/cobra",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 48,
+      "red": 0,
+      "pulls": []
+    },
+    {
+      "project": "gohugoio/hugo",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 44,
+      "red": 5,
+      "pulls": [
+        {
+          "number": 15831,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "test (1.27.x, windows-latest)"
+          ],
+          "unclear": [],
+          "silent": [
+            "test (1.27.x, ubuntu-latest)"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 15402,
+          "verdict": "own",
+          "own": [
+            "test (1.27.x, ubuntu-latest)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 15387,
+          "verdict": "own",
+          "own": [
+            "test (1.27.x, windows-latest)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "test (1.27.x, ubuntu-latest)"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 15231,
+          "verdict": "own",
+          "own": [
+            "test (1.27.x, windows-latest)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "test (1.27.x, ubuntu-latest)"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 15125,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "test (1.27.x, ubuntu-latest)"
+          ],
+          "unclear": [],
+          "silent": [
+            "test (1.27.x, windows-latest)"
+          ],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "prometheus/prometheus",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 43,
+      "red": 8,
+      "pulls": [
+        {
+          "number": 21004,
+          "verdict": "inherited",
+          "own": [],
+          "shared": [
+            "Go tests on Windows"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 21000,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 20996,
+          "verdict": "own",
+          "own": [
+            "Go tests on Windows"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 20952,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 20951,
+          "verdict": "own",
+          "own": [
+            "golangci-lint"
+          ],
+          "shared": [],
+          "missing": [
+            "check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 20950,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 20947,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 20939,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "caddyserver/caddy",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 40,
+      "red": 7,
+      "pulls": [
+        {
+          "number": 8573,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "license/cla"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 8562,
+          "verdict": "own",
+          "own": [
+            "lint (linux)",
+            "test (linux, 1.27)",
+            "test (mac, 1.27)",
+            "test (windows, 1.27)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "lint (windows)",
+            "lint (mac)"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 8552,
+          "verdict": "own",
+          "own": [
+            "govulncheck",
+            "lint (linux)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "lint (mac)",
+            "lint (windows)"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 8547,
+          "verdict": "own",
+          "own": [
+            "govulncheck",
+            "lint (linux)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "lint (mac)",
+            "lint (windows)"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 8545,
+          "verdict": "own",
+          "own": [
+            "govulncheck",
+            "lint (linux)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "lint (mac)",
+            "lint (windows)"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 8538,
+          "verdict": "own",
+          "own": [
+            "govulncheck",
+            "lint (linux)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "lint (windows)",
+            "lint (mac)"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 8506,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "license/cla"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "rails/rails",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 45,
+      "red": 3,
+      "pulls": [
+        {
+          "number": 60877,
+          "verdict": "own",
+          "own": [
+            "buildkite/rails"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 60854,
+          "verdict": "own",
+          "own": [
+            "buildkite/rails"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 60787,
+          "verdict": "own",
+          "own": [
+            "buildkite/rails"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "jekyll/jekyll",
+      "why": null,
+      "lookedAt": 39,
+      "red": 10,
+      "pulls": [
+        {
+          "number": 10071,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Spell Check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 10070,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "commit_lint"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 10068,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Spell Check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 10066,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Spell Check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 10065,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Spell Check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 10064,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "commit_lint"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 10063,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Spell Check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 10062,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Spell Check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 10061,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Spell Check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 10060,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Spell Check"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "spring-projects/spring-boot",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 45,
+      "red": 3,
+      "pulls": [
+        {
+          "number": 53270,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Build Pull Request"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 52654,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Build Pull Request"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 52398,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "DCO"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "lysine-dev/okhttp",
+      "why": null,
+      "lookedAt": 17,
+      "red": 10,
+      "pulls": [
+        {
+          "number": 9926,
+          "verdict": "own",
+          "own": [
+            "android (21, x86, default)",
+            "android (23, x86, default)",
+            "android (29, x86, default)",
+            "android (34, x86_64, default)",
+            "android (37.0, x86_64, playstore_ps16k, 4096, auto, true)",
+            "checks",
+            "graal",
+            "java9_modules",
+            "jvm (11)",
+            "jvm (17)",
+            "jvm (21)",
+            "jvm (8)",
+            "maven",
+            "openjdklatest",
+            "testwindows"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 9925,
+          "verdict": "own",
+          "own": [
+            "android (21, x86, default)",
+            "android (23, x86, default)",
+            "android (29, x86, default)",
+            "android (34, x86_64, default)",
+            "android (37.0, x86_64, playstore_ps16k, 4096, auto, true)",
+            "checks",
+            "graal",
+            "java9_modules",
+            "jvm (11)",
+            "jvm (17)",
+            "jvm (21)",
+            "jvm (8)",
+            "maven",
+            "openjdklatest",
+            "testwindows"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 9915,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "jvm (8)",
+            "testwindows"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 9902,
+          "verdict": "own",
+          "own": [
+            "checks"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 9892,
+          "verdict": "own",
+          "own": [
+            "android (21, x86, default)",
+            "android (23, x86, default)",
+            "android (29, x86, default)",
+            "android (34, x86_64, default)",
+            "android (37.0, x86_64, playstore_ps16k, 4096, auto, true)",
+            "jvm (8)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 9877,
+          "verdict": "own",
+          "own": [
+            "jvm (21)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 9816,
+          "verdict": "own",
+          "own": [
+            "jvm (11)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 9729,
+          "verdict": "own",
+          "own": [
+            "jvm (21)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 9697,
+          "verdict": "own",
+          "own": [
+            "jvm (21)"
+          ],
+          "shared": [
+            "checks"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 9641,
+          "verdict": "own",
+          "own": [
+            "checks",
+            "jvm (11)",
+            "jvm (21)",
+            "jvm (8)",
+            "openjdklatest"
+          ],
+          "shared": [
+            "jvm (17)",
+            "loom",
+            "testwindows"
+          ],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "google/gson",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 44,
+      "red": 4,
+      "pulls": [
+        {
+          "number": 3238,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "cla/google"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 3218,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "zizmor-output"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 3172,
+          "verdict": "own",
+          "own": [
+            "Build on JDK 25 (jdk)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Build on JDK 17 (jdk)",
+            "Build on JDK 25 (jdk+jmods)",
+            "Build on JDK 21 (jdk)",
+            "Build on JDK 11 (jdk)"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 3135,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "zizmor-output"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "laravel/framework",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 40,
+      "red": 9,
+      "pulls": [
+        {
+          "number": 63109,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 11.5.50 - prefer-stable"
+          ],
+          "unclear": [],
+          "silent": [
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-lowest - Windows",
+            "PHP 8.5 - PHPUnit 11.5.50 - prefer-lowest - Windows",
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-stable - Windows",
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-stable - Windows",
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-lowest - Windows",
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-lowest",
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-lowest - Windows",
+            "PHP 8.5 - PHPUnit 11.5.50 - prefer-stable - Windows",
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-lowest",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-lowest - Windows",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-lowest",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-stable",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-stable - Windows",
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-stable",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-lowest - Windows",
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-stable",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-stable",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-lowest",
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-stable"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 63107,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "PHP 8.5 - PHPUnit 11.5.50 - prefer-stable",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-stable - Windows"
+          ],
+          "unclear": [],
+          "silent": [
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-lowest - Windows",
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-lowest",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-lowest",
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-lowest",
+            "PHP 8.5 - PHPUnit 11.5.50 - prefer-lowest",
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-stable",
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-lowest",
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-stable",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-stable",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-lowest",
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-stable",
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-lowest - Windows",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-stable",
+            "PHP 8.5 - PHPUnit 11.5.50 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-lowest - Windows",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-stable - Windows",
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-stable - Windows",
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-lowest - Windows",
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-stable - Windows",
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-lowest - Windows"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 62978,
+          "verdict": "own",
+          "own": [
+            "PHP 8.5 - PHPUnit 12.3.0 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 12.5.0 - prefer-stable"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "PHP 8.5 - PHPUnit 12.5.0 - prefer-stable - Windows",
+            "PHP 8.4 - PHPUnit 11.5.3 - prefer-lowest - Windows",
+            "PHP 8.4 - PHPUnit 12.0.0 - prefer-lowest - Windows",
+            "PHP 8.4 - PHPUnit 12.5.0 - prefer-stable - Windows",
+            "PHP 8.4 - PHPUnit 12.5.0 - prefer-lowest - Windows",
+            "PHP 8.4 - PHPUnit 12.0.0 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 12.2.0 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 12.4.0 - prefer-stable - Windows",
+            "PHP 8.3 - PHPUnit 12.5.0 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 12.4.0 - prefer-stable",
+            "PHP 8.2 - PHPUnit 10.5.35 - prefer-lowest - Windows",
+            "PHP 8.2 - PHPUnit 11.5.3 - prefer-lowest - Windows",
+            "PHP 8.2 - PHPUnit 10.5.35 - prefer-stable - Windows",
+            "PHP 8.4 - PHPUnit 10.5.35 - prefer-lowest - Windows",
+            "PHP 8.3 - PHPUnit 12.5.0 - prefer-stable",
+            "PHP 8.3 - PHPUnit 10.5.35 - prefer-lowest - Windows",
+            "PHP 8.3 - PHPUnit 12.5.0 - prefer-lowest - Windows",
+            "PHP 8.4 - PHPUnit 12.0.0 - prefer-stable",
+            "PHP 8.3 - PHPUnit 10.5.35 - prefer-stable - Windows",
+            "PHP 8.2 - PHPUnit 11.5.3 - prefer-stable - Windows",
+            "PHP 8.3 - PHPUnit 12.0.0 - prefer-stable",
+            "PHP 8.2 - PHPUnit 11.5.3 - prefer-lowest",
+            "PHP 8.2 - PHPUnit 10.5.35 - prefer-lowest",
+            "PHP 8.4 - PHPUnit 10.5.35 - prefer-lowest",
+            "PHP 8.4 - PHPUnit 11.5.3 - prefer-lowest",
+            "PHP 8.4 - PHPUnit 11.5.3 - prefer-stable - Windows",
+            "PHP 8.4 - PHPUnit 12.5.0 - prefer-lowest",
+            "PHP 8.3 - PHPUnit 12.0.0 - prefer-lowest - Windows",
+            "PHP 8.3 - PHPUnit 11.5.3 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 12.1.0 - prefer-stable",
+            "PHP 8.3 - PHPUnit 10.5.35 - prefer-stable",
+            "PHP 8.3 - PHPUnit 12.0.0 - prefer-lowest",
+            "PHP 8.2 - PHPUnit 10.5.35 - prefer-stable",
+            "PHP 8.4 - PHPUnit 11.5.3 - prefer-stable",
+            "PHP 8.2 - PHPUnit 11.5.3 - prefer-stable",
+            "PHP 8.3 - PHPUnit 12.0.0 - prefer-stable - Windows",
+            "PHP 8.4 - PHPUnit 10.5.35 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 12.1.0 - prefer-stable - Windows",
+            "PHP 8.3 - PHPUnit 11.5.3 - prefer-lowest",
+            "PHP 8.5 - PHPUnit 12.3.0 - prefer-stable",
+            "PHP 8.4 - PHPUnit 12.5.0 - prefer-stable",
+            "PHP 8.4 - PHPUnit 12.0.0 - prefer-lowest",
+            "PHP 8.3 - PHPUnit 10.5.35 - prefer-lowest",
+            "PHP 8.3 - PHPUnit 11.5.3 - prefer-stable",
+            "PHP 8.4 - PHPUnit 10.5.35 - prefer-stable",
+            "PHP 8.5 - PHPUnit 12.2.0 - prefer-stable",
+            "PHP 8.3 - PHPUnit 11.5.3 - prefer-lowest - Windows",
+            "PHP 8.3 - PHPUnit 12.5.0 - prefer-lowest"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 62975,
+          "verdict": "own",
+          "own": [
+            "Beanstalkd Driver (pda/pheanstalk:^7)",
+            "Database Driver",
+            "MariaDB 10.11",
+            "MariaDB 11.8",
+            "MariaDB 12.3",
+            "MySQL 5.7",
+            "MySQL 8.4",
+            "MySQL 9.7",
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-lowest",
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-stable",
+            "PostgreSQL 10",
+            "PostgreSQL 14",
+            "PostgreSQL 18",
+            "Redis Cluster (predis) Driver",
+            "Redis:7.0 (predis) Driver",
+            "SQL Server 2017",
+            "SQL Server 2019",
+            "SQL Server 2022",
+            "SQL Server 2025",
+            "SQLite",
+            "Sync Driver"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-stable",
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-lowest",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-lowest",
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 11.5.50 - prefer-stable - Windows",
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-lowest - Windows",
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-stable",
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-stable",
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-lowest - Windows",
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-lowest",
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-lowest - Windows",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-lowest - Windows",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-lowest",
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-stable",
+            "PHP 8.5 - PHPUnit 11.5.50 - prefer-stable",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 11.5.50 - prefer-lowest",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-lowest - Windows"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 61327,
+          "verdict": "own",
+          "own": [
+            "Beanstalkd Driver (pda/pheanstalk:^7)",
+            "Database Driver",
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-lowest - Windows",
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-stable",
+            "Redis (predis) Driver",
+            "Redis Cluster (phpredis) Driver",
+            "Sync Driver"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-lowest - Windows",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-lowest",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-stable",
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-lowest",
+            "PHP 8.5 - PHPUnit 11.5.50 - prefer-stable",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-stable - Windows",
+            "PHP 8.3 - PHPUnit 12.5.8 - prefer-stable",
+            "PHP 8.3 - PHPUnit 11.5.50 - prefer-stable",
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-lowest - Windows",
+            "PHP 8.3 - PHPUnit 12.5.8 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-lowest",
+            "PHP 8.3 - PHPUnit 11.5.50 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-lowest - Windows",
+            "PHP 8.5 - PHPUnit 11.5.50 - prefer-stable - Windows",
+            "PHP 8.5 - PHPUnit 11.5.50 - prefer-lowest - Windows",
+            "PHP 8.3 - PHPUnit 12.5.8 - prefer-lowest",
+            "PHP 8.3 - PHPUnit 11.5.50 - prefer-lowest - Windows",
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-stable",
+            "PHP 8.5 - PHPUnit 11.5.50 - prefer-lowest",
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-stable",
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-lowest",
+            "PHP 8.3 - PHPUnit 11.5.50 - prefer-lowest",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-stable",
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-lowest",
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-stable - Windows",
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-stable - Windows",
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-lowest - Windows",
+            "Redis (phpredis) Driver",
+            "Redis Cluster (predis) Driver",
+            "PHP 8.3 - PHPUnit 12.5.8 - prefer-lowest - Windows",
+            "Beanstalkd Driver (pda/pheanstalk:^8)"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 61255,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "Database Driver"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 61017,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [
+            "Redis Cluster (phpredis) Driver"
+          ],
+          "missing": [
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-stable",
+            "Redis (predis) Driver"
+          ],
+          "unclear": [],
+          "silent": [
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-lowest",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-stable",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-stable",
+            "PHP 8.5 - PHPUnit 12.5.8 - prefer-lowest",
+            "PHP 8.5 - PHPUnit 11.5.50 - prefer-stable",
+            "PHP 8.3 - PHPUnit 12.5.8 - prefer-stable",
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-lowest",
+            "PHP 8.5 - PHPUnit 11.5.50 - prefer-lowest",
+            "PHP 8.4 - PHPUnit 13.0.3 - prefer-stable",
+            "PHP 8.4 - PHPUnit 12.5.8 - prefer-stable",
+            "PHP 8.4 - PHPUnit 11.5.50 - prefer-lowest",
+            "PHP 8.3 - PHPUnit 12.5.8 - prefer-lowest",
+            "PHP 8.3 - PHPUnit 11.5.50 - prefer-lowest",
+            "PHP 8.3 - PHPUnit 11.5.50 - prefer-stable",
+            "PHP 8.5 - PHPUnit 13.0.3 - prefer-lowest",
+            "Redis Cluster (predis) Driver",
+            "Redis (phpredis) Driver"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 60874,
+          "verdict": "own",
+          "own": [
+            "Redis Cluster (phpredis) Driver"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "Redis Cluster (predis) Driver"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 60578,
+          "verdict": "own",
+          "own": [
+            "MariaDB 10"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    },
+    {
+      "project": "composer/composer",
+      "why": "Stopped after 100 requests, the most for one project.",
+      "lookedAt": 45,
+      "red": 3,
+      "pulls": [
+        {
+          "number": 13443,
+          "verdict": "unknown",
+          "own": [],
+          "shared": [],
+          "missing": [
+            "PHPStan (7.2, false)"
+          ],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        },
+        {
+          "number": 13426,
+          "verdict": "own",
+          "own": [
+            "CI (7.1, locked, ubuntu-latest, false)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [
+            "CI (7.3, locked, ubuntu-latest, false)",
+            "CI (5.5, locked, ubuntu-latest, false)",
+            "CI (7.4, locked, ubuntu-latest, false)",
+            "CI (7.4, lowest, ubuntu-latest, false)",
+            "CI (5.3, lowest, ubuntu-latest, false)",
+            "CI (5.6, locked, ubuntu-latest, false)",
+            "CI (7.4, macos-latest, locked, false)",
+            "CI (5.4, locked, ubuntu-latest, false)",
+            "CI (7.0, locked, ubuntu-latest, false)",
+            "CI (5.3, highest, ubuntu-latest, false)",
+            "CI (7.4, highest, ubuntu-latest, false)",
+            "CI (7.4, windows-latest, locked, false)",
+            "CI (7.2, locked, ubuntu-latest, false)",
+            "CI (5.3, locked, ubuntu-latest, false)"
+          ],
+          "isStandIn": false
+        },
+        {
+          "number": 13416,
+          "verdict": "own",
+          "own": [
+            "PHPStan (7.2, false)"
+          ],
+          "shared": [],
+          "missing": [],
+          "unclear": [],
+          "silent": [],
+          "isStandIn": false
+        }
+      ]
+    }
+  ]
+}

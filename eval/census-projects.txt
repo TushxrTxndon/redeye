@@ -18,7 +18,7 @@ scrapy/scrapy
 # JavaScript and TypeScript
 axios/axios
 expressjs/express
-facebook/react
+react/react
 vuejs/core
 vitejs/vite
 sveltejs/svelte
@@ -45,7 +45,7 @@ caddyserver/caddy
 rails/rails
 jekyll/jekyll
 spring-projects/spring-boot
-square/okhttp
+lysine-dev/okhttp
 google/gson
 laravel/framework
 composer/composer
