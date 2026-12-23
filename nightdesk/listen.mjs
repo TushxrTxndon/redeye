@@ -1,23 +1,63 @@
-import { playTime } from './replay.mjs';
+import { lengthInWords, playTime } from './replay.mjs';
 
-/** Puts one large button in the place of the browser's own player. Without a recording there is nothing to do. */
+/** The link in the briefing leads to the player. With the script it is a button for that same player. */
+function toButton(document, link) {
+  const button = document.createElement('button');
+  Object.assign(button, { type: 'button', id: link.id, className: link.className, textContent: link.textContent });
+  link.replaceWith(button);
+  return button;
+}
+
+/** Puts one large button in the place of the browser's own player, and one in the briefing. Without a recording there is nothing to do. */
 export function startListening(document) {
-  const [button, recording, length] = ['listen', 'recording', 'length'].map((id) => document.getElementById(id));
-  if (!button || !recording) return;
-  const name = button.textContent;
+  const [listen, recording, length, link] = ['listen', 'recording', 'length', 'hear'].map((id) => document.getElementById(id));
+  if (!listen || !recording) return;
+  const buttons = [listen, link && toButton(document, link)].filter(Boolean).map((button) => ({ button, name: button.textContent }));
+  const [{ name }, brief] = buttons;
+  let size = length.textContent;
+  let hasFailed = false;
 
-  const show = () => { button.textContent = recording.paused ? name : 'Pause the announcement'; };
-  function measure() {
-    if (Number.isFinite(recording.duration)) length.textContent = `Length ${playTime(recording.duration)}`;
+  function wordNow() {
+    if (hasFailed) return 'Cannot play the announcement';
+    return recording.paused ? null : 'Pause the announcement';
   }
 
-  button.addEventListener('click', () => {
-    if (recording.paused) recording.play().catch(() => { length.textContent = 'This browser cannot play the recording.'; });
-    else recording.pause();
-  });
-  for (const event of ['play', 'pause', 'ended']) recording.addEventListener(event, show);
+  /** Both buttons read the state from the one player, so they cannot differ. */
+  function show() {
+    const word = wordNow();
+    for (const each of buttons) each.button.textContent = word ?? each.name;
+    length.textContent = hasFailed ? 'This browser cannot play the recording.' : size;
+  }
+
+  function setFailed(value) {
+    hasFailed = value;
+    show();
+  }
+
+  function measure() {
+    if (!Number.isFinite(recording.duration)) return;
+    size = `Length ${playTime(recording.duration)}`;
+    if (brief) brief.name = `${name}, ${lengthInWords(recording.duration)}`;
+    show();
+  }
+
+  function toggle() {
+    // After a failure the browser does not count the player as paused, and it tries again only with a new start.
+    if (hasFailed) recording.load();
+    if (!hasFailed && !recording.paused) {
+      recording.pause();
+      return;
+    }
+    // A pause before the first sound ends the wait with an error too.
+    recording.play().catch((error) => { if (error.name !== 'AbortError') setFailed(true); });
+  }
+
+  for (const { button } of buttons) button.addEventListener('click', toggle);
+  for (const event of ['pause', 'ended']) recording.addEventListener(event, show);
+  recording.addEventListener('play', () => setFailed(false));
+  recording.addEventListener('error', () => setFailed(true));
   recording.addEventListener('loadedmetadata', measure);
   measure();
   recording.hidden = true;
-  button.hidden = false;
+  listen.hidden = false;
 }

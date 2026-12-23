@@ -80,8 +80,8 @@ test('the page stays that short with a recording', (t) => {
   buildSite({ runs, out: join(folder, 'site') });
   const text = readFileSync(join(folder, 'site', 'index.html'), 'utf8');
   assert.match(text, /<audio id="recording"/);
-  // This recording has no length. A real one adds the two words that say it.
-  const words = seenWords(text).length + 2;
+  // This recording has no length. A real one adds the words that say it, two at each button.
+  const words = seenWords(text).length + 4;
   assert.ok(words <= MOST_WORDS, `${words} words`);
 });
 

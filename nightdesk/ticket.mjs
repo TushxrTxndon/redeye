@@ -27,6 +27,12 @@ function isStillUntested(repairs) {
   return Boolean(last) && lacksCoverage(before) && isWithoutTests(last.patch);
 }
 
+/** Whether the draft has a test of its own: true, false, or null when the record does not show it. A changed test file alone can be a new layout. */
+function hasOwnTest({ fix }, inDraft) {
+  if (isRecord(fix) && fix.newTest) return true;
+  return inDraft.length > 0 && inDraft.every(({ patch }) => isWithoutTests(patch)) ? false : null;
+}
+
 /** The numbers and the change on the ticket of a flight. A draft holds the last repair and those before it that were refused once they were published. */
 export function ticketOf(result) {
   const repairs = listOf(result.repairs).filter(isRecord);
@@ -44,5 +50,7 @@ export function ticketOf(result) {
     isCut: typeof patch === 'string' && patch.length >= PATCH_KEPT,
     isOnTop: inDraft.length > 1,
     isStillUntested: isStillUntested(repairs),
+    hasOwnTest: hasOwnTest(result, inDraft),
+    refusals: repairs.slice(0, -1).filter(({ gate }) => gate?.state === 'failed').length, // by SonarQube, before the last try
   };
 }

@@ -487,6 +487,77 @@ test('one large button plays the recording, and says how long it is', async () =
   assert.match(ids.length.textContent, /cannot play/);
 });
 
+/** The two buttons of a recording and its player. The one in the briefing is a link until the script has started. */
+function listening(name = 'Play the announcement, 34 seconds') {
+  const ids = { listen: element('Play the announcement'), recording: element(), length: element('Length 0:34'), hear: element(name) };
+  Object.assign(ids.hear, { id: 'hear', className: 'button', replaceWith(node) { ids.hear = node; } });
+  Object.assign(ids.recording, {
+    paused: true, duration: Number.NaN, plays: 0,
+    load() { this.paused = true; },
+    play() { this.plays += 1; this.paused = false; this.fire('play'); return Promise.resolve(); },
+    pause() { this.paused = true; this.fire('pause'); },
+  });
+  const made = [];
+  startPage({ getElementById: (id) => ids[id] ?? null, createElement: (tag) => { made.push(tag); return element(); } }, {});
+  return { ids, made, names: () => [ids.hear.textContent, ids.listen.textContent] };
+}
+const settled = () => new Promise((resolve) => { setImmediate(resolve); });
+const AT_REST = ['Play the announcement, 34 seconds', 'Play the announcement'];
+const PLAYING = ['Pause the announcement', 'Pause the announcement'];
+
+test('the link in the briefing becomes a button for the same recording, and nothing plays before a click', () => {
+  const { ids, made, names } = listening();
+  assert.deepEqual(made, ['button'], 'there is no second player');
+  assert.deepEqual([ids.hear.type, ids.hear.id, ids.hear.className], ['button', 'hear', 'button']);
+  assert.deepEqual(names(), AT_REST);
+  assert.equal(ids.recording.plays, 0);
+});
+
+test('both buttons always show the same state, whichever is used', () => {
+  const { ids, names } = listening();
+  ids.hear.fire('click');
+  assert.deepEqual(names(), PLAYING);
+  ids.listen.fire('click');
+  assert.deepEqual(names(), AT_REST);
+  ids.listen.fire('click');
+  assert.deepEqual(names(), PLAYING);
+  ids.recording.paused = true;
+  ids.recording.fire('ended');
+  assert.deepEqual(names(), AT_REST);
+});
+
+test('a recording that cannot be played is admitted on both buttons, and a click tries again', async () => {
+  const { ids, names } = listening();
+  const { play } = ids.recording;
+  // A browser that finds no decoder leaves the player as not paused.
+  ids.recording.play = function fail() { this.paused = false; this.fire('play'); return Promise.reject(new Error('no decoder')); };
+  ids.hear.fire('click');
+  await settled();
+  assert.deepEqual(names(), ['Cannot play the announcement', 'Cannot play the announcement']);
+  assert.match(ids.length.textContent, /cannot play/);
+  ids.recording.play = play;
+  ids.listen.fire('click');
+  assert.deepEqual(names(), PLAYING);
+  assert.equal(ids.length.textContent, 'Length 0:34');
+});
+
+test('a pause before the sound has come is no failure', async () => {
+  const { ids, names } = listening();
+  ids.recording.play = function wait() { this.paused = false; this.fire('play'); return Promise.reject(Object.assign(new Error('paused'), { name: 'AbortError' })); };
+  ids.hear.fire('click');
+  ids.hear.fire('click');
+  await settled();
+  assert.deepEqual(names(), AT_REST);
+});
+
+test('a length that the build did not know is told once the browser knows it', () => {
+  const { ids, names } = listening('Play the announcement');
+  ids.recording.duration = 65.2;
+  ids.recording.fire('loadedmetadata');
+  assert.deepEqual(names(), ['Play the announcement, 1 minute 5 seconds', 'Play the announcement']);
+  assert.equal(ids.length.textContent, 'Length 1:05');
+});
+
 /** The commands of a page, as far as the copy button touches them. `clipboard` is what the browser offers, if anything. */
 function commands(clipboard) {
   const code = Object.assign(element('black a.py && git push'), { after(...nodes) { this.next = nodes; } });

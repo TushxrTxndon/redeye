@@ -50,7 +50,7 @@ test('recorded: the briefing of the long night', () => {
   const night = readNights(join(import.meta.dirname, '../runs'), () => {}).find(({ runId }) => runId === LONG_NIGHT);
   // The review comes from a person and may be there by now.
   const { facts, lines } = describeNight({ ...night, review: null }).briefing;
-  assert.equal(facts, '42 red pull requests checked. $7.04 of model time. Nothing was merged.');
+  assert.equal(facts, 'Eight hours in the tower. 42 red pull requests checked on $7.04 of fuel, which is model time. Nothing was merged. That part is yours.');
   assert.deepEqual(lines.map(({ number, label, text, href }) => [`${number} ${label}`, text, href]), [
     ['17 not at fault', 'One cause for all of them. Fix it once.', '#theirs'],
     ['9 repairs to review', 'Start with PR 5, which had a failing test.', 'https://github.com/TushxrTxndon/arrow-mirror/pull/32'],
@@ -80,7 +80,7 @@ test('a quiet night has no lines, and a cost only when it is recorded', (t) => {
   const quiet = pageOf(t, []);
   assert.equal(quiet.facts, 'No red pull request checked. Nothing was merged.');
   assert.doesNotMatch(quiet.part, /<ul|<a /);
-  assert.equal(pageOf(t, [], { shift: { spend: [{ usdMicros: 61_470 }] } }).facts, 'No red pull request checked. $0.06 of model time. Nothing was merged.');
+  assert.equal(pageOf(t, [], { shift: { spend: [{ usdMicros: 61_470 }] } }).facts, 'No red pull request checked. $0.06 of fuel, which is model time. Nothing was merged.');
   assert.doesNotMatch(pageOf(t, [], { shift: { spend: [{ usdMicros: 1 }, {}] } }).facts, /\$/);
 });
 
@@ -88,6 +88,28 @@ test('a flight without a result was not checked', (t) => {
   const log = `${JSON.stringify({ at: '2026-12-21T18:00:00Z', agent: 'tower', event: 'flight-booked', flight: 'pr9-abc' })}\n`;
   assert.equal(pageOf(t, [], { log }).facts, 'No red pull request checked, 1 not finished. Nothing was merged.');
   assert.equal(pageOf(t, [held(1)], { log }).facts, '1 red pull request checked, 1 not finished. Nothing was merged.');
+});
+
+test('the hours in the tower are whole ones from the start and the end of the shift', (t) => {
+  const start = Date.parse('2026-12-22T22:00:00Z');
+  const told = (minutes, extra) => pageOf(t, [], { shift: { startedAt: new Date(start).toISOString(), finishedAt: new Date(start + minutes * 60_000).toISOString(), ...extra } }).facts.split(' No red')[0];
+  assert.equal(told(8 * 60 + 59), 'Eight hours in the tower.');
+  assert.equal(told(60), 'One hour in the tower.');
+  assert.equal(told(12 * 60), 'Twelve hours in the tower.');
+  assert.equal(told(13 * 60), '13 hours in the tower.');
+  assert.equal(told(59.9), '59 minutes in the tower.');
+  assert.equal(told(1), 'One minute in the tower.');
+  const without = 'No red pull request checked. Nothing was merged.';
+  for (const [minutes, extra] of [[0.5], [-60], [60, { finishedAt: null }], [60, { startedAt: undefined }], [60, { startedAt: '<b>' }]]) assert.equal(told(minutes, extra), without);
+});
+
+test('the merge is left to the reader only when there is a draft to merge', (t) => {
+  const spend = [{ usdMicros: 61_470 }];
+  assert.equal(pageOf(t, [landed(1)], { shift: { spend } }).facts, '1 red pull request checked on $0.06 of fuel, which is model time. Nothing was merged. That part is yours.');
+  assert.equal(pageOf(t, [landed(1)]).facts, '1 red pull request checked. Nothing was merged. That part is yours.');
+  assert.equal(pageOf(t, [held(1)]).facts, '1 red pull request checked. Nothing was merged.');
+  const log = `${JSON.stringify({ at: '2026-12-21T18:00:00Z', agent: 'tower', event: 'flight-booked', flight: 'pr9-abc' })}\n`;
+  assert.equal(pageOf(t, [held(1)], { log, shift: { spend } }).facts, '1 red pull request checked, 1 not finished. $0.06 of fuel, which is model time. Nothing was merged.');
 });
 
 test('one cause is claimed only when the record has one', (t) => {

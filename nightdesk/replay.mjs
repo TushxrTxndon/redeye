@@ -25,6 +25,13 @@ export function playTime(seconds) {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
+/** The same in words: 34 seconds, 1 minute 5 seconds. */
+export function lengthInWords(seconds) {
+  const whole = Math.round(seconds);
+  const parts = [[Math.floor(whole / 60), 'minute'], [whole % 60, 'second']].filter(([number]) => number > 0);
+  return parts.map(([number, unit]) => `${number} ${unit}${number === 1 ? '' : 's'}`).join(' ') || 'under a second';
+}
+
 export const lengthOf = (moments) => moments.at(-1)?.cue ?? 0;
 
 const HOLD_MS = 1200; // how long a quick show stays on a power cut

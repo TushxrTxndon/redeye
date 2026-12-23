@@ -26,6 +26,12 @@ a:hover { background: var(--yellow); color: var(--ink); }
 .briefing { max-width: 76rem; margin-inline: auto; padding: .8rem 1.5rem; }
 .briefing p { max-width: none; margin: 0; line-height: 1.5; }
 .briefing .greeting { font-size: 1.3rem; font-weight: 700; line-height: 1.3; }
+.opening { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; align-items: center; }
+.opening > div:first-child { flex: 1 1 26rem; }
+.voice { display: flex; gap: .75rem; align-items: center; }
+/* As wide as its longest name, so that a click does not move the words beside it. */
+.voice .button { flex: none; min-width: 22rem; min-height: 2.75rem; padding: .4rem 1rem; font-size: 1rem; line-height: 1.3; }
+.voice q { max-width: 9.5rem; line-height: 1.3; }
 .briefing ul { display: grid; grid-template-columns: max-content minmax(0, 1fr); margin-top: .35rem; padding: 0; list-style: none; }
 .briefing :is(li, a) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; max-width: none; margin: 0; }
 .briefing a { gap: 0 .9rem; align-items: center; padding: .1rem 0; line-height: 1.35; text-decoration: none; }
@@ -200,6 +206,13 @@ tbody :is(th, td) { vertical-align: middle; }
 
 /* A boarding pass: the ticket, a line to tear along, the stub. An opened one takes the whole row. */
 .passes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem 1.5rem; }
+.picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem 1.5rem; }
+.pick dl { margin: .4rem 0; }
+.pick dl > div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .75rem; padding: .15rem 0; }
+.pick dt { color: var(--violet); }
+.pick dd { margin: 0; }
+.pick .stub { display: flex; flex-direction: column; justify-content: space-between; }
+.motto { margin: .9rem 0 1.5rem; font-size: 1.2rem; }
 .pass { display: flex; flex-direction: column; }
 .pass:has(.rest[open]) { grid-column: 1 / -1; }
 .ticket { flex: 1; padding: .7rem 1.1rem .3rem; border-top: 10px solid var(--light); background: var(--white); }
@@ -311,8 +324,15 @@ audio { width: 100%; }
 }
 @media screen and (max-width: 40rem) {
   .briefing, #controls, .day { padding-inline: 1rem; }
+  /* Compact, so that the button on the picture stays on the first screen of a phone. */
+  .briefing { padding-block: .5rem; }
+  .briefing p { font-size: .95rem; line-height: 1.4; }
+  .briefing .greeting { font-size: 1.15rem; }
+  .opening > div { flex: 1 1 100%; }
+  .voice .button { flex: 1 1 0; min-width: 0; min-height: 3rem; padding: .3rem .6rem; font-size: .9rem; }
+  .voice q { flex: 0 0 7.5rem; font-size: .9rem; }
   .briefing ul { grid-template-columns: minmax(0, 1fr); }
-  .briefing a { gap: .15rem; align-content: center; padding: .3rem 0; }
+  .briefing li a { gap: .1rem; align-content: center; padding: .15rem 0; }
   .briefing strong { width: fit-content; }
   #controls { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem .6rem; }
   .clock .flap { font-size: 1.1rem; }
@@ -327,7 +347,8 @@ audio { width: 100%; }
   :is(.rest, .cases) > summary { padding-block: .25rem; }
   .part > .records > li { padding: .5rem 0; }
   .part > ul > li { margin-bottom: .5rem; }
-  .passes { grid-template-columns: minmax(0, 1fr); gap: .9rem; }
+  .passes, .picks { grid-template-columns: minmax(0, 1fr); gap: .9rem; }
+  .pick .stub { display: grid; }
   .stub { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem; gap: 1rem; align-items: center; padding-block: .6rem; }
   .stub .button { margin: 0; padding-inline: .5rem; line-height: 1.3; }
   .stub:not(:has(.button)) { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
@@ -340,7 +361,7 @@ audio { width: 100%; }
 @media print {
   html { background: none; }
   body { font-size: 9.5pt; }
-  .skip, #play, #controls, .player, .copy, .radio { display: none; }
+  .skip, #play, #controls, .player, .voice, .copy, .radio { display: none; }
   figcaption { margin-top: .5rem; }
   .stage { max-width: none; }
   .briefing, .day { padding: 0; }

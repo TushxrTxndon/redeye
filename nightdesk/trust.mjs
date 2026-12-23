@@ -116,16 +116,16 @@ export function trustOf(night) {
 export const trustLines = (night) => trustOf(night).lines.map(({ text }) => text);
 
 /** What the models used, as Tirion estimated it, or null. One amount that is missing makes the sum too small, so then there is none. */
-export function modelTime(spend) {
+export function dollarsOf(spend) {
   const amounts = listOf(spend).map((row) => row?.usdMicros);
   if (amounts.length === 0 || !amounts.every((amount) => Number.isFinite(amount) && amount >= 0)) return null;
   const dollars = amounts.reduce((sum, amount) => sum + amount, 0) / 1e6;
-  return `$${dollars.toFixed(2)} of model time`;
+  return `$${dollars.toFixed(2)}`;
 }
 
 export function fuelLine(spend) {
-  const used = modelTime(spend);
-  return used ? `Fuel: about ${used}, estimated at list prices.` : 'Fuel: not recorded.';
+  const used = dollarsOf(spend);
+  return used ? `Fuel: about ${used} of model time, estimated at list prices.` : 'Fuel: not recorded.';
 }
 
 const readItem = ({ pr, verdict, note, ...draft }) => html`${link(draft)} for PR ${pr}: <strong>${verdict}</strong>. ${note}`;

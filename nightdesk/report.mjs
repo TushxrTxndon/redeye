@@ -1,5 +1,5 @@
 import { decide, explainRefusal, handoverOf, isTrueOf, needsYou, newestOf, plainly, refusalOf, tellNothing } from '../src/decisions.mjs';
-import { briefingOf } from './briefing.mjs';
+import { briefingOf, picksOf } from './briefing.mjs';
 import { repairChecks } from './checks.mjs';
 import { readPatch, shortPatch } from './diff.mjs';
 import { fieldText, signsOf } from './field.mjs';
@@ -373,7 +373,8 @@ export function describeNight(night) {
     isWatch: shift.command === 'watch',
     duration: durationOf(shift),
     headline, subline,
-    briefing: briefingOf({ counts, open, stops, reviews, questions, subline, flights, spend: shift.spend }),
+    briefing: briefingOf({ counts, open, stops, reviews, questions, subline, flights, shift }),
+    picks: picksOf(reviews),
     counts, signs, stops, undecided, earlier, questions, reviews,
     fieldText: fieldText({ flights, counts, signs, reviews: reviews.length }),
     records: recordsOf({ flights, stops, moments }),

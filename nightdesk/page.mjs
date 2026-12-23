@@ -6,6 +6,7 @@ import { followupBlock } from './followup.mjs';
 import { unbroken } from './headline.mjs';
 import { findingList, flightLinks, link, list, section } from './parts.mjs';
 import { passOf } from './pass.mjs';
+import { picksBlock } from './picks.mjs';
 import { radioLog } from './radio.mjs';
 import { playTime } from './replay.mjs';
 import { storySection } from './story.mjs';
@@ -94,10 +95,10 @@ ${earlier.map(card)}</details>`;
 ${drafts}${before}`, true);
 }
 
-function repairedSection({ flights }, summary) {
+function repairedSection({ flights, picks }, summary) {
   const passes = flights.filter(({ place }) => place === 'gate').map((flight) => passOf(flight, summary));
   const none = html`<p>No repair reached a gate during this night.</p>`;
-  return section('repaired', 'Repaired while you slept', passes.length > 0 ? html`<div class="passes">${passes}</div>` : none, true);
+  return section('repaired', 'Repaired while you slept', passes.length > 0 ? html`${picksBlock(picks)}<div class="passes">${passes}</div>` : none, true);
 }
 
 function stopBlock({ cause, noun, names, size, branch, flights }, index) {
@@ -200,7 +201,7 @@ function nightsSection(others, root) {
 
 /** Everything that proves the rest of the page, in one fold. A link into it opens it, in most browsers without the script too. */
 const blackBox = (night, others, root) => html`<details class="black-box" id="black-box"><summary><h2>The black box</h2>
-<span class="dim">The board, the records, every flight, the log and the files.</span></summary>
+<span class="dim">The board, records, flights, log and files.</span></summary>
 ${boardSection(night)}${radioLog(night)}${recordsSection(night)}${wrongSection(night)}${flightsSection(night)}${recordSection(night, root)}${nightsSection(others, root)}</details>
 <p class="on-paper">The black box is folded. Open it before printing to have it here.</p>
 `;
@@ -219,7 +220,7 @@ export function nightPage(night, others, root, isShared = false) {
   const trust = trustSection(night.trust);
   const summary = `${root}raw/${night.runId}-summary.json`;
   const body = html`<main>
-${briefingSection(night.briefing)}<a class="skip" href="#${trust ? 'trust' : 'needs'}">Skip the picture</a>
+${briefingSection(night)}<a class="skip" href="#${trust ? 'trust' : 'needs'}">Skip the picture</a>
 ${hero(night)}<div class="day">
 ${trust}${needsSection(night)}${storySection(night.flights, summary)}${repairedSection(night, summary)}<div class="pair">${theirsSection(night)}${announcementSection(night, root)}</div>
 ${blackBox(night, others, root)}<p class="last"><strong>Nothing was merged.</strong> Redeye has no code that merges or approves.</p>

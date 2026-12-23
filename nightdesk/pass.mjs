@@ -6,7 +6,7 @@ import { count, html, sentence } from './text.mjs';
 import { kindName } from './trust.mjs';
 
 /** The gate in the words of SonarQube. A flight that was not published has not been there. */
-function gateWords({ gate }) {
+export function gateWords({ gate }) {
   if (gate === null) return html`SonarQube <strong>was not asked</strong>`;
   const tone = { passed: 'pass', failed: 'fail' }[gate] ?? 'other';
   return html`SonarQube <strong data-word="${tone}">${gate === 'failed' ? 'refused' : gate}</strong>`;
@@ -35,7 +35,7 @@ ${list(checks.map(([name, found]) => html`${name}: ${sentence(found)}`))}</detai
 
 const known = (value, show) => (value === null ? 'not recorded' : show(value));
 
-const tableOf = (rows) => html`<dl>${rows.map(([name, value]) => html`<div><dt>${name}</dt><dd>${value}</dd></div>\n`)}</dl>`;
+export const tableOf = (rows) => html`<dl>${rows.map(([name, value]) => html`<div><dt>${name}</dt><dd>${value}</dd></div>\n`)}</dl>`;
 const mainNumbers = ({ ticket, failures }) => [
   ['Kind', known(kindName(failures), String)], ['Lines changed', known(ticket.lines, String)], ['Gate', gateWords(ticket)],
 ];
@@ -68,7 +68,7 @@ export function passOf(flight, summary) {
   const { anchor, pr, title } = flight;
   return html`<article class="pass" id="${anchor}" aria-labelledby="${anchor}-title">
 <div class="ticket"><h3 id="${anchor}-title"><span class="number">${link(pr)}</span> ${title}</h3>
-<details class="rest"><summary>The whole ticket<span class="hidden">, ${pr.text}</span></summary>
+<details class="rest"><summary>Details<span class="hidden">, ${pr.text}</span></summary>
 ${insideOf(flight, summary)}</details></div>
 ${stubOf(flight)}
 </article>
