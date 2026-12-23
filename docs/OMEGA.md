@@ -101,6 +101,28 @@ itself, before Redeye has saved the answer.
 Each ends with one commit, one draft and one comment. Try one: `npm run drill -- --at dispatcher-comment`. GitHub is a stand-in there,
 and as forgetful as the real one: asked to open the same draft twice, it opens two.
 
+## A gap we found in Omega 1.9.0
+
+Pulling the plug this often showed us a gap in Omega itself. `FileSubagentSessionStore` makes its lock folder first and signs it a moment later.
+A process that is killed in between leaves a lock without an owner. Omega takes such a lock over after 30 seconds, but it stops waiting after 5,
+so every start in between fails. Anybody can see it after `npm ci`, in a few seconds and without a key. Save this as `lock.mjs` in the folder of
+Redeye and run `node lock.mjs`:
+
+```js
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { FileSubagentSessionStore } from '@future-agi/omega-core';
+
+const file = join(mkdtempSync(join(tmpdir(), 'lock-')), 'sessions.json');
+mkdirSync(`${file}.lock`); // what a kill between "make the lock" and "sign it" leaves behind
+await new FileSubagentSessionStore(file).list().then(() => console.log('fine'), (error) => console.log(error.message));
+```
+
+It prints `Timed out acquiring subagent session store lock`. A signed lock of a dead process is no problem: Omega takes it over at once.
+Redeye does not depend on a repair of this: only one Redeye uses the folder, so [mechanic.mjs](../src/mechanic.mjs) removes such a lock before it starts,
+and [a test](../test/mechanic.test.mjs) ("a session lock that a killed night never signed is cleared") holds it to that.
+
 ## Pull the plug yourself
 
     npm run drill                  # one kill, about half a minute, no key and no Docker
