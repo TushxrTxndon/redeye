@@ -2,7 +2,7 @@ import { createGithubReader } from '../blackbox/clients.mjs';
 import { isDecided } from './judge.mjs';
 
 /** Of the 60 that GitHub allows in an hour without a key. */
-export const MAX_REQUESTS = 40;
+const MAX_REQUESTS = 40;
 const PAGE_SIZE = 100;
 /** How many of the newest commits of a base branch are tried when the right one was never tested. */
 const TRIED_COMMITS = 5;
@@ -13,7 +13,7 @@ const MOVED = new Set([301, 302, 307, 308]);
 export class Unread extends Error {}
 
 /** Counts the requests and refuses one more before GitHub has to. */
-function createMeter(fetch) {
+function createMeter(fetch, maxRequests) {
   let used = 0;
   let running = 0;
   let left = Infinity;
@@ -33,7 +33,7 @@ function createMeter(fetch) {
 
   return {
     async fetch(url, options) {
-      if (used >= MAX_REQUESTS || left - running < 1) {
+      if (used >= maxRequests || left - running < 1) {
         refused = true;
         throw new Error('no request left');
       }
@@ -47,10 +47,10 @@ function createMeter(fetch) {
         running -= 1;
       }
     },
-    isSpent: () => refused || used >= MAX_REQUESTS || left < 1,
+    isSpent: () => refused || used >= maxRequests || left < 1,
     hasMoved: () => moved,
-    limit: () => (used >= MAX_REQUESTS
-      ? `Stopped after ${MAX_REQUESTS} requests, the most that one run sends. ${reset}`
+    limit: () => (used >= maxRequests
+      ? `Stopped after ${maxRequests} requests, the most that one run sends. ${reset}`
       : `GitHub allows no more requests for now. ${reset}`),
   };
 }
@@ -77,8 +77,8 @@ function shaOf(commit) {
 }
 
 /** Reads one public repository. Each function sends its requests one after another, and none twice. */
-export function createRepository({ fetch, token, owner, name }) {
-  const meter = createMeter(fetch);
+export function createRepository({ fetch, token, owner, name, maxRequests = MAX_REQUESTS }) {
+  const meter = createMeter(fetch, maxRequests);
   const github = createGithubReader({ fetch: meter.fetch, token });
   const root = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
 
