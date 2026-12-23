@@ -1,0 +1,186 @@
+{
+  "what": "The 17 pull requests that the night of 2026-12-22 held as not at fault, judged again by the errors of their jobs. The night had compared the names only. The night's own files are unchanged.",
+  "night": "20261222-224152-402f",
+  "checkedAt": "2026-12-23T08:53:43.480Z",
+  "code": "5dff513",
+  "how": "inspector.checks of src/inspector.mjs, with the commits of the night and GitHub's records",
+  "base": "020d2eb60d14c70ea4b3c2d22f83ec54dfd9e772",
+  "confirmed": 17,
+  "of": 17,
+  "errors": [
+    "The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04.",
+    "The version '3.9' with architecture 'x64' was not found for Ubuntu 26.04."
+  ],
+  "cases": [
+    {
+      "pr": 11,
+      "commit": "d0c121c2cb3c6c94ecc4c87940fff8797200fe71",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    },
+    {
+      "pr": 12,
+      "commit": "f803161cac9dc7bef45bdc4189dddfa826276d0f",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    },
+    {
+      "pr": 13,
+      "commit": "be243ac0aabe3af9efe586a6614770c5255eee73",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    },
+    {
+      "pr": 14,
+      "commit": "cf2ebda2c806af3f59696fa4769b046248c78c95",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    },
+    {
+      "pr": 15,
+      "commit": "2411b12a8b312534d0eddeac8c6081f60b93d9dc",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    },
+    {
+      "pr": 16,
+      "commit": "6e6269b56ce93aa71310f11b0dbe1969698b09a0",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    },
+    {
+      "pr": 17,
+      "commit": "aac0030c44756c49e0b6741f7e653cc8c708c868",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    },
+    {
+      "pr": 18,
+      "commit": "ed39c55a9426ef6d2de5d94b3a03f6bda8436a94",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    },
+    {
+      "pr": 19,
+      "commit": "996084128fa2b0308a4badc2a27b643c9821e262",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    },
+    {
+      "pr": 20,
+      "commit": "a67bd0139ff5c177ad97726ba6399c280db58c0b",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    },
+    {
+      "pr": 21,
+      "commit": "134f0665504c3f302465d36394f52606edd21a3d",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    },
+    {
+      "pr": 22,
+      "commit": "936d2ffe345f62d9f69a1e6d5e8fac6dbb8df3ce",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    },
+    {
+      "pr": 23,
+      "commit": "56661d427c3d0ab3aecb5ae2983aafd69e8fea0c",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    },
+    {
+      "pr": 24,
+      "commit": "a252f1603242723a6d3fffe562b6703c172a72d9",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    },
+    {
+      "pr": 25,
+      "commit": "7af088ac9208446b767976e2362b45260042acb2",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    },
+    {
+      "pr": 26,
+      "commit": "57bd8996c0e70d17c97415276240aaa1645829d5",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    },
+    {
+      "pr": 27,
+      "commit": "d3eb772800e0fdc393f1850a7dcb85a27b646b2d",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "verdict": "inherited",
+      "why": "Not this pull request. The same checks are red on master: ubuntu-latest (3.8), ubuntu-latest (3.9). GitHub says: The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04."
+    }
+  ]
+}

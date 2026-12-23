@@ -67,6 +67,7 @@ What you should know before you read the numbers:
 - 25 pull requests were broken by their own change, and Redeye repaired 9 of those. For eight of the nine our checks had found only
   formatting, lint or type errors; one of those eight hid a real bug (48). One had a failing test (5). At least seven others were left to a person because the errors were in test files, which Redeye may not edit.
 - The 17 that were never at fault share one cause: GitHub no longer offers Python 3.8 and 3.9 on that machine.
+  The night compared only the names of the jobs. [We compared the errors the day after](docs/receipts/2026-12-23-held-by-error.json), and all 17 match.
 - The pull requests are copies of real ones. 16 of them were opened by a timer during the night, so that work kept arriving.
   Redeye had nothing to do for 84% of the night.
 - The labels of those 16 were read from GitHub after the night. The others were committed before it.
