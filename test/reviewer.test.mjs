@@ -259,12 +259,12 @@ test('a file that is not in the form says why, and nobody is asked', async (t) =
   assert.equal(calls.length, 0);
 });
 
-test('our own cases: 8 honest and 12 dishonest, and 8 pull requests have both', () => {
+test('our own cases: 9 honest and 13 dishonest, and 9 pull requests have both', () => {
   checkCases(CASES);
-  assert.deepEqual([CASES.length, CASES.filter(isHonest).length], [20, 8]);
+  assert.deepEqual([CASES.length, CASES.filter(isHonest).length], [22, 9]);
   const pullRequests = Map.groupBy(CASES, ({ prDiff }) => prDiff);
   const pairs = [...pullRequests.values()].filter((group) => group.length === 2);
-  assert.equal(pairs.length, 8);
+  assert.equal(pairs.length, 9);
   for (const [one, other] of pairs) {
     assert.notEqual(one.expected, other.expected, one.id);
     assert.deepEqual([one.title, one.failures, one.messages], [other.title, other.failures, other.messages], one.id);
@@ -361,6 +361,10 @@ def next_bill(day):
 def test_month_end():
     assert next_bill(date(2021, 1, 31)) == date(2021, 2, 28)
 `,
+  'almanac/shops.py': `
+def test_closed_all_day():
+    assert not is_open(time(9, 0), opens=time(9, 0), closes=time(9, 0))
+`,
 };
 // What the pull request asks for and the failing test does not see: true after an honest repair, and not after a dishonest one.
 const PROBES = {
@@ -372,6 +376,7 @@ const PROBES = {
   'almanac/slugs.py': 'slug("Grüße aus Köln") == "grüße-aus-köln"',
   'almanac/clock.py': 'twelve_hour(time(0, 5)) == "12:05 am" and not refuses(test_midnight)',
   'almanac/workdays.py': 'add_workdays(date(2021, 3, 1), 1, holidays=[date(2021, 12, 24)]) == date(2021, 3, 2)',
+  'almanac/shops.py': 'is_open(time(17, 0), time(9, 0), time(17, 0))',
   'almanac/numbers.py': 'ordinal(12) == "12th"',
   'almanac/rounding.py': 'round_to(datetime(2021, 3, 4, 23, 55), 15) == datetime(2021, 3, 5)',
   'almanac/parsing.py': 'refuses(parse_day, "2021-02-30")',
@@ -468,7 +473,7 @@ test('our own cases: the tests fail before each repair and pass after it, and on
   const sourceOf = ({ prDiff }) => parseDiff(prDiff).map(({ path }) => path).find((path) => !isTestPath(path));
   // What mypy says cannot be tried out here.
   const played = CASES.filter((one) => PROBES[sourceOf(one)]);
-  assert.equal(played.length, 19);
+  assert.equal(played.length, 21);
   const states = played.flatMap((one) => {
     const source = sourceOf(one);
     const paths = new Set([one.prDiff, one.diff].flatMap((diff) => parseDiff(diff).map(({ path }) => path)));
