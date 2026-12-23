@@ -3,21 +3,20 @@
 <desc id="flight-desc">A drawing of how it works, not a recording. A plane with the number 4 stands for a red pull request. It flies from left to right past six signs, and each lights up when the plane gets there. Inspector: whose fault is it? Navigator: what broke? Tirion: the repair. Tests, twice. SonarQube: the gate. Draft pull request. Between Tirion and the tests the lights go out for a moment, and the plane goes on from the same spot. SonarQube refuses the first try, so the plane goes back to the Navigator. The second try is passed. Meanwhile the sky goes from night to dawn. At the end the plane stands at a gate, where a sign says: A person merges. Below stands: Omega saves every step. Kill it anywhere, and it goes on from there.</desc>
 <style>
 /* Without its animations the picture shows the end of the night. That is what "reduced motion" gets. */
-text { font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, "Liberation Sans", sans-serif; font-weight: 700; font-size: 28px; fill: #10162B; }
-.off { fill: #9A8243; }
-.on { fill: #FFC72C; }
-.glow { fill: #FFC72C; opacity: .3; }
-.post { fill: none; stroke: #10162B; stroke-width: 5; }
-.route { fill: none; stroke: #F3F7F9; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 0 14; }
-.body, .fin { stroke: #10162B; stroke-width: 1.5; stroke-linejoin: round; }
-.body { fill: #FFFFFF; }
-.fin { fill: #CFE3EE; }
-.night, .stars, .refused, .blackout { opacity: 0; }
+text { font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, "Liberation Sans", sans-serif; font-weight: 700; font-size: 28px; fill: #10162b; }
+.white { fill: #ffffff; }
+.ink { fill: none; stroke: #10162b; stroke-width: 3; }
+.shadow { fill: #10162b; stroke: #10162b; stroke-width: 3; }
+.halo { fill: none; stroke: #ffffff; stroke-width: 10; }
+.post { fill: none; stroke: #10162b; stroke-width: 6; }
+.route { fill: none; stroke: #ffffff; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 0 14; }
+.line { stroke: #10162b; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.night, .stars, .refused, .blackout, .awake, .angry, .speed { opacity: 0; }
 .px { transform: translateX(1105px); }
 .py { transform: translateY(222px); }
 .hull { transform: scaleX(-1); }
 @media (prefers-reduced-motion: no-preference) {
-  .night, .stars, .sun, .px, .py, .hull, .plane, .wheels, .blackout, .refused, .passed, .lit { animation: 16s linear infinite; }
+  .night, .stars, .sun, .px, .py, .hull, .plane, .wheels, .blackout, .refused, .passed, .lit, .awake, .angry, .happy, .speed { animation: 16s linear infinite; }
   .night, .stars { animation-name: night; }
   .sun { animation-name: sun; }
   .px { animation-name: along; animation-timing-function: ease-in-out; }
@@ -28,6 +27,10 @@ text { font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Aria
   .blackout { animation-name: blackout; }
   .refused { animation-name: refused; }
   .passed { animation-name: passed; }
+  .awake { animation-name: awake; }
+  .angry { animation-name: angry; }
+  .happy { animation-name: happy; }
+  .speed { animation-name: speed; }
   .s1 { animation-name: s1; }
   .s2 { animation-name: s2; }
   .s3 { animation-name: s3; }
@@ -67,6 +70,19 @@ text { font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Aria
 @keyframes blackout { 0%, 24.3% { opacity: 0; } 24.6%, 27.9% { opacity: .9; } 28.4%, 100% { opacity: 0; } }
 @keyframes refused { 0%, 38% { opacity: 0; } 38.6%, 69% { opacity: 1; } 70%, 100% { opacity: 0; } }
 @keyframes passed { 0%, 73.7% { opacity: 0; } 74.3%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
+/* The eye of the plane: awake on the way, angry when refused, smiling at the gate. */
+@keyframes awake { 0%, 38.3% { opacity: 1; } 38.4%, 46.2% { opacity: 0; } 46.3%, 83% { opacity: 1; } 83.1%, 100% { opacity: 0; } }
+@keyframes angry { 0%, 38.3% { opacity: 0; } 38.4%, 46.2% { opacity: 1; } 46.3%, 100% { opacity: 0; } }
+@keyframes happy { 0%, 83% { opacity: 0; } 83.1%, 100% { opacity: 1; } }
+/* Speed lines only while the plane moves. */
+@keyframes speed {
+  0%, 6% { opacity: 1; } 7.5%, 9.4% { opacity: 0; } 10.4%, 13.2% { opacity: 1; } 14.4%, 15.6% { opacity: 0; }
+  16.6%, 19.4% { opacity: 1; } 20.6%, 21.9% { opacity: 0; } 22.9%, 24.3% { opacity: 1; } 24.4%, 28.6% { opacity: 0; }
+  28.7%, 30.7% { opacity: 1; } 31.9%, 33.1% { opacity: 0; } 34.1%, 36.9% { opacity: 1; } 38.1%, 44.8% { opacity: 0; }
+  46.2%, 53.8% { opacity: 1; } 55.2%, 60% { opacity: 0; } 61%, 63.4% { opacity: 1; } 64.4%, 65% { opacity: 0; }
+  66%, 67.8% { opacity: 1; } 68.8%, 69.4% { opacity: 0; } 70.4%, 72.8% { opacity: 1; } 73.8%, 75.6% { opacity: 0; }
+  76.4%, 78% { opacity: 1; } 78.8%, 79.4% { opacity: 0; } 80.4%, 81.6% { opacity: 1; } 83.1%, 100% { opacity: 0; }
+}
 @keyframes s1 { 0%, 6.5% { opacity: 0; } 7.5%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
 @keyframes s2 { 0%, 13.4% { opacity: 0; } 14.4%, 53% { opacity: 1; } 54%, 57.8% { opacity: 0; } 58.8%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
 @keyframes s3 { 0%, 19.6% { opacity: 0; } 20.6%, 50.6% { opacity: 1; } 51.6%, 63.4% { opacity: 0; } 64.4%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
@@ -76,74 +92,108 @@ text { font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Aria
 @keyframes s7 { 0%, 82.1% { opacity: 0; } 83.1%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
 </style>
 <defs>
-<clipPath id="card"><rect width="1200" height="420" rx="22"/></clipPath>
-<linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141B3C"/><stop offset=".5" stop-color="#4A3F73"/><stop offset="1" stop-color="#F6B08A"/></linearGradient>
+<clipPath id="panel"><rect x="4" y="4" width="1192" height="412"/></clipPath>
+<linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1030"/><stop offset=".36" stop-color="#2a2468"/><stop offset=".7" stop-color="#b45fa8"/><stop offset="1" stop-color="#ff8fa3"/></linearGradient>
+<linearGradient id="dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1030"/><stop offset=".6" stop-color="#1b1a50"/><stop offset="1" stop-color="#2a2468"/></linearGradient>
+<radialGradient id="glow"><stop offset=".4" stop-color="#ff3b4e" stop-opacity=".6"/><stop offset="1" stop-color="#ff3b4e" stop-opacity="0"/></radialGradient>
 </defs>
-<g clip-path="url(#card)">
+<rect width="1200" height="420" fill="#ffffff"/>
+<g clip-path="url(#panel)">
 <rect width="1200" height="358" fill="url(#dawn)"/>
-<circle class="sun" cx="797" cy="356" r="58" fill="#FFE3CD"/>
-<rect class="night" width="1200" height="358" fill="#141B3C"/>
-<g class="stars" fill="#F3F7F9"><circle cx="352" cy="52" r="2.5"/><circle cx="378" cy="96" r="1.6"/><circle cx="332" cy="22" r="1.6"/><circle cx="622" cy="34" r="2.5"/><circle cx="634" cy="88" r="1.6"/><circle cx="1002" cy="60" r="2"/><circle cx="60" cy="150" r="2"/><circle cx="118" cy="282" r="1.6"/><circle cx="42" cy="262" r="2.5"/><circle cx="196" cy="168" r="1.6"/><circle cx="478" cy="272" r="2"/><circle cx="524" cy="186" r="1.6"/><circle cx="796" cy="284" r="2"/><circle cx="962" cy="160" r="2.5"/><circle cx="1040" cy="138" r="1.6"/><circle cx="1162" cy="150" r="2"/></g>
-<path fill="#2A3154" d="M0 358V322h46v-18h40v26h38v-40h44v52h40v-24h50v34h52v-22h44v-20h46v30h48v-34h42v24h56v-10h48v26h60v-30h46v18h52v14h60v-32h48v22h60v-14h50v30h70V358Z"/>
-<rect y="356" width="1200" height="64" fill="#10162B"/>
+<g class="sun"><circle cx="797" cy="308" r="42" fill="#ff9d8f"/><circle cx="797" cy="308" r="34" fill="#ffd23f"/><circle cx="797" cy="308" r="24" fill="#fff6f0"/></g>
+<rect class="night" width="1200" height="358" fill="url(#dark)"/>
 
-<!-- the gate: a deck to stand on, and the bridge to the plane -->
-<path fill="#3A4169" d="M1050 248H1200V358H1050ZM1168 184H1200V248H1168Z"/>
-<path fill="#C4D0DE" d="M1046 246H1200V254H1046ZM1154 212H1170V234H1154Z"/>
-<path fill="#FFC72C" d="M1064 272h20v26h-20zM1096 272h20v26h-20zM1128 272h20v26h-20zM1160 272h20v26h-20zM1064 314h20v26h-20zM1096 314h20v26h-20zM1128 314h20v26h-20zM1160 314h20v26h-20zM1177 196h14v14h-14z"/>
+<!-- sparkle stars: the small ones go with the night, the big ones stay -->
+<g class="stars" fill="#ffffff"><circle cx="378" cy="100" r="1.8"/><circle cx="332" cy="24" r="1.8"/><circle cx="634" cy="92" r="1.8"/><circle cx="1008" cy="112" r="2"/><circle cx="60" cy="150" r="2"/><circle cx="42" cy="262" r="2.2"/><circle cx="478" cy="262" r="2"/><circle cx="540" cy="180" r="1.8"/><circle cx="796" cy="276" r="2"/><circle cx="1040" cy="146" r="1.8"/><circle cx="250" cy="180" r="1.8"/><path d="M196 162Q198 170 206 172Q198 174 196 182Q194 174 186 172Q194 170 196 162ZM524 268Q525.500 274 532 276Q525.500 278 524 284Q522.500 278 516 276Q522.500 274 524 268ZM700 170Q701.500 176 708 178Q701.500 180 700 186Q698.500 180 692 178Q698.500 176 700 170Z"/></g>
+<path fill="#ffffff" d="M354 36Q357 51 372 54Q357 57 354 72Q351 57 336 54Q351 51 354 36ZM624 26Q626.500 38 639 41Q626.500 44 624 56Q621.500 44 609 41Q621.500 38 624 26ZM1006 48Q1008 58 1018 60Q1008 62 1006 72Q1004 62 994 60Q1004 58 1006 48ZM940 146Q942 156 952 158Q942 160 940 170Q938 160 928 158Q938 156 940 146ZM1168 136Q1170 146 1180 148Q1170 150 1168 160Q1166 150 1156 148Q1166 146 1168 136ZM96 144Q97.500 151 105 153Q97.500 155 96 162Q94.500 155 87 153Q94.500 151 96 144Z"/>
+
+<!-- the moon is the red eye that stays open all night -->
+<g transform="translate(116 290)"><circle r="84" fill="url(#glow)"/><circle r="42" fill="#5a0716"/><circle r="37.800" fill="#d6182f"/><circle r="24.400" fill="#5a0716"/><circle r="21" fill="#ff3b4e"/><g fill="#0b1030"><ellipse rx="10.500" ry="14.300"/><path d="M-50.400-4.200Q0-86.100 50.400-4.200Q0-58.800-50.400-4.200Z"/></g><g fill="#ffffff"><ellipse cx="-13.400" cy="-13.400" rx="7.100" ry="9.200"/><circle cx="12.600" cy="14.300" r="3.800"/></g></g>
+
+<!-- clouds at the horizon, three hard tones -->
+<path fill="#a98bd0" d="M0 262Q26 258 32 280Q56 276 60 300Q86 298 90 322Q120 312 134 328Q146 306 168 312Q170 284 196 286Q206 262 232 272V358H0ZM430 312Q438 288 462 294Q474 268 500 280Q526 272 532 296Q552 292 562 312V358H430ZM748 316Q760 296 780 306Q796 288 814 302Q830 294 842 314V358H748ZM1030 300Q1040 282 1060 290V358H1030Z"/>
+<path fill="#ffc2c9" d="M0 270Q20 268 25 288Q48 284 52 308Q78 306 83 330Q118 320 136 337Q150 314 173 320Q176 292 200 294Q212 272 232 280V358H0ZM434 324Q444 298 465 303Q478 278 500 289Q520 282 526 306Q546 302 558 324V358H434ZM752 328Q764 306 781 316Q796 298 811 312Q828 304 838 326V358H752ZM1030 312Q1042 294 1060 302V358H1030Z"/>
+<path fill="#fff6f0" d="M0 288Q14 286 17 304Q38 300 42 322Q66 320 74 344Q120 332 140 350Q156 328 180 334Q184 308 206 310Q216 294 232 298V358H0ZM442 342Q452 316 470 320Q482 294 500 304Q514 300 518 322Q538 320 550 342V358H442ZM760 344Q768 324 782 332Q796 314 808 328Q822 322 832 344V358H760Z"/>
+<path fill="#1b1a50" d="M0 358V338h40v-10h26v14h48v-8h38v12h36v-16h36v20h210v-10h34v-12h30v16h38v-8h30v14h190v-12h34v8h40v-12h28v16h200V358Z"/>
+<path fill="#ffd23f" d="M46 334h5v6h-5zM56 334h5v6h-5zM124 340h5v6h-5zM138 340h5v6h-5zM198 336h5v6h-5zM476 330h5v6h-5zM488 330h5v6h-5zM546 340h5v6h-5zM808 340h5v6h-5z"/>
+<rect y="356" width="1200" height="64" fill="#10162b"/>
+
+<!-- the gate: a deck to stand on, and the terminal with its lit windows -->
+<g stroke="#10162b" stroke-width="3"><path fill="#4b5aa0" d="M1050 250H1200V358H1050ZM1168 184H1200V250H1168Z"/><path fill="#ffffff" d="M1154 212H1170V236H1154Z"/></g>
+<path fill="#27315f" d="M1051.500 255H1200V264H1051.500ZM1051.500 346H1200V356H1051.500ZM1169.500 185.500H1175V246H1169.500Z"/>
+<path fill="#8c9bea" d="M1051.500 264H1056V346H1051.500Z"/>
+<path fill="#ffffff" stroke="#10162b" stroke-width="3" d="M1046 246H1200V255H1046Z"/><path fill="#c3c0e6" d="M1047.500 251H1200V253.500H1047.500Z"/>
+<path fill="#ffd23f" stroke="#10162b" stroke-width="3" d="M1064 272h20v26h-20zM1096 272h20v26h-20zM1128 272h20v26h-20zM1160 272h20v26h-20zM1064 312h20v26h-20zM1096 312h20v26h-20zM1128 312h20v26h-20zM1160 312h20v26h-20zM1179 196h12v16h-12z"/>
+<path fill="#fff6f0" d="M1066 274h10l-10 14zM1098 274h10l-10 14zM1130 274h10l-10 14zM1162 274h10l-10 14zM1066 314h10l-10 14zM1098 314h10l-10 14zM1130 314h10l-10 14zM1162 314h10l-10 14z"/>
 
 <!-- the route, and the way back after a refusal -->
 <path class="route" d="M8 222H1050"/>
 <path class="route" d="M815 222A36 36 0 0 0 815 150H330A36 36 0 0 0 330 222"/>
-<path fill="none" stroke="#F3F7F9" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M586 139L574 150L586 161"/>
+<path fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M586 139L574 150L586 161"/>
 
 <path class="post" d="M50 0V30M270 0V30M435 0V30M565 0V30M686 0V30M948 0V30M1046 0V30M1164 0V30M256 340V358M404 340V358M580 340V358M730 340V358M860 340V358M1010 340V358"/>
 
 <g id="inspector">
-<path class="off" d="M24 26H296a4 4 0 0 1 4 4V104a4 4 0 0 1-4 4H170L160 117L150 108H24a4 4 0 0 1-4-4V30a4 4 0 0 1 4-4Z"/><circle class="off" cx="160" cy="222" r="9"/>
-<g class="lit s1"><rect class="glow" x="12" y="18" width="296" height="98" rx="12"/><path class="on" d="M24 26H296a4 4 0 0 1 4 4V104a4 4 0 0 1-4 4H170L160 117L150 108H24a4 4 0 0 1-4-4V30a4 4 0 0 1 4-4Z"/><circle class="on" cx="160" cy="222" r="9"/></g>
+<path class="shadow" transform="translate(8 8)" d="M32 26H306L292 108H170L160 117L150 108H18Z"/><g fill="#4fa07c" stroke="#10162b" stroke-width="3"><path d="M32 26H306L292 108H170L160 117L150 108H18Z"/><circle cx="160" cy="222" r="9"/></g>
+<g class="lit s1"><path class="halo" d="M32 26H306L292 108H170L160 117L150 108H18Z"/><g fill="#7be0b0" stroke="#10162b" stroke-width="3"><path d="M32 26H306L292 108H170L160 117L150 108H18Z"/><circle cx="160" cy="222" r="9"/></g></g>
 <text x="160" y="60" text-anchor="middle">Inspector:</text><text x="160" y="94" text-anchor="middle">whose fault is it?</text>
 </g>
 <g id="navigator">
-<path class="off" d="M230 262H320L330 253L340 262H430V344H230Z"/><circle class="off" cx="330" cy="222" r="9"/>
-<g class="lit s2"><rect class="glow" x="222" y="254" width="216" height="98" rx="12"/><path class="on" d="M230 262H320L330 253L340 262H430V344H230Z"/><circle class="on" cx="330" cy="222" r="9"/></g>
+<path class="shadow" transform="translate(8 8)" d="M237 262H320L330 253L340 262H437L423 344H223Z"/><g fill="#4f9fb3" stroke="#10162b" stroke-width="3"><path d="M237 262H320L330 253L340 262H437L423 344H223Z"/><circle cx="330" cy="222" r="9"/></g>
+<g class="lit s2"><path class="halo" d="M237 262H320L330 253L340 262H437L423 344H223Z"/><g fill="#7fdcf2" stroke="#10162b" stroke-width="3"><path d="M237 262H320L330 253L340 262H437L423 344H223Z"/><circle cx="330" cy="222" r="9"/></g></g>
 <text x="330" y="296" text-anchor="middle">Navigator:</text><text x="330" y="330" text-anchor="middle">what broke?</text>
 </g>
 <g id="tirion">
-<path class="off" d="M410 26H590V108H510L500 117L490 108H410Z"/><circle class="off" cx="500" cy="222" r="9"/>
-<g class="lit s3"><rect class="glow" x="402" y="18" width="196" height="98" rx="12"/><path class="on" d="M410 26H590V108H510L500 117L490 108H410Z"/><circle class="on" cx="500" cy="222" r="9"/></g>
+<path class="shadow" transform="translate(8 8)" d="M417 26H597L583 108H510L500 117L490 108H403Z"/><g fill="#b3923a" stroke="#10162b" stroke-width="3"><path d="M417 26H597L583 108H510L500 117L490 108H403Z"/><circle cx="500" cy="222" r="9"/></g>
+<g class="lit s3"><path class="halo" d="M417 26H597L583 108H510L500 117L490 108H403Z"/><g fill="#ffd23f" stroke="#10162b" stroke-width="3"><path d="M417 26H597L583 108H510L500 117L490 108H403Z"/><circle cx="500" cy="222" r="9"/></g></g>
 <text x="500" y="60" text-anchor="middle">Tirion:</text><text x="500" y="94" text-anchor="middle">the repair</text>
 </g>
 <g id="tests">
-<path class="off" d="M560 262H645L655 253L665 262H750V344H560Z"/><circle class="off" cx="655" cy="222" r="9"/>
-<g class="lit s4"><rect class="glow" x="552" y="254" width="206" height="98" rx="12"/><path class="on" d="M560 262H645L655 253L665 262H750V344H560Z"/><circle class="on" cx="655" cy="222" r="9"/></g>
+<path class="shadow" transform="translate(8 8)" d="M567 262H645L655 253L665 262H757L743 344H553Z"/><g fill="#9484c2" stroke="#10162b" stroke-width="3"><path d="M567 262H645L655 253L665 262H757L743 344H553Z"/><circle cx="655" cy="222" r="9"/></g>
+<g class="lit s4"><path class="halo" d="M567 262H645L655 253L665 262H757L743 344H553Z"/><g fill="#c9b0ff" stroke="#10162b" stroke-width="3"><path d="M567 262H645L655 253L665 262H757L743 344H553Z"/><circle cx="655" cy="222" r="9"/></g></g>
 <text x="655" y="296" text-anchor="middle">Tests,</text><text x="655" y="330" text-anchor="middle">twice</text>
 </g>
 <g id="sonarqube">
-<path class="off" d="M656 26H978V108H825L815 117L805 108H656Z"/><circle class="off" cx="815" cy="222" r="9"/>
-<g class="lit s5"><rect class="glow" x="648" y="18" width="338" height="98" rx="12"/><path class="on" d="M656 26H978V108H825L815 117L805 108H656Z"/><circle class="on" cx="815" cy="222" r="9"/></g>
-<text x="670" y="60">SonarQube:</text><text x="670" y="94">the gate</text>
-<rect x="848" y="32" width="124" height="70" rx="4" fill="#10162B"/><circle cx="910" cy="50" r="11" fill="#2A3154" stroke="#93A3BB" stroke-width="2"/>
-<g class="refused"><circle cx="910" cy="50" r="12" fill="#FF4A3D"/><text x="910" y="90" text-anchor="middle" style="font-size:26px;fill:#FF9C90">refused</text></g>
-<g class="passed"><circle cx="910" cy="50" r="12" fill="#35D07F"/><text x="910" y="90" text-anchor="middle" style="font-size:26px;fill:#8BEBB4">passed</text></g>
+<path class="shadow" transform="translate(8 8)" d="M663 26H985L971 108H825L815 117L805 108H649Z"/><g fill="#8f1224" stroke="#10162b" stroke-width="3"><path d="M663 26H985L971 108H825L815 117L805 108H649Z"/><circle cx="815" cy="222" r="9"/></g>
+<g class="lit s5"><path class="halo" d="M663 26H985L971 108H825L815 117L805 108H649Z"/><g fill="#d6182f" stroke="#10162b" stroke-width="3"><path d="M663 26H985L971 108H825L815 117L805 108H649Z"/><circle cx="815" cy="222" r="9"/></g></g>
+<text class="white" x="674" y="60">SonarQube:</text><text class="white" x="670" y="94">the gate</text>
+<path fill="#10162b" d="M856 32H975L963 102H844Z"/><circle cx="910" cy="50" r="11" fill="#27315f" stroke="#8c9bea" stroke-width="2"/>
+<g class="refused"><circle cx="910" cy="50" r="12" fill="#ff3b4e"/><circle cx="906" cy="46" r="3.500" fill="#ffffff"/><text x="908" y="90" text-anchor="middle" style="font-size:26px;fill:#ff9d8f">refused</text></g>
+<g class="passed"><circle cx="910" cy="50" r="12" fill="#43c9a0"/><circle cx="906" cy="46" r="3.500" fill="#ffffff"/><text x="908" y="90" text-anchor="middle" style="font-size:26px;fill:#7be0b0">passed</text></g>
 </g>
 <g id="draft">
-<path class="off" d="M838 262H925L935 253L945 262H1032V344H838Z"/><circle class="off" cx="935" cy="222" r="9"/>
-<g class="lit s6"><rect class="glow" x="830" y="254" width="210" height="98" rx="12"/><path class="on" d="M838 262H925L935 253L945 262H1032V344H838Z"/><circle class="on" cx="935" cy="222" r="9"/></g>
+<path class="shadow" transform="translate(8 8)" d="M845 262H925L935 253L945 262H1039L1025 344H831Z"/><g fill="#bd7469" stroke="#10162b" stroke-width="3"><path d="M845 262H925L935 253L945 262H1039L1025 344H831Z"/><circle cx="935" cy="222" r="9"/></g>
+<g class="lit s6"><path class="halo" d="M845 262H925L935 253L945 262H1039L1025 344H831Z"/><g fill="#ff9d8f" stroke="#10162b" stroke-width="3"><path d="M845 262H925L935 253L945 262H1039L1025 344H831Z"/><circle cx="935" cy="222" r="9"/></g></g>
 <text x="935" y="296" text-anchor="middle">Draft</text><text x="935" y="330" text-anchor="middle">pull request</text>
 </g>
 <g id="person">
-<path class="off" d="M1026 26H1184V108H1115L1105 117L1095 108H1026Z"/>
-<g class="lit s7"><rect class="glow" x="1018" y="18" width="174" height="98" rx="12"/><path class="on" d="M1026 26H1184V108H1115L1105 117L1095 108H1026Z"/></g>
-<text x="1105" y="60" text-anchor="middle">A person</text><text x="1105" y="94" text-anchor="middle">merges</text>
+<path class="shadow" transform="translate(8 8)" d="M1033 26H1183L1169 108H1115L1105 117L1095 108H1019Z"/><path fill="#a9adc4" stroke="#10162b" stroke-width="3" d="M1033 26H1183L1169 108H1115L1105 117L1095 108H1019Z"/>
+<g class="lit s7"><path class="halo" d="M1033 26H1183L1169 108H1115L1105 117L1095 108H1019Z"/><path fill="#ffffff" stroke="#10162b" stroke-width="3" d="M1033 26H1183L1169 108H1115L1105 117L1095 108H1019Z"/></g>
+<text x="1103" y="60" text-anchor="middle">A person</text><text x="1101" y="94" text-anchor="middle">merges</text>
 </g>
 
-<g class="plane"><g class="px"><g class="py"><g transform="scale(1.35)">
-<g class="hull"><g class="wheels" fill="#10162B"><circle cx="-22" cy="14" r="4"/><circle cx="8" cy="14" r="4"/></g><path class="fin" d="M18-9L31-22H39L36-6Z"/><path class="body" d="M-37 3C-36-7-27-12-16-12H30L37-5V1C34 8 28 12 18 12H-22C-32 12-37 9-37 3Z"/><path fill="#141B3C" d="M-34-3L-28-8H-24V-3Z"/><path class="fin" d="M-4 9H12L22 15H12Z"/></g>
-<text x="0" y="7" text-anchor="middle" style="font-size:20px">4</text>
-</g></g></g></g>
+<!-- the plane of docs/art/planes.svg, nose to the left; .hull turns it round -->
+<g class="plane"><g class="px"><g class="py">
+<g class="hull"><g transform="scale(.4)">
+<g class="speed"><path fill="#ffffff" d="M146-30L330-26L146-20ZM150 24L370 29L150 35Z"/><path fill="#7fdcf2" d="M150-6L410-1L150 5Z"/><path fill="#ff8fa3" d="M146 46L280 49L146 53ZM146-54L270-51L146-47Z"/></g>
+<g class="wheels"><path class="line" d="M-58 36V50M88 24V50"/><g fill="#27315f" stroke="#10162b" stroke-width="7"><circle cx="-58" cy="50" r="9"/><circle cx="88" cy="50" r="9"/></g></g>
+<path class="shadow" style="stroke-width:7" transform="translate(3 6)" d="M-126 10C-122-24-92-42-54-42H102L128-16V6C116 28 96 42 62 42H-76C-108 42-126 32-126 10ZM-18 24H46L92 58H46Z"/>
+<path class="line" fill="#ff3b4e" d="M56-36L100-88H134L120-24Z"/><path fill="#a30f24" d="M104-84H129L116-30L96-32Z"/>
+<path class="line" fill="#ffffff" d="M-126 10C-122-24-92-42-54-42H102L128-16V6C116 28 96 42 62 42H-76C-108 42-126 32-126 10Z"/>
+<path fill="#c3c0e6" d="M-122 20C-94 32-64 28-40 28H78L112 14C100 33 86 38.500 62 38.500H-76C-98 38.500-116 33-122 20Z"/><path fill="#ff3b4e" d="M88-38.500H100L124-14V-2H112Z"/>
+<path fill="#27315f" d="M36-16Q36-24 44.500-24T53-16V-10Q53-2 44.500-2T36-10ZM68-16Q68-24 76.500-24T85-16V-10Q85-2 76.500-2T68-10Z"/><path fill="#8c9bea" d="M40-10V-17Q41-21 46-21ZM72-10V-17Q73-21 78-21Z"/>
+<ellipse cx="-52" cy="20" rx="12" ry="6" fill="#ff8fa3"/>
+<g class="awake"><ellipse cx="-80" cy="-6" rx="22" ry="26" fill="#ffffff" stroke="#10162b" stroke-width="5"/><ellipse cx="-83" cy="-3" rx="14" ry="19" fill="#d6182f"/><ellipse cx="-83" cy="0" rx="7" ry="10" fill="#1c0208"/><ellipse cx="-89" cy="-11" rx="6" ry="7" fill="#ffffff"/><circle cx="-76" cy="8" r="3" fill="#ffffff"/><path fill="#10162b" d="M-110-14C-100-40-66-44-52-14C-68-28-88-28-102-14L-114-6Z"/></g>
+<g class="angry"><ellipse cx="-80" cy="-2" rx="22" ry="22" fill="#ffffff" stroke="#10162b" stroke-width="5"/><ellipse cx="-84" cy="1" rx="13" ry="15" fill="#d6182f"/><ellipse cx="-84" cy="3" rx="6" ry="8" fill="#1c0208"/><circle cx="-89" cy="-3" r="4" fill="#ffffff"/><path fill="#10162b" d="M-112-8L-50-38L-46-26L-106 4Z"/><path class="line" fill="none" style="stroke-width:5" d="M-112 28Q-104 18-96 26"/></g>
+<g class="happy"><path class="line" fill="none" d="M-102 0C-94-24-66-24-58 0"/><path fill="#5a0716" stroke="#10162b" stroke-width="4" stroke-linejoin="round" d="M-114 12C-106 18-98 18-90 14C-92 32-110 32-114 12Z"/></g>
+<path class="line" fill="#ff3b4e" d="M-18 24H46L92 58H46Z"/><path fill="#a30f24" d="M2 38L46 54H80L68 45H16Z"/>
+</g></g>
+<text x="0" y="8" text-anchor="middle" style="font-size:26px;font-weight:800">4</text>
+<path class="angry" fill="#ff3b4e" stroke="#ffffff" stroke-width="5" stroke-linejoin="round" paint-order="stroke" d="M-3-56H9L4-36H-3ZM-5-32H3L1.500-25H-6.500Z"/>
+</g></g></g>
 
-<rect class="blackout" width="1200" height="356" fill="#05070F"/>
-<text x="600" y="398" text-anchor="middle" style="font-size:27px;fill:#F3F7F9">Omega saves every step. Kill it anywhere, and it goes on from there.</text>
+<rect class="blackout" width="1200" height="356" fill="#05070f"/>
+<text class="white" x="600" y="398" text-anchor="middle" style="font-size:27px">Omega saves every step. Kill it anywhere, and it goes on from there.</text>
 </g>
+<rect x="7" y="7" width="1186" height="406" fill="none" stroke="#10162b" stroke-width="8"/>
 </svg>
