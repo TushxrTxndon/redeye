@@ -4,6 +4,34 @@ import { describeCondition, describeIssue, fixPullRequest, landedComment, MAX_IS
 
 const MOVED_ON = 'The author pushed a new commit or closed the PR.';
 
+const isCoverage = ({ metric }) => metric === 'new_coverage';
+
+/** A share with one decimal, unless that would make a missed limit look met. */
+function percent(share, limit) {
+  const short = share.toFixed(1);
+  return `${share < limit && Number(short) >= limit ? share : short}%`;
+}
+
+/**
+ * Whose fault it is that too few new lines are tested, as { reason, isFinal }. `share` is that of the author's own pull request.
+ * Null when the gate failed for anything else too, or when a number is missing.
+ */
+function blameForCoverage(conditions, share) {
+  if (share === null || conditions.length !== 1 || !isCoverage(conditions[0])) return null;
+  const [after, limit] = [conditions[0].actual, conditions[0].threshold].map((value) => Number.parseFloat(value));
+  if (share < limit) {
+    const reason = `SonarQube wants ${limit}% of the new lines tested. The author's change had ${percent(share, limit)} before the repair too. `
+      + 'It needs a test, and Redeye may not write one.';
+    return { reason, isFinal: true };
+  }
+  if (share >= limit && after < limit) {
+    const reason = `The repair lowered the tested share of the new lines from ${percent(share, limit)} to ${percent(after, limit)}. `
+      + 'Do not restructure code that the tests do not reach.';
+    return { reason, isFinal: false };
+  }
+  return null;
+}
+
 /** Applies the Reviewer's answer and publishes what it approved. Text is scrubbed before it is cut, or half a secret could slip through. */
 export function createDispatcher({ config, scrub, git, github, sonar, effects }) {
   const branchOf = ({ id }) => `redeye/${id}`;
@@ -40,6 +68,21 @@ export function createDispatcher({ config, scrub, git, github, sonar, effects })
     return go(file, 'gate', { fix });
   }
 
+  /** The file with the tested share of the author's own pull request. It is asked for once, and kept also when nobody knows it. */
+  async function withCoverage(file, conditions) {
+    if (file.coverageBefore || !conditions.some(isCoverage)) return file;
+    return { ...file, coverageBefore: { share: await sonar.coverage({ pullRequest: file.flight.number }) } };
+  }
+
+  async function refusedByGate(judged, conditions, findings) {
+    const file = await withCoverage(judged, conditions);
+    const blame = blameForCoverage(conditions, file.coverageBefore?.share ?? null);
+    // Another attempt could not write the missing test either.
+    if (blame?.isFinal) return end(refuse(file, 'Dispatcher', [blame.reason]), 'diverted', `${file.why} ${blame.reason}`.trim());
+    const causes = blame ? [blame.reason] : conditions.map(describeCondition);
+    return refuse(file, 'Dispatcher', ['The SonarQube gate failed.', ...causes, ...findings.map(describeIssue)].slice(0, MAX_ISSUES));
+  }
+
   async function gate(file) {
     if (!config.sonar.project) return end(file, 'diverted', 'No SonarQube project is set, so nothing vouches for the fix PR.');
     const { number, sha } = file.fix;
@@ -54,8 +97,7 @@ export function createDispatcher({ config, scrub, git, github, sonar, effects })
       return go(judged, 'comment', { stillFound, why });
     }
     if (state !== 'failed') return end(judged, 'diverted', 'SonarQube gave no verdict on the fix PR.');
-    const reasons = ['The SonarQube gate failed.', ...conditions.map(describeCondition), ...findings.map(describeIssue)];
-    return refuse(judged, 'Dispatcher', reasons.slice(0, MAX_ISSUES));
+    return refusedByGate(judged, conditions, findings);
   }
 
   async function redOnBase() {

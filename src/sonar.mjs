@@ -17,6 +17,13 @@ const failedConditions = (conditions = []) =>
     .filter((c) => c.status === 'ERROR')
     .map((c) => ({ metric: c.metricKey, actual: c.actualValue, threshold: c.errorThreshold, comparator: c.comparator }));
 
+/** The share in the answer about one measure, or null. SonarQube has put it in three places over the years, and as text. */
+function shareIn(body) {
+  const measure = body?.component?.measures?.[0];
+  const values = [measure?.period?.value, measure?.periods?.[0]?.value, measure?.value];
+  return values.map((value) => Number.parseFloat(value)).find(Number.isFinite) ?? null;
+}
+
 const byPathThenLine = (a, b) => a.path.localeCompare(b.path) || (a.line ?? 0) - (b.line ?? 0);
 
 export function createSonar({
@@ -110,5 +117,14 @@ export function createSonar({
     return await isAnalysed({ pullRequest, sha }) ? { ...verdict, findings: found } : pending;
   }
 
-  return { gate, waitForGate, findings, diagnose };
+  /** The tested share of the new lines of a pull request in percent, or null. It only explains a verdict, so no failure gets out. */
+  async function coverage({ pullRequest }) {
+    try {
+      return shareIn(await get('api/measures/component', { component: project, pullRequest, metricKeys: 'new_coverage' }));
+    } catch {
+      return null;
+    }
+  }
+
+  return { gate, waitForGate, findings, diagnose, coverage };
 }

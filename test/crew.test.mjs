@@ -516,6 +516,81 @@ test('findings of a red gate become the next attempt, on top of the published fi
   assert.equal(world.named('comment').length, 1);
 });
 
+const GREEN_GATE = { state: 'passed', conditions: [], findings: [] };
+const untested = (actual, threshold = '80') => ({ state: 'failed', conditions: [{ metric: 'new_coverage', actual, threshold, comparator: 'LT' }] });
+const NEEDS_A_TEST = "SonarQube wants 80% of the new lines tested. The author's change had 42.9% before the repair too. It needs a test, and Redeye may not write one.";
+const LOWERED = 'The repair lowered the tested share of the new lines from 81.3% to 60.0%. Do not restructure code that the tests do not reach.';
+
+test('when the change of the author lacked tests already, there is no second try, and a person reads why', async (t) => {
+  const { world, fly } = setup(t, { gates: [untested('42.857142857142854'), GREEN_GATE], coverage: 42.857142857142854 });
+  const file = await fly();
+  assert.deepEqual([file.status, file.gate.state, file.coverageBefore], ['diverted', 'failed', { share: 42.857142857142854 }]);
+  assert.ok(file.why.endsWith(` ${NEEDS_A_TEST}`), file.why);
+  assert.deepEqual(file.repairs.map(({ refusedBy, reasons, gate }) => [refusedBy, reasons, gate.state]), [['Dispatcher', [NEEDS_A_TEST], 'failed']]);
+  assert.deepEqual(world.named('coverage').map(({ detail }) => detail), [{ pullRequest: 7 }]);
+  for (const [name, times] of [['repair', 1], ['gate', 1], ['comment', 0]]) assert.equal(world.named(name).length, times, name);
+});
+
+test('a repair that lowered the tested share goes round again, and the next order says so', async (t) => {
+  const { world, fly } = setup(t, { gates: [{ ...untested('60.0'), findings: [finding] }, GREEN_GATE], coverage: 81.25 });
+  const file = await fly();
+  assert.equal(file.status, 'landed');
+  assert.deepEqual(file.repairs[0].reasons, ['The SonarQube gate failed.', LOWERED, 'src/add.mjs:4 js:S1: Remove this.']);
+  assert.ok(world.named('repair')[1].detail.order.includes(LOWERED));
+});
+
+test('the limit is the one of the condition, and a share right at it is enough', async (t) => {
+  const flyWith = (threshold, coverage) => setup(t, { gates: [untested('50', threshold)], coverage }).fly();
+  const met = await flyWith('60', 60);
+  assert.deepEqual([met.repairs.length, met.repairs[0].reasons[1].includes('from 60.0% to 50.0%')], [2, true]);
+  const missed = await flyWith('90', 89.96);
+  assert.equal(missed.repairs.length, 1);
+  assert.match(missed.why, /wants 90% .* had 89\.96% before/);
+});
+
+test('with another failed condition, or a share that is not known, a red gate is told as ever', async (t) => {
+  const rating = { metric: 'new_security_rating', actual: '3', threshold: '1', comparator: 'GT' };
+  const both = { state: 'failed', conditions: [...untested('42.9').conditions, rating] };
+  const cases = [
+    [{ gates: [both], coverage: 42.9 }, ['new_coverage is 42.9, the threshold is 80', 'new_security_rating is 3, the threshold is 1'], 1],
+    [{ gates: [untested('42.9')], coverage: null }, ['new_coverage is 42.9, the threshold is 80'], 1],
+    [{ gates: [untested('42.9', null)], coverage: 42.9 }, ['new_coverage is 42.9, the threshold is null'], 1],
+    [{ gates: [{ state: 'failed', conditions: [rating] }], coverage: 42.9 }, ['new_security_rating is 3, the threshold is 1'], 0],
+  ];
+  for (const [scenario, reasons, asked] of cases) {
+    const { world, fly } = setup(t, scenario);
+    const file = await fly();
+    assert.equal(file.status, 'diverted');
+    for (const repair of file.repairs) assert.deepEqual(repair.reasons, ['The SonarQube gate failed.', ...reasons]);
+    assert.equal(file.repairs.length, 2);
+    assert.equal(world.named('coverage').length, asked, 'the second refusal does not ask again');
+  }
+});
+
+test('a flight that is cut off before the share is known asks again, and one that knows it does not', async (t) => {
+  const { root, world, newCrew, flight, fly } = setup(t, {
+    gates: [untested('60.0'), untested('60.0'), GREEN_GATE], coverage: 81.25,
+    repairs: [{ state: 'completed' }, { state: 'unavailable' }, { state: 'completed' }],
+  });
+  const { coverage } = world.parts.sonar;
+  world.parts.sonar.coverage = async () => { throw new Error('cut off'); };
+  await assert.rejects(fly(), /cut off/);
+  assert.equal(newCrew().progress(flight).coverageBefore, null);
+  // An older Redeye saved no such field.
+  const path = join(root, 'shift', 'flights', 'pr7-aaaaaaaa', 'checkpoint.json');
+  const old = JSON.parse(readFileSync(path, 'utf8'), (key, value) => (key === 'coverageBefore' ? undefined : value));
+  writeFileSync(path, JSON.stringify(old));
+
+  world.parts.sonar.coverage = coverage;
+  await assert.rejects(fly(), ProviderUnavailable);
+  assert.deepEqual(newCrew().progress(flight).coverageBefore, { share: 81.25 });
+  const file = await fly();
+  assert.deepEqual([file.status, file.coverageBefore], ['landed', { share: 81.25 }]);
+  assert.equal(world.named('coverage').length, 1);
+  assert.ok(world.named('repair').at(-1).detail.order.includes(LOWERED));
+  assert.equal(world.named('push').length, 2);
+});
+
 test('with a draft already published, an attempt that changes nothing does not end the flight in another way', async (t) => {
   const { world, fly } = setup(t, { ...toldBy(SAYS), diff: [DIFF, ''], gates: [red] });
   const file = await fly();

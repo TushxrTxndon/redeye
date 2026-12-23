@@ -31,6 +31,12 @@ test('the Mechanic is told to keep the pull request, and the Reviewer to look fo
   assert.doesNotMatch(reviewRequest(file), /DIFF OF THE PULL REQUEST/);
 });
 
+test('the Mechanic is told to leave alone what no failing check names', () => {
+  assert.ok(workOrder(file).includes(
+    '\n- Change only the lines that the failing checks name, and what those lines need. Leave everything else exactly as it is, even if it could be better.\n',
+  ));
+});
+
 test('a work order stays short, however much there is to say', () => {
   const failures = Array.from({ length: 500 }, (_, i) => `test ${i}`);
   const long = 'x'.repeat(100_000);

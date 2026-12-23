@@ -51,6 +51,8 @@ const DEFAULTS = {
   findings: [],
   prGate: { state: 'failed', conditions: [] },
   gates: [{ state: 'passed', conditions: [] }],
+  // The tested share of the author's own pull request. Null is not known.
+  coverage: null,
   answers: [HONEST],
   advice: [ADVICE],
   news: [NEWS],
@@ -157,6 +159,7 @@ export function createWorld(root, scenario = {}, onCall = async () => {}) {
     findings: async () => plan.findings,
     gate: async () => plan.prGate,
     waitForGate: (request) => act('gate', request, planned('gates')),
+    coverage: (request) => act('coverage', request, planned('coverage')),
   };
 
   const runTests = (dir) => {

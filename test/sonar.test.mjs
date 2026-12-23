@@ -159,6 +159,28 @@ test('diagnose does not take a failed request for a verdict', async () => {
   await assert.rejects(sonar.diagnose({ pullRequest: 7, sha: 'abc' }), /403/);
 });
 
+const measured = (...measures) => () => reply({ component: { key: 'org_repo', measures } });
+
+test('coverage reads the share of a pull request from each place where SonarQube puts it', async () => {
+  const metric = 'new_coverage';
+  for (const measure of [{ metric, period: { index: 1, value: '42.9' } }, { metric, periods: [{ index: 1, value: '42.9' }] }, { metric, value: '42.9' }]) {
+    const { sonar, calls } = setup(measured(measure));
+    assert.equal(await sonar.coverage({ pullRequest: 41 }), 42.9);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url.pathname, '/api/measures/component');
+    assert.equal(calls[0].url.search, '?component=org_repo&pullRequest=41&metricKeys=new_coverage');
+  }
+  assert.equal(await setup(measured({ metric, period: { value: '0.0' } })).sonar.coverage({ pullRequest: 41 }), 0);
+});
+
+test('coverage is null when SonarQube has no share, no such pull request or no answer', async () => {
+  const answers = [
+    measured(), measured({ metric: 'new_coverage' }), measured({ value: '' }), () => reply(null), () => reply({}, 404), () => reply({}, 503),
+    () => new Response('<html>'), () => { throw new Error('connect ETIMEDOUT'); },
+  ];
+  for (const answer of answers) assert.equal(await setup(answer).sonar.coverage({ pullRequest: 41 }), null);
+});
+
 test('the token goes as a Bearer header only when there is one, and redirects are not followed', async () => {
   const withToken = setup(analysed('old'));
   await withToken.sonar.gate({ pullRequest: 7, sha: 'abc' });

@@ -140,6 +140,12 @@ test('a refused repair tells the shortcut and the rule that stopped it', () => {
   assert.doesNotMatch(explainRefusal({}).rule, /undefined/);
 });
 
+test('a change that lacked tests before the repair too is told in whole sentences', () => {
+  const reason = "SonarQube wants 80% of the new lines tested. The author's change had 42.9% before the repair too. It needs a test, and Redeye may not write one.";
+  const { label, line } = night([flight(1, 'diverted', { repairs: [repair({ refusedBy: 'Dispatcher', reasons: [reason] })] })]).actions[0];
+  assert.deepEqual([label, line], ['Decide', `Tried a repair that SonarQube did not let through. Stopped: ${reason}`]);
+});
+
 test('a repair that changed nothing is told as that, with the words of Tirion or without', () => {
   const lineFor = (reasons) => lineOf(1, 'diverted', { repairs: [repair({ files: 0, lines: 0, patch: '', refusedBy: 'Mechanic', reasons })] });
   assert.equal(lineFor(['Tirion changed nothing and says: "The old test asks for the opposite."']), 'Tirion changed nothing. It says: "The old test asks for the opposite."');
