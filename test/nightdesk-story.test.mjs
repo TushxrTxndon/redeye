@@ -42,9 +42,12 @@ const REFUSED = { attempt: 1, refusedBy: 'Reviewer', reasons: ['The Reviewer ref
 const ACCEPTED = { attempt: 2, refusedBy: null, reasons: [], patch: patchOf('second') };
 const twice = (number, extra) => ({ id: `a${number}`, number, title: `Title ${number}`, status: 'landed', failures: ['lint.black > a.py'], repairs: [REFUSED, ACCEPTED], ...extra });
 
+// The other forms of the report. Their words have a limit of their own in test/nightdesk-ways.test.mjs.
+const WAYS = /<section class="ways" id="ways".*?<\/section>/s;
+
 /** What a reader sees before opening anything. The title of a folded part is seen, what is in it is not, and neither are the tour and its button, whose words test/nightdesk-tour.test.mjs counts. */
 function seenWords(text) {
-  const body = text.slice(text.indexOf('<body>')).replaceAll(/<script.*?<\/script>|<title>.*?<\/title>|<svg class="crop crop-tall".*?<\/svg>|<button type="button" class="take-tour".*?<\/button>|<div class="guide" id="guide"[^>]* hidden>.*$/gs, ' ');
+  const body = text.slice(text.indexOf('<body>')).replace(WAYS, ' ').replaceAll(/<script.*?<\/script>|<title>.*?<\/title>|<svg class="crop crop-tall".*?<\/svg>|<button type="button" class="take-tour".*?<\/button>|<div class="guide" id="guide"[^>]* hidden>.*$/gs, ' ');
   let depth = 0;
   let inSummary = false;
   const seen = body.split(/(<[^>]*>)/).filter((part) => {

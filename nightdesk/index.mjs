@@ -1,11 +1,16 @@
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { writeAtomic } from '../src/files.mjs';
+import { boardPage } from './board.mjs';
 import { readReceipts, warnUnused } from './followup.mjs';
+import { SHARE } from './frame.mjs';
+import { mailOf } from './mail.mjs';
 import { readNights } from './nights.mjs';
-import { emptyPage, nightPage, recordingPath, SHARE } from './page.mjs';
+import { emptyPage, nightPage, recordingPath } from './page.mjs';
 import { describeNight } from './report.mjs';
+import { stripOf } from './strip.mjs';
 import { count } from './text.mjs';
+import { waysOf } from './ways.mjs';
 
 const FONTS = ['b612-latin-400-normal.woff2', 'b612-latin-700-normal.woff2', 'b612-mono-latin-700-normal.woff2', 'OFL.txt'];
 const ASSETS = ['style.css', 'favicon.svg', 'gaze.mjs', 'player.mjs', 'picture.mjs', 'airtime.mjs', 'listen.mjs', 'places.mjs', 'replay.mjs', 'tour.mjs', ...FONTS.map((name) => `fonts/${name}`)];
@@ -13,6 +18,14 @@ const ASSETS = ['style.css', 'favicon.svg', 'gaze.mjs', 'player.mjs', 'picture.m
 function copy(from, to) {
   mkdirSync(dirname(to), { recursive: true });
   copyFileSync(from, to);
+}
+
+/** The other forms of the report, at the addresses that its page links to. */
+function writeWays(night, out) {
+  const { mail, comic, board } = waysOf(night);
+  writeAtomic(join(out, mail), mailOf(night));
+  writeAtomic(join(out, comic), stripOf(night));
+  writeAtomic(join(out, board), boardPage(night));
 }
 
 /** The longest finished watch is the night itself. A shorter one, or a `once`, was only a look at a few pull requests. An open night comes last. */
@@ -33,6 +46,7 @@ export function buildSite({ runs, receipts: folder, out, warn = console.warn, pi
     const { runId, hasLog, hasTrace, hasDiary, recording } = night;
     const others = nights.filter((other) => other !== night);
     writeAtomic(join(out, 'nights', `${runId}.html`), nightPage(night, others, '../'));
+    writeWays(night, out);
     copy(join(runs, `${runId}-summary.json`), join(out, 'raw', `${runId}-summary.json`));
     if (hasLog) copy(join(runs, `${runId}.jsonl`), join(out, 'raw', `${runId}.jsonl`));
     if (hasTrace) copy(join(runs, `${runId}-trace.jsonl`), join(out, 'raw', `${runId}-trace.jsonl`));

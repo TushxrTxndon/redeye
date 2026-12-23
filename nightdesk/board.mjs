@@ -1,6 +1,8 @@
 import { withoutQuote } from '../src/decisions.mjs';
+import { factsOf } from './facts.mjs';
 import { endsOf } from './field.mjs';
-import { link, section } from './parts.mjs';
+import { frame } from './frame.mjs';
+import { link, list, section } from './parts.mjs';
 import { clock, heldBy, inWords, isCrowded, lengthOf, onBoard, paceFor, showName } from './replay.mjs';
 import { count, dataBlock, html } from './text.mjs';
 
@@ -93,4 +95,43 @@ ${kills && html`<p>${kills}</p>\n`}${flights.length > 0 ? boardOf(flights) : htm
 <ol class="log">${moments.map((moment) => momentLine(moment, names))}</ol></details>
 <script type="application/json" id="night">${dataBlock(replayData(night))}</script>`}`;
   return section('replay', 'The night again', body);
+}
+
+// The night on one page: board/<runId>.html. It has no script, and each part of it leads into the full report.
+
+const PLANE = html`<svg viewBox="0 0 44 28" aria-hidden="true"><path d="M2 15Q5 9 13 9H24L31 2H37L34 10L42 13V17Q38 20 32 20H26L18 27H13L16 20H9Q3 20 2 15Z"/><circle cx="9" cy="14" r="2"/></svg>`;
+const PLACE_NAMES = { gate: 'repaired', stack: 'not at fault or undecided', apron: 'without a repair' };
+
+const smallPlane = ({ pr, status, place, anchor }, report) => html`<li data-place="${place}"><a href="${report}#${anchor}" aria-label="${pr.text}: ${status}">${PLANE}${pr.text.replace(/^PR /, '#')}</a></li>\n`;
+const figure = ([kind, number, name]) => html`<li class="${kind}"><strong>${number}</strong> ${name}</li>\n`;
+const corner = (kind, title, body) => html`<section class="corner ${kind}"><h2>${title}</h2>\n${body}</section>\n`;
+const draftItem = ({ pr, fix, anchor }, report) => html`<li>${link({ text: fix?.text ?? pr.text, url: fix?.url ?? null })}${!fix?.url && html` <a href="${report}#${anchor}">in the report</a>`}</li>\n`;
+
+function needsCorner({ questions }, report) {
+  const items = questions.map(({ title, size }) => html`<strong>${size}</strong> <a href="${report}#needs">${title}</a>`);
+  return corner('asks', 'What needs a person', items.length > 0 ? list(items) : html`<p>No question is open.</p>`);
+}
+
+function wrongCorner({ refusal, example, crash, troubles }, report) {
+  const items = [refusal, example, crash].filter(Boolean);
+  const all = html`<p><a href="${report}#wrong">What went wrong: ${troubles}</a></p>`;
+  return corner('wrong', 'What went wrong', troubles > 0 ? html`${items.length > 0 && list(items)}${all}` : html`<p>Nothing that the record knows of.</p>`);
+}
+
+/** The dashboard of one night: a screen of 1366 by 768, a sheet of paper, or one column on a phone. */
+export function boardPage(night) {
+  const { runId, headline, repo, time, briefing, flights, reviews, sample } = night;
+  const facts = factsOf(night);
+  const report = `../nights/${runId}.html`;
+  const newest = flights.filter(({ isNewest }) => isNewest);
+  const figures = [['red', facts.red, 'red'], ['held', facts.held, 'not at fault'], ['review', facts.drafts, facts.drafts === 1 ? 'draft' : 'drafts'], ['grounded', facts.grounded, 'without a repair'], ['yours', facts.needs, facts.needs === 1 ? 'needs you' : 'need you']];
+  const planes = newest.length > 0 ? html`<ul class="planes">${newest.map((flight) => smallPlane(flight, report))}</ul>` : html`<p>No red pull request came in.</p>`;
+  const drafts = reviews.length > 0 ? html`<ul class="draft-list">${reviews.map((flight) => draftItem(flight, report))}</ul>` : html`<p>No draft waits.</p>`;
+  const body = html`<main class="one-page"><header><h1>${headline}</h1>
+<p>${repo}, <strong>${time.day}, ${time.hours}</strong></p>
+<p>${briefing.facts}</p>
+<a class="button" href="${report}">Open the full report</a></header>
+<ul class="figures">${figures.map((one) => figure(one))}</ul>
+${corner('fleet', 'Every pull request', html`${planes}<ul class="legend">${Object.entries(PLACE_NAMES).map(([place, name]) => html`<li data-place="${place}">${PLANE}${name}</li>`)}</ul>`)}${corner('reviews', 'Drafts to review', drafts)}${needsCorner(facts, report)}${wrongCorner(facts, report)}</main>`;
+  return frame({ title: `Redeye on one page, ${time.day}`, headline, about: briefing.facts, root: '../', sample, body });
 }

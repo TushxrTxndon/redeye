@@ -312,7 +312,10 @@ test('a hostile pull request stays text on every page', () => {
   const page = read(site, 'index.html');
   assert.equal(page.match(/<script/g).length, 4, 'the player, the gaze, the tour and the data of the replay');
   assert.equal(page.match(/<\/script>/g).length, 4);
-  assert.doesNotMatch(page, /<img|<b>|javascript:|\u202E/);
+  // The one picture is the comic of the night, whose address holds nothing but the run id.
+  const comic = `<img src="./comic/${busy}.svg" alt="" width="1600" height="1574" loading="lazy">`;
+  assert.equal(page.split(comic).length, 2);
+  assert.doesNotMatch(page.replace(comic, ''), /<img|<b>|javascript:|\u202E/);
   assert.ok(page.includes('&lt;/script&gt;&lt;script&gt;alert(1)'));
   assert.ok(JSON.stringify(dataOf(page)).includes('</script><img'), 'the replay still has the whole reason');
 });

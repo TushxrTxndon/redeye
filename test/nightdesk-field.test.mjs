@@ -295,7 +295,7 @@ test('hostile text is only text in the picture, on the ticket and in the change'
   const patch = `diff --git a/a b/a\n--- a/a\n+++ b/${evil}\n@@ -1 +1,2 @@\n-${evil}\n+${evil}\n+++ not a header\n`;
   const { page } = pageOf(t, [{ id: evil, number: 7, title: evil, author: evil, status: 'landed', url: 'javascript:alert(1)', failures: [evil], repairs: [{ patch, lines: 3, seconds: 9 }], fix: { number: 8, url: 'javascript:alert(2)' } }]);
   assert.deepEqual(page.match(/<script.*/g), ['<script type="module" src="./gaze.mjs"></script>', '<script type="module" src="./tour.mjs"></script>'], 'without a log there is no player, so any other script would be theirs');
-  assert.equal(page.match(/<\/svg>/g).length, 10, 'the eyes, the logo, its signs, the controller, two crops, a pair of eyes for each of three acts, and the head beside the tour');
+  assert.equal(page.match(/<\/svg>/g).length, 12, 'the eyes, the logo, its signs, the controller, the envelope and the sheet of the other forms, two crops, a pair of eyes for each of three acts, and the head beside the tour');
   assert.doesNotMatch(page, /href="javascript|\u202E|Review the fix/);
   const ticket = sectionOf(page, 'repaired');
   assert.ok(ticket.includes('<span class="removed">-&lt;/text&gt;&lt;/svg&gt;&lt;script&gt;alert(1)&lt;/script&gt;&quot;[U+202E]</span>'));

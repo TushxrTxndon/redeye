@@ -332,7 +332,7 @@ function addCopyButton(document, window, code) {
 }
 
 function startCopying(document, window) {
-  const commands = document.getElementById('questions')?.querySelectorAll('[data-command]') ?? [];
+  const commands = ['ways', 'questions'].flatMap((id) => [...document.getElementById(id)?.querySelectorAll?.('[data-command]') ?? []]);
   for (const code of commands) addCopyButton(document, window, code);
 }
 

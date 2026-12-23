@@ -38,9 +38,11 @@ record shows. The quick show has time only for the most telling ones; the last t
 - `share.png`, 1200 by 630, is the picture that goes with a link to the front page. It is taken from the real night by hand, so take a new
   one when another night gets the front page. Without the file the page names no picture, and a sample never has one.
 - The fuel in the black box adds up what Tirion estimated for each run of a model. When one amount is missing it reads "not recorded".
-- The page is short: the sample of the long night has at most 900 words before anything is opened, and a test counts them. The proof is in the black box, one folded part
+- The page is short: the sample of the long night has at most 900 words before anything is opened, without the section "Take the report your way", which has a limit of its own. Tests count both. The proof is in the black box, one folded part
   with the board, the records, every flight, the log and the files. A link into it opens it. On paper it stays folded unless it was open,
   and so does everything that is folded within another fold.
+- Every night has other forms too: `mail/<runId>.eml` to open as a draft, `comic/<runId>.svg` and the dashboard `board/<runId>.html`, which fits a
+  screen of 1366 by 768 and one sheet of A4. The section "Take the report your way" leads to them. The build sends nothing.
 - The story of the night is a flight whose first repair was refused and whose next one was accepted. A night without one has no story.
 - No script or style is inline, and nothing is loaded from another server. Text from a pull request is never more than text.
 - Without JavaScript, on paper and for screen readers the page says the same.

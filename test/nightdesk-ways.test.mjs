@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { boardPage } from '../nightdesk/board.mjs';
+import { chatLines } from '../nightdesk/chat.mjs';
+import { factsOf } from '../nightdesk/facts.mjs';
+import { buildSite } from '../nightdesk/index.mjs';
+import { mailOf } from '../nightdesk/mail.mjs';
+import { readNights } from '../nightdesk/nights.mjs';
+import { describeNight } from '../nightdesk/report.mjs';
+import { stripOf, wrap } from '../nightdesk/strip.mjs';
+
+const RUNS = join(import.meta.dirname, '../runs');
+const LONG_NIGHT = '20261222-224152-402f';
+let root;
+let out;
+let nights;
+let long;
+
+before(() => {
+  root = mkdtempSync(join(tmpdir(), 'night ways '));
+  out = join(root, 'site');
+  buildSite({ runs: RUNS, out, warn() {} });
+  nights = readNights(RUNS, () => {}).map((night) => describeNight(night));
+  long = nights.find(({ runId }) => runId === LONG_NIGHT);
+});
+after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
+
+const read = (...path) => readFileSync(join(out, ...path), 'utf8');
+const plain = (markup) => markup.replaceAll(/<[^>]*>/g, ' ').replaceAll('&#39;', "'").replaceAll('&nbsp;', ' ').replaceAll(/\s+/g, ' ').trim();
+const waysIn = (page) => /<section class="ways" id="ways".*?<\/section>/s.exec(page)[0];
+const count = (text, part) => text.split(part).length - 1;
+
+/** The description of one handmade night. */
+function nightOf(t, results, shift = {}) {
+  const runs = mkdtempSync(join(root, 'made '));
+  t.after(() => rmSync(runs, { recursive: true, force: true, maxRetries: 5 }));
+  writeFileSync(join(runs, 'n1-summary.json'), JSON.stringify({ shift: { polls: 1, baseBranch: 'main', ...shift }, results }));
+  return describeNight(readNights(runs, () => {})[0]);
+}
+
+const STATES = ['landed', 'holding', 'diverted'];
+const flight = (number, status = STATES[number % 3]) => ({
+  id: `a${number}`, number, status, title: `Title ${number}`, failedChecks: ['lint'],
+  fix: status === 'landed' ? { number: number + 100, url: `https://github.com/a/b/pull/${number + 100}` } : null,
+});
+const crowd = (size) => Array.from({ length: size }, (_, index) => flight(index + 1));
+
+test('every night has its email, its comic and its board, and the front page leads to its own', () => {
+  assert.ok(nights.length >= 5);
+  for (const night of nights) {
+    assert.equal(read('mail', `${night.runId}.eml`), mailOf(night));
+    assert.equal(read('comic', `${night.runId}.svg`), stripOf(night));
+    assert.ok(existsSync(join(out, 'board', `${night.runId}.html`)));
+  }
+  for (const [page, way] of [['index.html', './'], [`nights/${LONG_NIGHT}.html`, '../']]) {
+    const ways = waysIn(read(page));
+    for (const target of [`mail/${LONG_NIGHT}.eml`, `board/${LONG_NIGHT}.html`, `comic/${LONG_NIGHT}.svg`]) assert.ok(ways.includes(`href="${way}${target}"`), target);
+  }
+});
+
+test('the section stands between the opening and the picture, with five panels in their order', () => {
+  const page = read('index.html');
+  const places = ['class="briefing"', 'id="ways"', 'class="field"'].map((text) => page.indexOf(text));
+  assert.ok(places[0] > 0 && places[0] < places[1] && places[1] < places[2]);
+  const ways = waysIn(page);
+  assert.match(ways, /<h2 id="ways-title">Take the report your way<\/h2>/);
+  assert.deepEqual([...ways.matchAll(/<h3>([^<]*)<\/h3>/g)].map(([, name]) => name), ['Chat message', 'Email', 'One page', 'Voice note', 'Comic strip']);
+  assert.match(ways, /<a href="\.\/mail\/[\w-]+\.eml" download>/);
+  assert.match(plain(ways), /How it looks in Slack or Discord .*To send it: npm run tell .*Opens as a draft\. Nothing is sent\..*30 seconds\. Read aloud after the night, by an AI voice \(Kokoro\)\./);
+  assert.doesNotMatch(plain(ways), /\b(?:was|were|been) sent\b/);
+});
+
+test('the chat bubble has the words of the message, and the rest of the section is short', () => {
+  const ways = waysIn(read('index.html'));
+  const [bubble] = /<div class="chat">.*?<\/div>/s.exec(ways);
+  const { title, lines } = chatLines(long);
+  for (const text of [title, ...lines.flatMap(({ label, text: said }) => [label, said])]) assert.ok(plain(bubble).includes(text.replaceAll(/\s+/g, ' ').trim()), text);
+  assert.ok(plain(ways.replace(bubble, '')).split(' ').length <= 70);
+});
+
+test('a night without a recording has no voice note', () => {
+  const silent = nights.find(({ recording }) => !recording);
+  const ways = waysIn(read('nights', `${silent.runId}.html`));
+  assert.equal(count(ways, '<li class="way '), 4);
+  assert.doesNotMatch(ways, /Voice note|#handover/);
+});
+
+test('the comic stands alone: six panels, a title, and nothing from outside', (t) => {
+  const sizes = [0, 1, 60].map((size) => nightOf(t, crowd(size)));
+  for (const night of [...nights, ...sizes]) {
+    const svg = stripOf(night);
+    assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="1600" height="1574" /);
+    assert.match(svg, /<title>[^<]+<\/title><desc>[^<]+<\/desc>/);
+    assert.equal(count(svg, 'class="panel"'), 6);
+    assert.doesNotMatch(svg, /undefined|NaN|\[object|<(?:script|a|image|use|foreignObject)\b|\s(?:href|src|style|on\w+)=|@import|@font-face/);
+    const ids = [...svg.matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id);
+    assert.equal(new Set(ids).size, ids.length);
+    for (const [, id] of svg.matchAll(/url\(#([\w-]+)\)/g)) assert.ok(ids.includes(id), id);
+  }
+});
+
+test('recorded: the comic tells the numbers of the long night', () => {
+  const [, about] = /<desc>([^<]*)<\/desc>/.exec(stripOf(long));
+  for (const text of ['42 red pull requests.', '17 did nothing wrong.', '9 repaired!', '8 refused! SonarQube refused 4 repairs, our checks 4 more. The power was cut 3 times, as planned.', '60% of the new lines are tested', '9 drafts wait for you.', '16 need you, captain.']) assert.ok(about.includes(text), text);
+});
+
+test('a night without repairs gets fitting panels', (t) => {
+  const about = (results) => /<desc>([^<]*)<\/desc>/.exec(stripOf(nightOf(t, results)))[1];
+  assert.match(about([]), /Nothing is red tonight\..*Nobody was held\..*Nothing to repair\..*None refused\..*No draft waits\..*Sleep on, captain\./);
+  assert.match(about([flight(1, 'diverted')]), /1 red pull request\..*No repair tonight\..*1 needs you, captain\./);
+  assert.doesNotMatch(about([flight(1, 'diverted')]), /Tirion writes/);
+});
+
+test('a line is never wider than its box, and what is cut says so', () => {
+  assert.deepEqual(wrap('one two', 20, 3), ['one two']);
+  assert.deepEqual(wrap('one two', 2.3, 3), ['one', 'two']);
+  const lines = wrap(`${'x'.repeat(90)} and more`, 6.1, 3);
+  assert.equal(lines.length, 3);
+  assert.ok(lines.every((line) => line.length <= 10));
+  assert.ok(lines[2].endsWith('…'));
+  assert.ok(wrap('漢'.repeat(20), 6, 9).every((line) => [...line].length <= 5), 'wide signs need more room');
+});
+
+test('the board has one linked plane for each pull request, and its links lead somewhere', () => {
+  for (const night of nights) {
+    const page = read('board', `${night.runId}.html`);
+    const report = read('nights', `${night.runId}.html`);
+    const planes = [...page.matchAll(/<li data-place="(\w+)"><a href="([^"#]*)#([^"]*)"/g)];
+    assert.deepEqual(planes.map(([, place]) => place), night.flights.filter(({ isNewest }) => isNewest).map(({ place }) => place));
+    for (const [, target, id] of page.matchAll(/href="(\.[^"#]*)(?:#([^"]*))?"/g)) {
+      assert.ok(existsSync(join(out, 'board', target)), target);
+      if (id) assert.equal(count(report, ` id="${id}"`), 1, id);
+    }
+    assert.match(page, /Content-Security-Policy" content="default-src &#39;none&#39;;/);
+    assert.match(page, /<link rel="stylesheet" href="\.\.\/style\.css">/);
+    assert.doesNotMatch(page, /<script|<style|\sstyle=|undefined|NaN|\[object/);
+  }
+});
+
+test('recorded: the five numbers of the board are those of the report', () => {
+  const page = read('board', `${LONG_NIGHT}.html`);
+  const [figures] = /<ul class="figures">.*?<\/ul>/s.exec(page);
+  assert.equal(plain(figures), '42 red 17 not at fault 9 drafts 16 without a repair 16 need you');
+  const report = plain(read('nights', `${LONG_NIGHT}.html`));
+  for (const text of ['42 red', '17 of them not at fault', '16 planes on the near apron', '9 drafts at the gates wait', 'What went wrong: 18']) assert.ok(report.includes(text), text);
+  for (const { fix } of long.reviews) assert.ok(page.includes(`<a href="${fix.url}">${fix.text}</a>`), fix.text);
+  assert.match(plain(page), /23 December 2026, 04:11 to 12:12 IST.*Open the full report.*What went wrong: 18/);
+});
+
+test('the text of a stranger stays text in the comic and on the board', (t) => {
+  const evil = '"><script>alert(1)</script>\u202E';
+  const night = nightOf(t, [{ id: evil, number: 1, status: 'holding', title: evil, failedChecks: [evil], why: evil }], { repo: evil, baseBranch: evil });
+  for (const text of [stripOf(night), boardPage(night)]) {
+    assert.doesNotMatch(text, /<script|\u202E/);
+    assert.ok(text.includes('&quot;&gt;&lt;script&gt;'));
+  }
+});
+
+test('a power cut that nobody planned is not called planned', (t) => {
+  const night = nightOf(t, []);
+  const crashOf = (...kills) => factsOf({ ...night, moments: kills.map((kill) => ({ trouble: 'restart', kill })) }).crash;
+  assert.equal(crashOf(), '');
+  assert.equal(crashOf({}), 'The power was cut once, as planned. Redeye came back.');
+  assert.equal(crashOf({}, undefined), 'Redeye stopped 2 times and started again.');
+});
+
+test('the board prints on one sheet in landscape, and the section leaves the paper to the report', () => {
+  const css = read('style.css');
+  assert.match(css, /@page board \{ size: A4 landscape;/);
+  const paper = css.split('@media print').at(-1);
+  assert.match(paper, /\.ways \{ display: none; \}/);
+  assert.match(paper, /body:has\(> \.one-page\) \{ page: board; \}/);
+  assert.match(css, /\.way > a:focus-visible \{ outline: 4px solid/);
+});

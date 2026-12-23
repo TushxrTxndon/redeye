@@ -69,14 +69,20 @@ function refusedText(total, bySonar) {
   return `SonarQube refused ${count(bySonar, 'repair')}${others > 0 ? `, our checks ${others} more` : ''}.`;
 }
 
-function gateAct({ flights }) {
+/** The repairs that were stopped, and who stopped them in one sentence, or ''. */
+export function refusalsOf(flights) {
   const refused = flights.flatMap(({ repairs }) => repairs.filter(isRefused));
+  return { refused, text: refusedText(refused.length, refused.filter(isBySonar).length) };
+}
+
+function gateAct({ flights }) {
+  const { refused, text } = refusalsOf(flights);
   const again = flights.filter(({ repairs }) => repairs.slice(0, -1).some(isRefused)).length;
   const passed = flights.filter(({ place }) => place === 'gate').length;
   const arrived = refused.length === 0 && passed > 0 && `${count(passed, 'repair')} reached a gate.`;
   return {
     number: 3, title: refused.length > 0 ? 'Refused at the gate' : 'At the gate', look: 'sharp', isRefused: refused.length > 0, passed,
-    line: sentences(refusedText(refused.length, refused.filter(isBySonar).length), again > 0 && 'Tirion went back and tried again.', arrived),
+    line: sentences(text, again > 0 && 'Tirion went back and tried again.', arrived),
   };
 }
 

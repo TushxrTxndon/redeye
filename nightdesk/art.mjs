@@ -7,7 +7,7 @@ import { html } from './text.mjs';
 
 export const ART_FOLDER = join(import.meta.dirname, '..', 'docs', 'art');
 
-const INK = '#10162b';
+export const INK = '#10162b';
 const tenth = (value) => Math.round(value * 10) / 10;
 const shapes = (list) => list.map(([fill, d]) => html`<path fill="${fill}" d="${d}"/>`);
 
@@ -30,17 +30,17 @@ const STYLE = `<style>.kana path{stroke-linecap:square;stroke-linejoin:round}
 .zzz{opacity:0}
 @media (prefers-reduced-motion:no-preference){${MOTION}}</style>`;
 
-const sheet = ({ width, height, label }, ...parts) =>
+export const sheet = ({ width, height, label }, ...parts) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}">\n${STYLE}\n${parts.join('\n')}\n</svg>\n`;
 
 /** Another drawing of the report, put into a box of this one. */
-const boxed = ({ x, y, width, height }, drawing) => html`<svg x="${x}" y="${y}" width="${width}" height="${height}">${drawing}</svg>`;
-const clipTo = (id, points) => html`<clipPath id="${id}"><polygon points="${points}"/></clipPath>`;
-const inkEdge = (points, width) => html`<polygon points="${points}" fill="none" stroke="${INK}" stroke-width="${width}" stroke-linejoin="miter"/>`;
-const dots = (id, fill) => html`<pattern id="${id}" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="6" cy="6" r="3" fill="${fill}"/></pattern>`;
+export const boxed = ({ x, y, width, height }, drawing) => html`<svg x="${x}" y="${y}" width="${width}" height="${height}">${drawing}</svg>`;
+export const clipTo = (id, points) => html`<clipPath id="${id}"><polygon points="${points}"/></clipPath>`;
+export const inkEdge = (points, width) => html`<polygon points="${points}" fill="none" stroke="${INK}" stroke-width="${width}" stroke-linejoin="miter"/>`;
+export const dots = (id, fill) => html`<pattern id="${id}" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="6" cy="6" r="3" fill="${fill}"/></pattern>`;
 
 /** Long thin triangles that fly from both edges towards the middle, in two groups that flicker in turn. */
-function rushLines({ width, top, height, fill, light }) {
+export function rushLines({ width, top, height, fill, light }) {
   const lines = Array.from({ length: 36 }, (_, index) => {
     const isLeft = index % 4 < 2;
     const y = tenth(top + ((index * 0.618) % 1) * height);
@@ -191,18 +191,31 @@ const SLIT = '374,0 944,0 906,150 336,150';
 const HAIR = 'M352 0H480L402 92L412 40L364 118ZM560 0H684L634 62L632 24L600 40ZM810 0H950L914 124L896 54L884 78Z';
 const SPARK = 'M0-26Q4-4 26 0Q4 4 0 26Q-4 4-26 0Q-4-4 0-26Z';
 
+const SLIT_DEFS = [dots('art-skin', '#e9a9a4'), clipTo('art-slit', SLIT)];
+
+/** Two eyes in a slit with slanted ends. It needs SLIT_DEFS. */
+function slitOf(eye) {
+  const pair = [[520, 1], [760, -1]].map(([x, side], index) => html`<g transform="translate(${x} 78) scale(${side} 1)">${eye(`art-eye-${index}`)}</g>`);
+  return html`<g clip-path="url(#art-slit)"><polygon points="${SLIT}" fill="#ffe3d3"/><path fill="url(#art-skin)" d="M330 0H430L400 150H330ZM850 0H950V150H820Z"/>
+<path fill="#e9a9a4" transform="translate(8 14)" d="${HAIR}"/><path fill="#e9a9a4" d="M642 78L654 118L632 124Z"/>${pair}<path fill="${INK}" d="${HAIR}"/><path fill="#d6182f" d="M496 0H514L486 54ZM784 0H800L812 46Z"/></g>
+${inkEdge(SLIT, 18)}<polygon points="${SLIT}" fill="none" stroke="#ffffff" stroke-width="8"/>`;
+}
+
+const LOOKS = { calm: 1, angry: 2 };
+/** The slit of one act alone, in a box of another picture. A file has room for one, because of its ids. */
+export const drawSlit = (look, { x, y, width }) =>
+  html`<svg x="${x}" y="${y}" width="${width}" height="${Math.round(width / 4)}" viewBox="320 -5 640 160"><defs>${SLIT_DEFS}</defs>${slitOf(ACTS[LOOKS[look]].eye)}</svg>`;
+
 /** A slanted strip for a heading: the eyes look out of a slit between two fields of speed lines. */
 function drawAct({ label, sky, dark, light, eye }) {
-  const pair = [[520, 1], [760, -1]].map(([x, side], index) => html`<g transform="translate(${x} 78) scale(${side} 1)">${eye(`art-eye-${index}`)}</g>`);
+  const [skin, slit] = SLIT_DEFS;
   return sheet(
     { width: 1280, height: 150, label },
-    html`<defs>${dots('art-dots', dark)}${dots('art-skin', '#e9a9a4')}${clipTo('art-frame', FRAME)}${clipTo('art-slit', SLIT)}</defs>
+    html`<defs>${dots('art-dots', dark)}${skin}${clipTo('art-frame', FRAME)}${slit}</defs>
 <polygon points="${FRAME}" fill="${sky}" stroke="#ffffff" stroke-width="14"/>
 <g clip-path="url(#art-frame)"><path fill="url(#art-dots)" d="M0 0H230L170 150H0ZM1110 0H1280V150H1050Z"/>${rushLines({ width: 1280, top: 8, height: 134, fill: dark, light })}
 ${[[250, 42, 0.8], [292, 104, 0.45], [1010, 108, 0.8], [1056, 44, 0.45]].map(([x, y, size]) => html`<g transform="translate(${x} ${y}) scale(${size})"><path class="twinkle" fill="#ffffff" stroke="${INK}" stroke-width="6" paint-order="stroke" d="${SPARK}"/></g>`)}
-<g clip-path="url(#art-slit)"><polygon points="${SLIT}" fill="#ffe3d3"/><path fill="url(#art-skin)" d="M330 0H430L400 150H330ZM850 0H950V150H820Z"/>
-<path fill="#e9a9a4" transform="translate(8 14)" d="${HAIR}"/><path fill="#e9a9a4" d="M642 78L654 118L632 124Z"/>${pair}<path fill="${INK}" d="${HAIR}"/><path fill="#d6182f" d="M496 0H514L486 54ZM784 0H800L812 46Z"/></g>
-${inkEdge(SLIT, 18)}<polygon points="${SLIT}" fill="none" stroke="#ffffff" stroke-width="8"/></g>${inkEdge(FRAME, 6)}`,
+${slitOf(eye)}</g>${inkEdge(FRAME, 6)}`,
   );
 }
 

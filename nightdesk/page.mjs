@@ -5,6 +5,7 @@ import { card, innerCard, refusalBox } from './card.mjs';
 import { drawController } from './controller.mjs';
 import { drawField } from './field.mjs';
 import { followupBlock } from './followup.mjs';
+import { frame } from './frame.mjs';
 import { unbroken } from './headline.mjs';
 import { findingList, flightLinks, link, list, section } from './parts.mjs';
 import { passOf } from './pass.mjs';
@@ -14,42 +15,7 @@ import { playTime } from './replay.mjs';
 import { storyOf, storySection } from './story.mjs';
 import { clip, count, html, sentence } from './text.mjs';
 import { trustSection } from './trust.mjs';
-
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'";
-
-// Whoever shows a link to the page asks for its picture from outside, so that needs the full address.
-const SITE = 'https://tushxrtxndon.github.io/redeye/';
-export const SHARE = 'share.png';
-const SHARE_TAGS = html`<meta property="og:image" content="${SITE}${SHARE}">
-<meta name="twitter:card" content="summary_large_image">
-`;
-
-/** A page around `body`. `root` is the way from the page to the top of the site. */
-function frame({ title, headline, about, root, sample, scripts = [], isShared = false, skip = false, body }) {
-  const banner = html`<p class="sample"><strong>Sample.</strong> These flights are invented. No real pull request was repaired.</p>`;
-  const mark = sample && html`Sample: `;
-  return `${html`<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="${CSP}">
-<meta name="referrer" content="no-referrer">
-<title>${mark}${title}</title>
-<meta name="description" content="${mark}${about}">
-<meta property="og:type" content="article">
-<meta property="og:title" content="${mark}${headline}">
-<meta property="og:description" content="${mark}${about}">
-${isShared && SHARE_TAGS}<link rel="icon" type="image/svg+xml" href="${root}favicon.svg">
-<link rel="stylesheet" href="${root}style.css">
-${scripts.map((name) => html`<script type="module" src="${root}${name}"></script>\n`)}</head>
-<body>
-${skip}${sample && banner}
-${body}
-</body>
-</html>
-`}`;
-}
+import { waysSection } from './ways.mjs';
 
 /** Whose night it was and the line under the headline over the sky, the picture, and what moves it. */
 const hero = (night) => html`<figure class="field" id="act-1"><div class="stage"><div class="masthead">
@@ -304,7 +270,7 @@ export function nightPage(night, others, root, isShared = false) {
   const gate = gateSection(night, acts.gate, `${root}raw/${night.runId}-summary.json`);
   const stops = [{ number: 1, title: 'The night', id: 'act-1' }, { ...acts.theirs, id: 'theirs' }, { ...acts.gate, id: gate.id }, { ...acts.morning, id: 'needs' }];
   const body = html`<main>
-${briefingSection(night)}${hero(night)}<div class="day">
+${briefingSection(night)}${waysSection(night, root)}${hero(night)}<div class="day">
 ${actSection(acts.theirs, 'theirs', theirsPart(night))}${gate.html}${actSection(acts.morning, 'needs', html`${needsPart(night)}${trust}${announcementSection(night, root)}`)}<div class="credits">
 ${blackBox(night, others, root)}<p class="last"><strong>Nothing was merged.</strong></p>
 <p class="next">Next episode: tonight.</p></div>
