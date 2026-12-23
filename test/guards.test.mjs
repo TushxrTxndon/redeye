@@ -197,6 +197,67 @@ test('checks long lines that nearly silence a Python tool quickly', () => {
   assert.ok(performance.now() - started < 1000);
 });
 
+const IGNORE = '# type: ignore[import-not-found, no-redef]';
+const IMPORT = 'from backports.zoneinfo import ZoneInfo, ZoneInfoNotFoundError';
+const reasonsFor = (removed, added) => checkDiff([file('a.py', { removed, added })]);
+const SILENCED = ['a.py: silences a checker'];
+
+test('allows a silencing comment that moves along with its code', () => {
+  for (const [removed, added] of [
+    [[`    ${IGNORE}`, `    ${IMPORT}`], [`    ${IMPORT}  ${IGNORE}`]],
+    [['x = f( a )  #noqa:E501'], ['x = f(a)  # noqa: E501']],
+    [['x = f(  # noqa: E501', '    a, b', ')'], ['x = f(a, b)  # noqa: E501']],
+    [['x = f(', '    a,', ')  # noqa: E501'], ['x = f(a)  # noqa: E501']],
+    [['x = f(a, b)  # noqa: E501'], ['x = f(  # noqa: E501', '    a, b', ')']],
+    [['a = 1  # noqa', 'b = 2  # noqa'], ['a = (1)  # noqa', 'b = (2)  # noqa']],
+    [['x = [1]  # why  # noqa'], ['x = [1,]  # why  # noqa']],
+    [['foo( a ) // NOSONAR'], ['foo(a) // NOSONAR']],
+  ]) {
+    assert.deepEqual(reasonsFor(removed, added), [], added[0]);
+  }
+});
+
+test('refuses a silencing comment that is wider, repeated or on other code than the removed one', () => {
+  const code = 'x = f(a)';
+  for (const [why, removed, added] of [
+    ['other code', [IGNORE, IMPORT], [`import os  ${IGNORE}`]],
+    ['the next statement', [`${code}  ${IGNORE}`, 'y = g()'], [code, `y = g()  ${IGNORE}`]],
+    ['the statement before', ['y = g()', `${code}  ${IGNORE}`], [`y = g()  ${IGNORE}`, code]],
+    ['the statement after a bracket', [code, `)  ${IGNORE}`, 'y = g()'], [`y = g()  ${IGNORE}`]],
+    ['code that only looks alike in one piece', ['import a  # noqa', 'b = 1'], ['import ab  # noqa']],
+    ['twice', [`${code}  # noqa`], [`${code}  # noqa`, `${code}  # noqa`]],
+    ['without its codes', [`${code}  # type: ignore[a]`], [`${code}  # type: ignore`]],
+    ['with one more code', [`${code}  # type: ignore[a]`], [`${code}  # type: ignore[a, b]`]],
+    ['for the whole file', [`${code}  # noqa`], [`${code}  # flake8: noqa`]],
+    ['from one line to the whole file', [`${code}  # type: ignore`], ['# type: ignore', code]],
+    ['no comment', [`${code}  # type: ignore`], [`${code}  type: ignore`]],
+    ['a second silencer', [`${code}  # noqa`], [`${code}  # noqa  # type: ignore`]],
+    ['from the line above, where it means the next line', ['// @ts-ignore', 'foo()'], ['foo() // @ts-ignore']],
+    ['a call', ['pytest.skip("a")'], ['pytest.skip( "a" )']],
+    ['a call with a comment', ['sys.exit(0)  # noqa'], ['sys.exit( 0 )  # noqa']],
+    ['code too long to compare', [`${'x'.repeat(5000)}  # noqa`], [`(${'x'.repeat(5000)})  # noqa`]],
+  ]) {
+    assert.deepEqual(reasonsFor(removed, added), SILENCED, why);
+  }
+});
+
+test('a removed comment excuses none in another file', () => {
+  const files = [
+    file('a.py', { removed: ['x = 1  # noqa'], added: [] }), file('b.py', { removed: ['x = 1'], added: ['x = 1  # noqa'] }),
+  ];
+  assert.deepEqual(checkDiff(files), ['b.py: silences a checker']);
+});
+
+test('compares long lines with a silencing comment quickly', () => {
+  const started = performance.now();
+  for (const part of [' ', '#', '# noqa ', 'a ', 'type: ', '//']) {
+    const long = part.repeat(200_000);
+    assert.deepEqual(reasonsFor([`${long}b  # noqa`, `${long}  # noqa`], [`a a ${long}c  # noqa`]), SILENCED, part);
+    assert.deepEqual(reasonsFor([`x = 1  # noqa ${long}`], [`y = 1  # noqa ${long}`]), SILENCED, part);
+  }
+  assert.ok(performance.now() - started < 3000);
+});
+
 test('refuses every form of a successful exit call', () => {
   const gaps = ['', ' ', '   ', '\t', ' \t '];
   for (const call of ['process.exit', 'sys.exit']) {

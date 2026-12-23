@@ -14,7 +14,7 @@ when a test named here no longer exists.
 | A program that a pull request plants in the checkout is not started | [src/tirion.mjs](../src/tirion.mjs) | [mechanic](../test/mechanic.test.mjs): "a program planted in the checkout is never started" |
 | A repair may not touch tests, unless the config allows it | [src/guards.mjs](../src/guards.mjs) | [guards](../test/guards.test.mjs): "refuses test paths unless allowed" |
 | A repair may not touch CI, lock files, SonarQube's settings or an agent's instructions | [src/guards.mjs](../src/guards.mjs) | [guards](../test/guards.test.mjs): "refuses protected paths even when tests are allowed" |
-| A repair may not silence a checker | [src/guards.mjs](../src/guards.mjs) | [guards](../test/guards.test.mjs): "refuses added lines that silence a checker, not removed ones" |
+| A repair may not silence a checker. A comment that was there may only move along with its code | [src/guards.mjs](../src/guards.mjs) | [guards](../test/guards.test.mjs): "refuses added lines that silence a checker, not removed ones" |
 | A repair may not bring in a secret. Tirion's own scan looks as well | [src/tirion-checks.mjs](../src/tirion-checks.mjs) | [crew](../test/crew.test.mjs): "a secret that the repair brings in is refused, and its patch is not kept" |
 | Undoing the author's work is no repair | [src/guards.mjs](../src/guards.mjs) | [crew](../test/crew.test.mjs): "a repair that only undoes the pull request is refused twice, then a person decides" |
 | A repair that passes its tests once by luck does not count | [src/inspector.mjs](../src/inspector.mjs) | [crew](../test/crew.test.mjs): "a repair that passes only once is refused" |

@@ -114,7 +114,7 @@ const PROTECTED_PATHS = [
 // Python finds a module in the root of the repository before the installed tool of that name.
 const TOOL_MODULE = /^(?:pytest|black|isort|flake8|mypy)\.py$/;
 
-const SILENCERS = [
+const SILENCING_COMMENTS = [
   /nosonar/i,
   /eslint-disable/i,
   /@ts-(?:ignore|nocheck|expect-error)/i,
@@ -129,6 +129,9 @@ const SILENCERS = [
   // mypy reads options only from a comment that starts the line, several of them separated by commas.
   /^\s*#\s*mypy:.*\b(?:ignore|disable)[-_]/i,
   /(?:istanbul|c8) ignore/i,
+];
+
+const SILENCING_CALLS = [
   /\.skip\(/,
   /pytest\.skip|pytest\.mark\.(?:skip|xfail)/,
   // One \s* per stretch of spaces: two around an optional 0 backtrack quadratically.
@@ -171,6 +174,70 @@ function replacesTool({ path, oldPath }) {
   return path !== null && path !== oldPath && TOOL_MODULE.test(normalize(path));
 }
 
+const WORDS = /\w+|[^\w\s]/g;
+// A formatter adds and drops commas and brackets when it splits and joins lines.
+const CODE_WORDS = /\w+|[^\w\s,()[\]{}]/g;
+// Longer code is refused, not compared: the search would take too long.
+const CODE_LIMIT = 1000;
+
+/** The text with one space after each word or sign, so that white space makes no difference but still ends a word. */
+const spaced = (text, words) => (text.match(words) ?? []).map((word) => `${word} `).join('');
+
+/** Splits a line at the start of the comment that silences a checker; null when there is no such comment. */
+function splitSilencer(line) {
+  const found = SILENCING_COMMENTS.map((pattern) => line.search(pattern)).filter((index) => index >= 0);
+  if (found.length === 0) return null;
+  const before = line.slice(0, Math.min(...found));
+  const start = Math.max(...['#', '//', '/*'].map((mark) => before.lastIndexOf(mark)));
+  if (start < 0) return null;
+  return {
+    comment: spaced(line.slice(start), WORDS), code: spaced(line.slice(0, start), CODE_WORDS), alone: !line.slice(0, start).trim(),
+  };
+}
+
+/** The removed code in one piece, and for each silencing comment in it the stretch of code that it stood on. */
+function readRemoved(lines) {
+  const silencers = [];
+  let code = ' ';
+  for (const line of lines) {
+    const silencer = splitSilencer(line);
+    const start = code.length;
+    if (silencer) code += silencer.code;
+    else if (!/^\s*(?:#|\/\/)/.test(line)) code += spaced(line, CODE_WORDS);
+    if (silencer) {
+      // After a mere bracket it belongs to the code before, alone on its line to the code that follows.
+      const afterBracket = !silencer.alone && silencer.code === '';
+      silencers.push({ ...silencer, start: afterBracket ? start - 1 : start, end: code.length });
+    }
+  }
+  return { code, silencers };
+}
+
+/** Whether an added comment is the removed one, still on the code that one stood on. */
+function isMoved(added, removed, removedCode) {
+  if (added.comment !== removed.comment || added.code === '' || added.code.length > CODE_LIMIT) return false;
+  // Alone on its line, a comment of JavaScript means the next line; behind code it would mean another one.
+  if (removed.alone && !removed.comment.startsWith('#')) return false;
+  const wanted = ` ${added.code}`;
+  // Only as much as a match can cover that has a word in common with the removed comment's stretch.
+  const from = Math.max(0, removed.start - wanted.length + 1);
+  const to = Math.max(removed.end, removed.start + 1) + wanted.length - 2;
+  return removedCode.slice(from, to).includes(wanted);
+}
+
+/** A comment that was there before is no new silencer. Each removed one excuses one added one, and in doubt none. */
+function silencesChecker({ added, removed }) {
+  if (added.some((line) => matches(SILENCING_CALLS, line))) return true;
+  const silencing = added.filter((line) => matches(SILENCING_COMMENTS, line));
+  if (silencing.length === 0) return false;
+  const { code, silencers } = readRemoved(removed);
+  return silencing.map(splitSilencer).some((silencer) => {
+    const index = silencer ? silencers.findIndex((old) => isMoved(silencer, old, code)) : -1;
+    if (index >= 0) silencers.splice(index, 1);
+    return index < 0;
+  });
+}
+
 function checkFile(file, allowTests) {
   const name = file.path ?? file.oldPath;
   const reasons = [file.path, file.oldPath]
@@ -180,7 +247,7 @@ function checkFile(file, allowTests) {
   if (file.binary) reasons.push(`${name}: binary file`);
   if (file.mode === '120000') reasons.push(`${name}: symlink`);
   if (file.path === null) reasons.push(`${name}: deleted file`);
-  if (file.added.some((line) => matches(SILENCERS, line))) reasons.push(`${name}: silences a checker`);
+  if (silencesChecker(file)) reasons.push(`${name}: silences a checker`);
   if (file.added.some(hasCredential)) reasons.push(`${name}: looks like a credential`);
   return reasons;
 }
