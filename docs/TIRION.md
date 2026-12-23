@@ -24,8 +24,9 @@ On 23 December 2026 SonarQube's public record of `main` listed no finding that s
 - **A drill that it could not prove.** Tirion's sandbox blocks the process list of Windows, so it could not finish its own crash drill.
   It called the drill "not proven" instead of weakening a check. Run outside the sandbox, all 17 kills passed.
 - **A gap in our own guards.** While it built the lint recipe, Tirion pointed out that a repair could write `# fmt: off` and turn the
-  formatter green without repairing anything. The guards did not refuse that during the night of 23 December. The repair
-  is in [pull request 10](https://github.com/TushxrTxndon/redeye/pull/10). It waited for the night to end, because the guards ran in it.
+  formatter green without repairing anything. The guards did not refuse that during the night of 23 December. They do
+  since [pull request 10](https://github.com/TushxrTxndon/redeye/pull/10), merged after it. All repairs that landed that night also
+  pass the stricter guards.
 
 ## Sessions
 
