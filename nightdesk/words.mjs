@@ -57,7 +57,14 @@ const brokenWords = (names, one, several) => (names.length === 1 ? `${one}: ${na
 
 /** What was red when the pull request came in, as one sentence, or '' when the record names nothing. */
 export function brokenOf({ failures, failedChecks }) {
-  const [tests, checks] = [listOf(failures).map((test) => clip(String(test).split(' > ').at(-1), 80)), listOf(failedChecks).map((name) => clip(name, 80))];
-  if (tests.length > 0) return sentence(brokenWords(tests, 'The test that failed', `${tests.length} tests failed`));
+  const [lint, failed] = [true, false].map((isLint) => listOf(failures).map(String).filter((name) => name.startsWith('lint.') === isLint));
+  const tests = failed.map((test) => clip(test.split(' > ').at(-1), 80));
+  const findings = lint.map((name) => clip(name.slice('lint.'.length).replace(' > ', ' in '), 100));
+  const told = [
+    tests.length > 0 && sentence(brokenWords(tests, 'The test that failed', `${tests.length} tests failed`)),
+    findings.length > 0 && sentence(brokenWords(findings, 'What a linter found', `Linters found ${findings.length} faults`)),
+  ].filter(Boolean);
+  if (told.length > 0) return told.join(' ');
+  const checks = listOf(failedChecks).map((name) => clip(name, 80));
   return checks.length > 0 ? sentence(brokenWords(checks, 'The check that was red', `${checks.length} checks were red`)) : '';
 }

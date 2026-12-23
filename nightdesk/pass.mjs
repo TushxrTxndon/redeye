@@ -11,7 +11,8 @@ function gateWords({ gate }) {
   return html`SonarQube <strong data-word="${tone}">${gate === 'failed' ? 'refused' : gate}</strong>`;
 }
 
-function restOf({ rest, isCut }, fix, summary) {
+/** The way to the lines of a patch that are not shown. */
+export function restOf({ rest, isCut }, fix, summary) {
   if (rest === 0 && !isCut) return false;
   // The record keeps only the start of a long patch, so there the number of lines is not known.
   const lines = isCut ? 'The rest of the change' : count(rest, 'more line');
@@ -35,42 +36,40 @@ const known = (value, show) => (value === null ? 'not recorded' : show(value));
 
 const tableOf = (rows) => html`<dl>${rows.map(([name, value]) => html`<div><dt>${name}</dt><dd>${value}</dd></div>\n`)}</dl>`;
 const mainNumbers = ({ ticket, failures }) => [
-  ['Kind', known(kindName(failures), String)], ['Gate', gateWords(ticket)], ['Lines changed', known(ticket.lines, String)],
+  ['Kind', known(kindName(failures), String)], ['Lines changed', known(ticket.lines, String)], ['Gate', gateWords(ticket)],
 ];
 const otherNumbers = ({ ticket }) => [
   ['Repair time', known(ticket.seconds, (seconds) => span(seconds * 1000))],
   ['Attempts', String(ticket.attempts)],
 ];
 
-function stubOf({ pr, fix }, numbers) {
-  return html`<div class="stub">${tableOf(numbers)}
+function stubOf(flight) {
+  const { pr, fix } = flight;
+  return html`<div class="stub">${tableOf(mainNumbers(flight))}
 ${fix?.url ? html`<a class="button" href="${fix.url}" aria-label="Review the fix for ${pr.text}">Review the fix</a>` : html`<p class="dim">Not published, so there is no fix PR to review.</p>`}</div>`;
 }
 
 const byLine = ({ author, status }) => html`<p class="by">By ${author}. ${status}.</p>\n`;
 
-/** What a ticket tells below its headline: the change, the test runs, and how all of it is known. */
-const storyOf = (flight, summary) => html`${changeOf(flight, summary)}
+/** What a ticket tells once it is opened: what was broken, the change, the test runs, and how all of it is known. */
+const insideOf = (flight, summary) => html`${byLine(flight)}<p class="broken">${flight.ticket.broken}</p>
+<div class="numbers">${tableOf(otherNumbers(flight))}</div>
+${changeOf(flight, summary)}
 ${stamps(flight.runs)}
 ${flight.repairs.filter(({ refused }) => refused).map(refusedLine)}<p>${flight.action?.line}</p>
 <div class="looks">${checksOf(flight)}${innerCard(flight)}</div>`;
 
 /**
  * The boarding pass of a repaired flight: the ticket, and the stub with the one button. `summary` is the address of the raw
- * record. A slim one keeps the change and everything after it folded, and leaves nothing out.
+ * record. The change and everything after it is folded, so that a full night stays short.
  */
-export function passOf(flight, summary, isSlim) {
-  const { anchor, pr, title, ticket } = flight;
-  const broken = html`<p class="broken">${ticket.broken}</p>\n`;
-  const body = isSlim
-    ? html`${broken}<details class="rest"><summary>The rest of the ticket<span class="hidden">, ${pr.text}</span></summary>
-${byLine(flight)}<div class="numbers">${tableOf(otherNumbers(flight))}</div>
-${storyOf(flight, summary)}</details>`
-    : html`${byLine(flight)}${broken}${storyOf(flight, summary)}`;
-  return html`<article class="${isSlim ? 'pass slim' : 'pass'}" id="${anchor}" aria-labelledby="${anchor}-title">
+export function passOf(flight, summary) {
+  const { anchor, pr, title } = flight;
+  return html`<article class="pass" id="${anchor}" aria-labelledby="${anchor}-title">
 <div class="ticket"><h3 id="${anchor}-title"><span class="number">${link(pr)}</span> ${title}</h3>
-${body}</div>
-${stubOf(flight, isSlim ? mainNumbers(flight) : [...mainNumbers(flight), ...otherNumbers(flight)])}
+<details class="rest"><summary>The whole ticket<span class="hidden">, ${pr.text}</span></summary>
+${insideOf(flight, summary)}</details></div>
+${stubOf(flight)}
 </article>
 `;
 }

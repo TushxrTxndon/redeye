@@ -4,6 +4,8 @@ import { isPowerOut } from './places.mjs';
 import { boardAt, boardNote, clock, flip, heldBy, lengthOf, onBoard } from './replay.mjs';
 
 const FLIP_MS = 500;
+// Paper gets the folds of the first level. The black box and the folds within a fold stay as the reader left them: they fill dozens of sheets.
+const PRINTED = 'details:not(.black-box, details details)';
 // A tab that was in the background goes on where it was, not where it would have been.
 const LONGEST_FRAME_MS = 250;
 
@@ -130,10 +132,11 @@ export function startPlayer(document, window) {
     if (!playing) announce();
   }
 
-  /** A link to a flight leads to its card or its ticket, which is of little use while it, or the list around it, is folded. */
+  /** A link leads to a card, a ticket or a section, which is of little use while it, or a part around it, is folded. */
   function unfold() {
     const target = find((window.location?.hash ?? '').slice(1));
-    const folded = target?.tagName === 'DETAILS' ? target : target?.querySelector('.rest');
+    const own = target?.tagName === 'DETAILS' ? target : target?.querySelector('.rest');
+    const folded = own ?? target?.parentElement?.closest('details');
     if (!folded) return;
     for (let details = folded; details; details = details.parentElement?.closest('details')) details.open = true;
     target.scrollIntoView();
@@ -154,7 +157,7 @@ export function startPlayer(document, window) {
   slider.addEventListener('change', announce);
   window.addEventListener('hashchange', unfold);
   window.addEventListener('beforeprint', () => {
-    for (const details of document.querySelectorAll('details')) details.open = true;
+    for (const details of document.querySelectorAll(PRINTED)) details.open = true;
   });
 
   if (when) when.textContent = 'The replay is not to scale: quiet stretches are skipped.';

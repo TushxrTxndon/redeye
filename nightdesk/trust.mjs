@@ -1,7 +1,7 @@
 import { newestOf, tellNothing } from '../src/decisions.mjs';
 import { inTheAir } from './moments.mjs';
 import { link, list, section } from './parts.mjs';
-import { clip, count, html, httpsUrl, isRecord, listOf, sentence } from './text.mjs';
+import { capital, clip, count, html, httpsUrl, isRecord, listOf, sentence } from './text.mjs';
 
 const MINUTE_MS = 60_000;
 const CLOSE_MS = 5 * MINUTE_MS;
@@ -21,8 +21,6 @@ export function kindOf(failures) {
 }
 
 export const kindName = (failures) => KINDS.get(kindOf(failures)) ?? null;
-
-const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** All of them, as one says it: the one draft, both drafts, all 9 drafts. */
 function allOf(number, noun) {

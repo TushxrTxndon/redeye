@@ -161,15 +161,13 @@ test('a boarding pass has the change, the numbers of its repairs and one button'
   assert.match(refused, /SonarQube <strong data-word="pass">passed/);
 });
 
-test('the first three tickets are open, the others are slim and lose nothing', (t) => {
+test('every ticket is a small card that loses nothing', () => {
   const passes = sectionOf(crowd, 'repaired').split('<article ').slice(1);
-  assert.deepEqual(passes.map((pass) => pass.includes('<details class="rest">')), [false, false, false, true, true, true, true, true]);
+  assert.ok(passes.every((pass) => pass.includes('<details class="rest">')));
   const [front, folded] = passes[3].split('<details class="rest">');
-  assert.match(front, /PR 423<.*Sort invoices.*The test that failed: sorts by due date\./s);
+  assert.match(front, /PR 423<.*Sort invoices/s);
   assert.doesNotMatch(front, /<pre>|class="runs"/);
-  assert.match(folded, /By sam\. Landed\..*<pre>.*class="runs".*How the repair was checked.*How we know.*class="stub".*SonarQube.*Lines changed.*Review the fix/s);
-  const { page } = pageOf(t, [1, 2, 3].map((number) => ({ id: `a${number}`, number, status: 'landed' })));
-  assert.doesNotMatch(page, /class="rest"/);
+  assert.match(folded, /By sam\. Landed\..*The test that failed: sorts by due date\..*<pre>.*class="runs".*How the repair was checked.*How we know.*class="stub".*Lines changed.*SonarQube.*Review the fix/s);
 });
 
 test('a crowded board shows the ten that changed last, and the whole one is below it', (t) => {
@@ -233,7 +231,8 @@ test('a pass without numbers, patch or fix PR says so', (t) => {
 
 test('flights that are not at fault stand together under their cause', () => {
   const groups = crowd.split('<section class="stop"').slice(1).map((part) => part.split('</section>')[0]);
-  assert.deepEqual(groups.map((part) => part.match(/<details class="card" id=/g).length), [17, 5, 2, 3]);
+  assert.deepEqual(groups.map((part) => part.match(/<li><a href="#flight-/g).length), [17, 5, 2, 3]);
+  assert.equal(sectionOf(crowd, 'flights').match(/<details class="card" id=/g).length, 27, 'their cards are in the black box');
   assert.match(groups[0], /GitHub said:.*&#39;3\.8&#39;/s);
   assert.match(groups[1], /The record has no cause/);
 });

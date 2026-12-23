@@ -14,8 +14,12 @@ function copy(from, to) {
   copyFileSync(from, to);
 }
 
-/** A finished watch is the night itself; a `once` after it was only a look at a few pull requests. */
-const frontOf = (nights) => nights.find(({ isWatch }) => isWatch) ?? nights[0];
+/** The longest finished watch is the night itself. A shorter one, or a `once`, was only a look at a few pull requests. An open night comes last. */
+function frontOf(nights) {
+  const finished = nights.filter(({ duration }) => duration !== null);
+  const [longest] = finished.filter(({ isWatch }) => isWatch).toSorted((a, b) => b.duration - a.duration);
+  return longest ?? finished[0] ?? nights[0];
+}
 
 /** Builds the site from what is in `runs`, and nothing else, so the same nights give the same bytes. */
 export function buildSite({ runs, out, warn }) {

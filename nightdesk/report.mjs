@@ -1,6 +1,6 @@
 import { decide, explainRefusal, handoverOf, isTrueOf, needsYou, newestOf, plainly, refusalOf, tellNothing } from '../src/decisions.mjs';
 import { repairChecks } from './checks.mjs';
-import { readPatch } from './diff.mjs';
+import { readPatch, shortPatch } from './diff.mjs';
 import { fieldText, signsOf } from './field.mjs';
 import { headlineFor } from './headline.mjs';
 import { tellMoments } from './moments.mjs';
@@ -52,7 +52,7 @@ function refusedPatch(repair) {
   const told = tellReasons(repair.reasons);
   const { tried, rule } = explainRefusal({ ...repair, reasons: told.reasons });
   return {
-    lines: patch ? readPatch(patch) : [], note: patchNote(patch, reasons, repair.files), reasons, told, tried: tried && sentence(`Tried ${tried}`),
+    lines: patch ? readPatch(patch) : [], short: patch ? { ...shortPatch(patch), isCut: patch.length >= PATCH_KEPT } : null, note: patchNote(patch, reasons, repair.files), reasons, told, tried: tried && sentence(`Tried ${tried}`),
     rule: sentence(rule), by: clip(repair.refusedBy, 40),
   };
 }
@@ -305,6 +305,13 @@ function announcementOf({ transcript, recording, events, shift }, decision, page
   return { by, lines, recording, headline: by === 'model' && isTrueOf(headline, decision.counts) ? headline : '', isRefused: false };
 }
 
+/** How long a finished shift was, or null for one that has no end. Without a start its length is not known and counts as none. */
+function durationOf({ startedAt, finishedAt }) {
+  const [start, end] = [startedAt, finishedAt].map((time) => Date.parse(time));
+  if (Number.isNaN(end)) return null;
+  return Number.isNaN(start) ? 0 : end - start;
+}
+
 function quietOf(moments) {
   const quiet = moments.filter((moment) => moment.quiet);
   return { stretches: quiet.length, time: span(quiet.reduce((sum, { gap }) => sum + gap, 0)) };
@@ -335,7 +342,8 @@ export function describeNight(night) {
     runId, sample, hasLog, moments, flights, names, announcement, check: night.check,
     recording: announcement.recording,
     seconds: night.seconds,
-    isWatch: shift.command === 'watch' && Number.isFinite(Date.parse(shift.finishedAt)),
+    isWatch: shift.command === 'watch',
+    duration: durationOf(shift),
     headline, subline: underHeadline(headline, counts, questions),
     counts, signs, stops, undecided, earlier, questions, reviews,
     fieldText: fieldText({ flights, counts, signs, reviews: reviews.length }),

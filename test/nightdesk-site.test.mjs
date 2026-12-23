@@ -54,7 +54,8 @@ test('recorded: the front page tells the ground stop, who needs a person and the
   assert.match(page, /<h1>27&nbsp;red pull requests\. 22&nbsp;were never at fault\.<\/h1>/);
   assert.match(page, /Ground stop.*22 flights/s);
   assert.match(sectionOf(page, 'stop'), /GitHub said:.*&#39;3\.8&#39; with architecture.*Fix it once\. Nobody needs to touch these 22\./s);
-  assert.equal(sectionOf(page, 'stop').match(/<details class="card" id="flight-/g).length, 22);
+  assert.equal(sectionOf(page, 'stop').match(/<li><a href="#flight-/g).length, 22);
+  assert.equal(sectionOf(page, 'flights').match(/<details class="card" id="flight-/g).length, 22);
   assert.equal(page.match(/data-needs=/g).length, 5);
   assert.doesNotMatch(page, /stable failure|did not fail on the base|checks are red on/);
   assert.match(page, /<time datetime="2026-12-22T19:58:06\.493Z">23 December 2026, 01:28 to 01:37 IST<\/time>/);
@@ -120,13 +121,13 @@ test('see it opens the refused patch beside the rule that stopped it, as text', 
   assert.match(needsOf({ patch: `+${'x'.repeat(5999)}` }), /Only the first 6000 characters/);
 });
 
-/** What a reader sees before opening anything: the page without its folded parts and without the data of the replay. */
+/** What a reader sees after opening the questions and the black box: the page without its other folded parts and the data of the replay. */
 function unfolded(page) {
-  let depth = 0;
-  return page.replace(/<script type="application\/json".*?<\/script>/s, '').split(/(?=<details)|(?<=<\/details>)/).filter((part) => {
-    const isOpen = depth === 0 && !part.startsWith('<details');
-    depth += Number(part.startsWith('<details')) - Number(part.endsWith('</details>'));
-    return isOpen;
+  const folds = [];
+  return page.replace(/<script type="application\/json".*?<\/script>/s, '').split(/(<details[^>]*>|<\/details>)/).filter((part) => {
+    if (part.startsWith('<details')) folds.push(!/class="(?:cases|black-box)"/.test(part));
+    if (part === '</details>') folds.pop();
+    return !folds.includes(true);
   }).join('');
 }
 
@@ -217,7 +218,7 @@ test('the same nights give the same bytes', () => {
 test('the sections come in the order a reader needs them', () => {
   const page = read(site, 'index.html');
   const ids = [...page.matchAll(/<h2 id="([a-z]+)"/g)].map(([, id]) => id);
-  assert.deepEqual(ids.filter((id) => id !== 'records'), ['trust', 'needs', 'replay', 'repaired', 'theirs', 'wrong', 'handover', 'record', 'nights']);
+  assert.deepEqual(ids.filter((id) => id !== 'records'), ['trust', 'needs', 'story', 'repaired', 'theirs', 'handover', 'replay', 'wrong', 'flights', 'record', 'nights']);
   assert.deepEqual([...page.matchAll(/data-needs="(\w+)"/g)].map(([, label]) => label), ['Decide', 'Look', 'Review']);
   const wrong = sectionOf(page, 'wrong');
   assert.equal(Number(/What went wrong: (\d+)</.exec(wrong)[1]), wrong.match(/<li>/g).length);

@@ -12,6 +12,11 @@ not at fault in the holding stack, and those that need a person in front. When R
   `runs/<runId>-review.json`: `{ "by": "…", "at": "2026-12-23T08:00:00Z", "drafts": [{ "number": 32, "verdict": "right", "note": "…" }] }`.
   The verdict is `right`, `wrong` or `unsure`. The page shows verdicts and notes, but not the name. A file with a mistake in it counts as
   no review, and the build says what is wrong.
+- The front page is the longest finished watch. A later, shorter one gets a page of its own.
+- The page is short: at most 900 words before anything is opened, and a test counts them. The proof is in the black box, one folded part
+  with the board, the records, every flight, the log and the files. A link into it opens it. On paper it stays folded unless it was open,
+  and so does everything that is folded within another fold.
+- The story of the night is a flight whose first repair was refused and whose next one was accepted. A night without one has no story.
 - No script or style is inline, and nothing is loaded from another server. Text from a pull request is never more than text.
 - Without JavaScript, on paper and for screen readers the page says the same.
 

@@ -60,7 +60,7 @@ function open({ still = false, hash = '', moments = MOMENTS, more = {} } = {}) {
     getElementById: (id) => ids[id],
     createElement: () => element(),
     querySelector: () => caption,
-    querySelectorAll: (selector) => ({ details, '[data-flight]': [row], '[data-crop]': [field.svg] })[selector],
+    querySelectorAll: (selector) => ({ 'details:not(.black-box, details details)': details, '[data-flight]': [row], '[data-crop]': [field.svg] })[selector],
   };
   const window = Object.assign(element(), {
     location: { hash },
@@ -330,7 +330,15 @@ test('without the clipboard the command is selected instead', async () => {
   }
 });
 
-test('printing unfolds the cards', () => {
+test('a link into a folded part opens every fold around it', () => {
+  const box = element();
+  const cases = Object.assign(element(), { parentElement: { closest: () => box } });
+  const section = Object.assign(element(), { tagName: 'H2', parentElement: { closest: () => cases } });
+  open({ hash: '#wrong', more: { wrong: section } });
+  assert.deepEqual([cases.open, box.open, section.isInView], [true, true, true]);
+});
+
+test('printing unfolds the first level, but not the black box', () => {
   const page = open();
   page.window.fire('beforeprint');
   assert.ok(page.details.every(({ open: isOpen }) => isOpen));

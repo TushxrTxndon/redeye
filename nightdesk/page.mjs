@@ -2,9 +2,10 @@ import { boardSection, controls } from './board.mjs';
 import { card, innerCard, refusalBox } from './card.mjs';
 import { drawField } from './field.mjs';
 import { unbroken } from './headline.mjs';
-import { findingList, link, list, section } from './parts.mjs';
+import { findingList, flightLinks, link, list, section } from './parts.mjs';
 import { passOf } from './pass.mjs';
 import { playTime } from './replay.mjs';
+import { storySection } from './story.mjs';
 import { clip, count, html, sentence } from './text.mjs';
 import { trustSection } from './trust.mjs';
 
@@ -66,39 +67,28 @@ ${said && html`<p>${said}</p>\n`}${findingList(action.findings)}${also.length > 
 
 // The kinds are words of nightdesk/questions.mjs, never of a pull request.
 const questionItem = ({ kind, title, text, flights }) => html`<li data-kind="${kind}"><div class="question"><h3>${title}</h3>
-<p class="dim">${count(flights.length, 'PR')}</p>
 <p>${text}</p></div>
-<ul class="needs">${flights.map(caseItem)}</ul></li>
+<div class="asked">${flightLinks(flights.map(({ flight }) => flight))}
+<details class="cases"><summary>Show the ${flights.length === 1 ? 'pull request' : `${flights.length} pull requests`}</summary>
+<ul class="needs">${flights.map(caseItem)}</ul></details></div></li>
 `;
-
-const reviewItem = ({ pr, fix, anchor }) => html`<span data-needs="Review"><a href="#${anchor}">${pr.text}</a>${fix && html` (${link(fix)})`}</span>`;
 
 function needsSection({ questions, reviews, earlier }) {
   const title = questions.length > 0 ? `Needs you: ${count(questions.length, 'question')}` : 'Needs you';
-  const drafts = reviews.length > 0 && html`<p class="drafts"><strong class="label">Review</strong> ${reviews.length === 1 ? 'One repair is' : `${reviews.length} repairs are`} waiting as a draft for your eyes: ${reviews.map((flight, index) => html`${index > 0 && html`, `}${reviewItem(flight)}`)}.</p>\n`;
+  const drafts = reviews.length > 0 && html`<div class="drafts"><p><strong class="label">Review</strong> ${reviews.length === 1 ? 'One repair waits as a draft:' : `${reviews.length} repairs wait as drafts:`}</p>
+${flightLinks(reviews, 'Review')}</div>\n`;
   const none = reviews.length === 0 && html`<p>Nothing needs you. Finish the coffee first.</p>`;
-  const before = earlier.length > 0 && html`<h3>Earlier flights of pull requests that flew again</h3>\n${earlier.map(card)}`;
+  const before = earlier.length > 0 && html`<details class="earlier"><summary>Earlier flights of pull requests that flew again: ${earlier.length}</summary>
+${earlier.map(card)}</details>`;
   return section('needs', title, html`${questions.length > 0 ? html`<ol class="questions" id="questions">${questions.map(questionItem)}</ol>` : none}
 ${drafts}${before}`, true);
 }
 
-const OPEN_PASSES = 3; // the others are slim, so that a full night stays short
-
-function repairedSection({ flights, runId }, root) {
-  const passes = flights.filter(({ place }) => place === 'gate')
-    .map((flight, index) => passOf(flight, `${root}raw/${runId}-summary.json`, index >= OPEN_PASSES));
+function repairedSection({ flights }, summary) {
+  const passes = flights.filter(({ place }) => place === 'gate').map((flight) => passOf(flight, summary));
   const none = html`<p>No repair reached a gate during this night.</p>`;
-  const slim = passes.length > OPEN_PASSES && html`<div class="more-passes">${passes.slice(OPEN_PASSES)}</div>`;
-  return section('repaired', 'Repaired while you slept', passes.length > 0 ? html`${passes.slice(0, OPEN_PASSES)}${slim}` : none, true);
+  return section('repaired', 'Repaired while you slept', passes.length > 0 ? html`<div class="passes">${passes}</div>` : none, true);
 }
-
-const MOST_LISTED = 3;
-
-/** The flights of a group. A long list is folded, and a link to a flight in it opens it. */
-const flightList = (flights) => (flights.length > MOST_LISTED
-  ? html`<details class="held"><summary>The ${count(flights.length, 'flight')}: ${flights[0].pr.text} to ${flights.at(-1).pr.text}</summary>
-<div class="flights">${flights.map(card)}</div></details>`
-  : html`<div class="flights">${flights.map(card)}</div>`);
 
 function stopBlock({ cause, noun, names, size, branch, flights }, index) {
   const id = index === 0 ? 'stop' : `stop-${index + 1}`;
@@ -106,22 +96,22 @@ function stopBlock({ cause, noun, names, size, branch, flights }, index) {
   const reason = cause
     ? html`<p>GitHub said:</p>\n<blockquote><p>${cause}</p></blockquote>`
     : html`<p>The same ${noun}s were red on ${branch}: ${names.slice(0, 5).join(', ')}${more}. The record has no cause.</p>`;
-  const [who, may] = size === 1 ? ['this one', 'It may go on its way'] : [`these ${size}`, 'They may go on their way'];
   return html`<section class="stop" aria-labelledby="${id}"><h3 id="${id}">Ground stop: ${count(size, 'flight')}</h3>
 ${reason}
-<p><strong>Fix it once. Nobody needs to touch ${who}.</strong> No fault found. ${may}; ${branch} may not. <span class="dim">It was so on ${branch} during the night. Redeye has not looked again since.</span></p>
-${flightList(flights)}</section>
+<p><strong>Fix it once. Nobody needs to touch ${size === 1 ? 'this one' : `these ${size}`}.</strong></p>
+${flightLinks(flights)}</section>
 `;
 }
 
 const undecidedBlock = ({ label, line, flights }) => html`<section class="stop" data-label="${label}"><h3>${label === 'Watch' ? 'Turbulence' : label}: ${count(flights.length, 'flight')}</h3>
 <p>${line}${label === 'Watch' && html` Nobody is cleared and nobody is blamed.`}</p>
-${flightList(flights)}</section>
+${flightLinks(flights)}</section>
 `;
 
 function theirsSection({ stops, undecided }) {
   const none = stops.length + undecided.length === 0 && html`<p>No flight was held for a fault that is not its own.</p>`;
-  return section('theirs', 'Not their fault', html`${none}${stops.map((stop, index) => stopBlock(stop, index))}${undecided.map(undecidedBlock)}`, true);
+  const since = stops.length > 0 && html`<p class="dim">It was so on ${stops[0].branch} during the night. Redeye has not looked again since.</p>\n`;
+  return section('theirs', 'Not their fault', html`${none}${stops.map((stop, index) => stopBlock(stop, index))}${since}${undecided.map(undecidedBlock)}`, true);
 }
 
 function wrongSection({ troubles, kills }) {
@@ -129,6 +119,15 @@ function wrongSection({ troubles, kills }) {
   const items = troubles.map(({ mark, anchor, text, findings }) =>
     html`<strong>${anchor ? html`<a href="#${anchor}">${mark}</a>` : mark}</strong>: ${text}${findingList(findings)}`);
   return section('wrong', html`What went wrong: ${items.length}`, html`${kills && html`<p class="planned"><strong>Not all of it was bad luck.</strong> ${kills}</p>\n`}${items.length > 0 ? list(items) : none}`);
+}
+
+const elsewhere = ({ anchor, pr, title, status }) => html`<p><a href="#${anchor}">${pr.text}: ${title}</a> <span class="outcome">${status}</span></p>\n`;
+
+/** All flights in the order of the board. One that has a ticket or a question of its own is told there. */
+function flightsSection({ flights, stops, undecided }) {
+  const here = new Set([...stops, ...undecided].flatMap((group) => group.flights));
+  const items = flights.map((flight) => (here.has(flight) ? card(flight) : elsewhere(flight)));
+  return section('flights', 'Every flight', items.length > 0 ? html`<div class="flights">${items}</div>` : html`<p>There was none.</p>`);
 }
 
 const recordItem = ({ value, title, text, flight }) => html`<li><strong class="value">${value}</strong><div><h3>${title}: <a href="#${flight.anchor}">${flight.pr.text}</a></h3><p>${text}</p></div></li>\n`;
@@ -180,13 +179,20 @@ function recordSection({ runId, hasLog, hasTrace, hasDiary, check }, root) {
   ].filter(Boolean);
   return section('record', 'How to check it all', html`${checkLine(check)}
 ${list(files)}
-<p>Each flight above opens to everything that the record holds about it.</p>`);
+<p>Each flight on this page opens to everything that the record holds about it.</p>`);
 }
 
 function nightsSection(others, root) {
   const nights = others.map((night) => html`<a href="${root}nights/${night.runId}.html">${night.time.day}, ${night.runId}</a>: ${night.headline}`);
   return section('nights', 'Other nights', nights.length > 0 ? list(nights) : html`<p>There is no other night yet.</p>`);
 }
+
+/** Everything that proves the rest of the page, in one fold. A link into it opens it, in most browsers without the script too. */
+const blackBox = (night, others, root) => html`<details class="black-box" id="black-box"><summary><h2>The black box</h2>
+<span class="dim">The board, the records, what went wrong, every flight, the log, the files and other nights.</span></summary>
+${boardSection(night)}${recordsSection(night)}${wrongSection(night)}${flightsSection(night)}${recordSection(night, root)}${nightsSection(others, root)}</details>
+<p class="on-paper">The black box is folded on paper. Open it on the page before printing to have it here.</p>
+`;
 
 function aboutText({ signs, repo, time }) {
   const numbers = signs.map(({ name, main, extra }) => `${name}: ${main}${extra && ` ${extra}`}.`);
@@ -200,10 +206,12 @@ const hasScript = ({ moments, recording, questions }) =>
 /** The page of one night. `night` and `others` come from `describeNight`. */
 export function nightPage(night, others, root) {
   const trust = trustSection(night.trust);
+  const summary = `${root}raw/${night.runId}-summary.json`;
   const body = html`<a class="skip" href="#${trust ? 'trust' : 'needs'}">Skip the picture</a>
 <main>
 ${hero(night)}<div class="day">
-${trust}${needsSection(night)}${boardSection(night)}${repairedSection(night, root)}${theirsSection(night)}${wrongSection(night)}${recordsSection(night)}${announcementSection(night, root)}${recordSection(night, root)}${nightsSection(others, root)}<p class="last"><strong>Nothing was merged.</strong> Redeye has no code that merges or approves. That part is yours.</p>
+${trust}${needsSection(night)}${storySection(night.flights, summary)}${repairedSection(night, summary)}<div class="pair">${theirsSection(night)}${announcementSection(night, root)}</div>
+${blackBox(night, others, root)}<p class="last"><strong>Nothing was merged.</strong> Redeye has no code that merges or approves. That part is yours.</p>
 </div></main>`;
   return frame({
     title: `${night.headline} Redeye, ${night.repo}, ${night.time.day}`, headline: night.headline, about: aboutText(night), root,

@@ -18,6 +18,7 @@ export function clip(text, max = 300) {
 export const count = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`;
 /** With a full stop, unless it ends in one already or in a quotation that does. */
 export const sentence = (text) => (text === '' || /[.!?…]"?$/.test(text) ? text : `${text}.`);
+export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 export const listOf = (value) => (Array.isArray(value) ? value : []);
 export const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
