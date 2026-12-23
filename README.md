@@ -147,7 +147,7 @@ If Redeye dies at night, `npm run night` starts it again, and it goes on after t
 
 ## How it was built
 
-Tirion wrote 43 commits, which hold 78% of the lines of code and tests that were added up to 23 December 2026. 30 of them name the
+Tirion wrote 47 commits, which hold 80% of the lines of code and tests that were added up to 23 December 2026. 34 of them name the
 Tirion session that wrote them: `git log --grep Tirion-Session`. Claude Code planned, wrote the work orders, reviewed, tested and
 committed. SonarQube Cloud checks every pull request and every push to `main`. What it refused, and
 how Tirion repaired it, is in [docs/TIRION.md](docs/TIRION.md). What we would tell the makers of the three tools is in

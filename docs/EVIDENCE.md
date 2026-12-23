@@ -24,7 +24,7 @@ Each claim, and what you can open now to check it. New here? Start with [JUDGES.
 
 ## How it was built
 
-- Tirion wrote 43 commits. Of the lines of code and tests that were added up to 23 December 2026 they hold 78%. 30 of them name the
+- Tirion wrote 47 commits. Of the lines of code and tests that were added up to 23 December 2026 they hold 80%. 34 of them name the
   Tirion session. The model was Claude Opus 5.6, except in b5d4a3f, which names claude-sonnet-5-6.
 - Claude Code planned, wrote the work orders, reviewed, tested and committed. Nearly all commits that do not name Tirion name Claude as co-author.
 - Codex was used as well.
