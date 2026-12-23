@@ -49,6 +49,8 @@ In the report every pull request is a plane. **Asleep:** not at fault. **Smiling
 
 ## For judges
 
+**[Run it yourself](#run-it-yourself-from-a-click-to-a-whole-night)**: five levels, and the first three need no key.
+
 | Judged on | Strongest fact | Proof |
 | --- | --- | --- |
 | Tirion and SonarQube, 25 | Tirion wrote about 90% of the added lines of code and tests. SonarQube refused three of our own pull requests, and Tirion repaired each cause | [What was refused, and every session](docs/TIRION.md), [pull request 1](https://github.com/TushxrTxndon/redeye/pull/1) |
@@ -256,6 +258,19 @@ To check it: [the summary](runs/20261222-224152-402f-summary.json), [the log](ru
 
 <img src="docs/art/act-4.svg" width="100%" alt="">
 
+## Sent to real projects
+
+In three of them the main branch itself was red, the question that Redeye asks; the fourth is a gap in Omega that pulling the plug showed us.
+
+| Project | What was broken | Our change | State |
+| --- | --- | --- | --- |
+| [vllm-omni](https://github.com/vllm-project/vllm-omni/pull/12926) | A type error in a test file on `main` turned other people's pull requests red, for example [#12870](https://github.com/vllm-project/vllm-omni/pull/12870) | +6 -3, written by Tirion. We did not run pytest on it | open |
+| [mikrotik-mcp](https://github.com/mikrotik-mcp/mikrotik-mcp/pull/51) | Lint and type check were red on `master` because of one type | +1 -1 | open |
+| [brozzler](https://github.com/internetarchive/brozzler/pull/507) | The formatting check was red on `master` because of one empty line | +0 -1 | open |
+| [Omega](https://github.com/future-agi/omega/pull/843) | A kill at the wrong moment leaves a lock without an owner: [issue 842](https://github.com/future-agi/omega/issues/842), [the gap](docs/OMEGA.md#a-gap-we-found-in-omega-190) | +188 -18, with 6 new tests. 4 of them fail on the old code | open |
+
+Sent by us and not by Redeye. On 23 December 2026 all four are open and wait for their maintainers.
+
 ## How the three tools work together
 
 ```mermaid
@@ -312,29 +327,41 @@ A bad moment to be killed is [right after GitHub accepted a draft](docs/OMEGA.md
 
 <img src="docs/art/act-3.svg" width="100%" alt="">
 
-## Try it
+## Run it yourself, from a click to a whole night
 
-| Do this | You need | What you see |
-| --- | --- | --- |
-| [Take the tour](https://tushxrtxndon.github.io/redeye/#tour) | A browser | Akane, the night controller, shows you the real night in five stops. Click her eyes, and it is night again |
-| `npm run drill` | Git and Node 22.18 | Redeye is killed in the middle of a repair, starts again and finishes. Then come five checks, for example: did a finished step run twice? |
-| `npm run whose -- owner/repo` | Git and Node 22.18 | Whose fault the red pull requests of any public repository are |
+| Level | What you do | Keys | Time | What you see |
+| --- | --- | --- | --- | --- |
+| 1 | [Take the tour](https://tushxrtxndon.github.io/redeye/#tour) in your browser | None | 90 seconds | The real night in five stops, shown by Akane, the night controller |
+| 2 | [Pull the plug](#pull-the-plug-yourself) | None | 43 seconds here, plus the clone | Redeye is killed in the middle of a repair, starts again and finishes |
+| 3 | [Ask whose fault it is](#try-it-on-your-own-repository) | None | One command | Whose fault the red pull requests of any public repository are |
+| 4 | [Send the real crew](#the-real-crew-on-one-pull-request) to one of our pull requests | Your GitHub and Tirion sign-ins | Minutes, after building an image | A real repair attempt, its report and its log. Nothing is published |
+| 5 | [Run a whole night](#a-whole-night-on-your-own-repository) on your repository | The same. A SonarQube token if your project is private | 6.5 hours, or as you set it | The morning report about your own pull requests |
+
+Levels 2 to 5 need git and Node 22.18 or later. In PowerShell, write `npm.cmd` if `npm` is refused.
 
 ### Pull the plug yourself
 
-No account and no key. In PowerShell, write `npm.cmd` if `npm` is refused.
+Level 2. The install took 11 seconds here, the drill 32.
 
     git clone https://github.com/TushxrTxndon/redeye.git
     cd redeye
     npm ci --ignore-scripts
     npm run drill
 
-The kill, Omega, git and the tests of a tiny sample repository are real; GitHub, SonarQube and Tirion are stand-ins.
+At the end come five lines that start with `pass`, and this result:
+
+    Passed: Redeye was killed 1 time and carried on every time without repeating finished work.
+
+**Real:** the kill, Omega, git and the tests of a tiny sample repository. **Stand-ins:** GitHub, SonarQube and Tirion.
 `npm run drill -- --every-step` kills it once at each of the 19 steps that its flight takes ([more](drill/README.md)).
 
 ### Try it on your own repository
 
-`npm run whose -- owner/repo` works in a clone, without a key or a setup ([more](whose/README.md)). It prints, for example:
+Level 3, for any public repository. It works in a clone, without a key or a setup ([more](whose/README.md)):
+
+    npm run whose -- owner/repo
+
+Without a key GitHub allows 60 requests an hour, and one run sends at most 40. It prints, for example:
 
     Not their fault, 1. main fails in the same way: repair it there, once.
       PR 44  Update the readme
@@ -344,8 +371,30 @@ The kill, Omega, git and the tests of a tiny sample repository are real; GitHub,
       PR 41  Fix the parser for dates without a year
              lint. Also red on main: build (3.8), build (3.9)
 
+### The real crew on one pull request
+
+Level 4. Redeye takes [pull request 56](https://github.com/TushxrTxndon/arrow-mirror/pull/56), whose code cannot be parsed, and nothing is a stand-in.
+You need `gh` signed in, Docker running, and Tirion installed and signed in, all with your own accounts.
+
+Start in the root of the clone, after the `npm ci` of level 2. On Linux, add `--build-arg UID=$(id -u)` to the first command.
+
+    docker build -f recipes/arrow/Dockerfile -t redeye-arrow-checks recipes
+    cd targets/arrow-again
+    node ../../src/index.mjs doctor
+    node ../../src/index.mjs once --pr 56
+
+- **Your Tirion:** [the config](targets/arrow-again/redeye.config.json) names our `provider` and `model`. Set them to your own, or both to `null` for Tirion's default.
+- **Report and log:** the last line names the report. It is in `runs/` in the root of the clone, as `<run>-report.html`, beside `<run>.log`.
+- **Nothing is published:** `publish` is `false`, so there is no push, no draft and no comment. Leave `REDEYE_PUBLISH` and `DISCORD_WEBHOOK` unset.
+- **What still goes out:** Tirion sends code to its model. Redeye reads GitHub, and both `node` commands ask SonarQube whether the project is there.
+
+The same command for pull request 38 took us two minutes on 23 December 2026. A model does not decide the same way twice, and
+SonarQube does not judge an unpublished repair. So your result can differ from [draft 68](https://github.com/TushxrTxndon/arrow-mirror/pull/68).
+
+### A whole night on your own repository
+
 <details>
-<summary><b>Five steps to your own night shift</b></summary>
+<summary><b>Level 5: five steps to your own night shift</b></summary>
 
 You need Node 22.18 or later, git, `gh` signed in (`gh auth login`), Docker running, and Tirion installed and signed in.
 
@@ -364,6 +413,25 @@ You need Node 22.18 or later, git, `gh` signed in (`gh auth login`), Docker runn
 If Redeye dies at night, `npm run night` starts it again, and it goes on after the last saved step. `npm run night -- --plug 3` also kills it three times on purpose, at moments it writes down first.
 
 </details>
+
+### Keys and settings
+
+**Keys are read from the environment. Never put one in a file of the repository.**
+
+| Name | When it is needed | Where to get it |
+| --- | --- | --- |
+| GitHub sign-in | Levels 4 and 5 | `gh auth login`. To publish, git must be able to push too: `gh auth setup-git` |
+| Tirion sign-in | Levels 4 and 5 | Tirion's own sign-in. `doctor` tells you if something is missing |
+| `SONAR_TOKEN` | Level 5, if your SonarQube project is private | Your SonarQube account, under Security |
+| `REDEYE_PUBLISH` | Optional. `true` or `false` replaces `publish` in the config | You choose. `true` needs `sonar.project` |
+| `REDEYE_HOURS` | Optional. Replaces `hours`, the length of a night | You choose, for example `0.5` |
+| `SLACK_WEBHOOK`, `DISCORD_WEBHOOK` | Optional, for the morning message | [How to get it in Slack or Discord](#the-morning-report-your-way) |
+| `GITHUB_TOKEN` | Optional, for more GitHub requests in `whose` and `blackbox`. `blackbox` also takes `GH_TOKEN`, `whose` does not | GitHub settings, Developer settings, Personal access tokens. `gh` uses it too, in place of your sign-in |
+
+Set one for the terminal you are in, first in bash, then in PowerShell:
+
+    export SONAR_TOKEN='<your token>'
+    $env:SONAR_TOKEN = '<your token>'
 
 ## What we learned, and what we changed
 

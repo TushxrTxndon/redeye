@@ -150,6 +150,9 @@ It prints `Timed out acquiring subagent session store lock`. A signed lock of a 
 Redeye does not depend on a repair of this: only one Redeye uses the folder, so [mechanic.mjs](../src/mechanic.mjs) removes such a lock before it starts,
 and [a test](../test/mechanic.test.mjs) ("a session lock that a killed night never signed is cleared") holds it to that.
 
+We reported it in [issue 842](https://github.com/future-agi/omega/issues/842) and sent a repair, [pull request 843](https://github.com/future-agi/omega/pull/843).
+It is open and not reviewed yet (23 December 2026).
+
 ## Pull the plug yourself
 
     npm run drill                  # one kill, about half a minute, no key and no Docker
