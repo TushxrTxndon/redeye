@@ -1,0 +1,51 @@
+# Well-known public projects, chosen by us before the first reading and not by its result. It is no random sample.
+# Python
+pallets/flask
+psf/requests
+psf/black
+pytest-dev/pytest
+fastapi/fastapi
+pydantic/pydantic
+encode/httpx
+pypa/pip
+python-poetry/poetry
+aio-libs/aiohttp
+pandas-dev/pandas
+scikit-learn/scikit-learn
+matplotlib/matplotlib
+celery/celery
+scrapy/scrapy
+# JavaScript and TypeScript
+axios/axios
+expressjs/express
+facebook/react
+vuejs/core
+vitejs/vite
+sveltejs/svelte
+eslint/eslint
+prettier/prettier
+webpack/webpack
+babel/babel
+jestjs/jest
+mochajs/mocha
+nodejs/undici
+# Rust
+tokio-rs/tokio
+serde-rs/serde
+clap-rs/clap
+BurntSushi/ripgrep
+rust-lang/cargo
+# Go
+gin-gonic/gin
+spf13/cobra
+gohugoio/hugo
+prometheus/prometheus
+caddyserver/caddy
+# Ruby, Java, Kotlin and PHP
+rails/rails
+jekyll/jekyll
+spring-projects/spring-boot
+square/okhttp
+google/gson
+laravel/framework
+composer/composer
