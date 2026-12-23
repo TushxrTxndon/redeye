@@ -85,7 +85,7 @@ not there yet
 | **Voice note** | [30 seconds](https://tushxrtxndon.github.io/redeye/#handover), read after the night by an AI voice (Kokoro) |
 | **Comic strip** | [The night in six panels](https://tushxrtxndon.github.io/redeye/comic/20261222-224152-402f.svg) |
 
-<a href="https://tushxrtxndon.github.io/redeye/comic/20261222-224152-402f.svg"><img src="docs/art/comic.svg" width="100%" alt="The night as a comic strip in six panels: 42 red pull requests, 17 of them not at fault, 9 repaired, the repairs that were refused, the drafts that wait, and what a person has to decide in the morning."></a>
+<a href="https://tushxrtxndon.github.io/redeye/comic/20261222-224152-402f.svg"><img src="docs/comic.svg" width="100%" alt="The night as a comic strip in six panels: 42 red pull requests, 17 of them not at fault, 9 repaired, the repairs that were refused, the drafts that wait, and what a person has to decide in the morning."></a>
 
 <details>
 <summary><b>Get it in Slack or Discord</b></summary>
