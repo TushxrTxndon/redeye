@@ -70,6 +70,22 @@ Commits that carry a `Tirion-Session` line, newest last. List them yourself: `gi
 | [74ed6f8](https://github.com/TushxrTxndon/redeye/commit/74ed6f8) | results: the night's result as Markdown, straight from its files | `sess_16f8999955fcf193` |
 | [f4ea6f2](https://github.com/TushxrTxndon/redeye/commit/f4ea6f2) | whose: ask about the red pull requests of any public repository | `sess_8e0bc13dc2d352ac`, `sess_8157e7ff7695b7df` |
 | [8c553af](https://github.com/TushxrTxndon/redeye/commit/8c553af) | docs: an animated drawing of how a repair goes | `sess_4cdca2e48f9fb3d2` |
+| [154cb1a](https://github.com/TushxrTxndon/redeye/commit/154cb1a) | guards: a repair may not switch a formatter or a type checker off | `sess_46acc9db33b3f5b8` |
+| [5196746](https://github.com/TushxrTxndon/redeye/commit/5196746) | test: a sample night in the shape of the long one | `sess_009e1ccb8eec70ad` |
+| [6293870](https://github.com/TushxrTxndon/redeye/commit/6293870) | report: say each reason once, and call the review what it is | `sess_78eea04ef637d361` |
+| [06d1161](https://github.com/TushxrTxndon/redeye/commit/06d1161) | nightdesk: the cases that need a person as a few questions | `sess_3f8d97cc99cd937d` |
+| [d27c7d5](https://github.com/TushxrTxndon/redeye/commit/d27c7d5) | nightdesk: what a reader should know before trusting the page | `sess_4af0b2744f237400` |
+| [83b610f](https://github.com/TushxrTxndon/redeye/commit/83b610f) | nightdesk: half as long, with the story of the night | `sess_8f9b92eed7a8cf12` |
+| [4c4816f](https://github.com/TushxrTxndon/redeye/commit/4c4816f) | nightdesk: the whole night in 20 seconds | `sess_55d659f7d32c3366` |
+| [f4b57f7](https://github.com/TushxrTxndon/redeye/commit/f4b57f7) | nightdesk: the radio of the tower, from the log | `sess_cfedd758f7185524` |
+| [4af22ce](https://github.com/TushxrTxndon/redeye/commit/4af22ce) | nightdesk: a voice, a picture for links, and the fuel bill | `sess_81faf977daa7db43` |
+| [4b8eb5c](https://github.com/TushxrTxndon/redeye/commit/4b8eb5c) | nightdesk: say how the second try passed, and what a person thinks of it | `sess_b7c2ddb495f3c5f8`, `sess_8696802f18c60ecb` |
+| [3a7623f](https://github.com/TushxrTxndon/redeye/commit/3a7623f) | guards: a comment that moves along with its code is no new silencer | `sess_4cd9f1f6a937a254` |
+| [02a22a9](https://github.com/TushxrTxndon/redeye/commit/02a22a9) | recipes: a file that is not valid Python is the pull request's fault | `sess_4cd9f1f6a937a254` |
+| [7492743](https://github.com/TushxrTxndon/redeye/commit/7492743) | watchman: planned kills while Tirion is at work, each in another flight | `sess_81a2598309479798`, `sess_d0d42e12b12ef129` |
+| [58ffc34](https://github.com/TushxrTxndon/redeye/commit/58ffc34) | tower: a night of chosen pull requests, and the report says so | `sess_81a2598309479798` |
+| [4b16af0](https://github.com/TushxrTxndon/redeye/commit/4b16af0) | formatter: lay out the pull request's own tests with the project's formatter | `sess_105bb0fa7b8f0c55` |
+| [ac49b21](https://github.com/TushxrTxndon/redeye/commit/ac49b21) | sonar: tell the author's missing tests from the repair's | `sess_9cdc5075d3c70e97` |
 
 Earlier commits say "Written by Tirion" without a session. For some of them we still have the ids from Tirion's own result files:
 

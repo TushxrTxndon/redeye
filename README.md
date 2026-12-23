@@ -334,4 +334,4 @@ Built for the WeMakeDevs Night Shift hackathon by Tushar, Krishiv and Amogh.
 
 ## Not shown yet
 
-A kill while Tirion is writing a repair is among the things we have not shown yet. See [the full list](docs/EVIDENCE.md#what-we-have-not-shown-yet).
+Many repairs of failing tests are among the things we have not shown yet. See [the full list](docs/EVIDENCE.md#what-we-have-not-shown-yet).
