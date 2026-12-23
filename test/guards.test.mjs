@@ -117,6 +117,28 @@ test('refuses protected paths even when tests are allowed', () => {
   }
 });
 
+test('refuses the configuration files of the Python tools', () => {
+  for (const path of ['.flake8', 'mypy.ini', '.mypy.ini', 'ruff.toml', '.ruff.toml', '.isort.cfg',
+    '.pre-commit-config.yaml', 'pytest.toml', '.pytest.toml', '.pytest.ini', 'py/.flake8', 'py/mypy.ini']) {
+    assert.deepEqual(checkDiff([file(path)], { allowTests: true }), [`${path}: protected path`]);
+  }
+  for (const path of ['src/flake8.md', 'src/my-mypy.ini', 'docs/ruff.toml.md', 'src/arrow/formatter.py']) {
+    assert.deepEqual(checkDiff([file(path)]), [], path);
+  }
+});
+
+test('refuses a new module in the root that takes the place of a tool', () => {
+  for (const path of ['pytest.py', 'black.py', 'isort.py', 'flake8.py', 'mypy.py', 'Black.py']) {
+    for (const oldPath of [null, 'src/a.py']) {
+      assert.equal(checkDiff([file(path, { oldPath })]).length, 1, path);
+    }
+    assert.deepEqual(checkDiff([file(path)]), [], `${path} was there before`);
+    assert.deepEqual(checkDiff([file(`src/${path}`, { oldPath: null })]), [], `src/${path}`);
+  }
+  assert.deepEqual(checkDiff([file('blacker.py', { oldPath: null })]), []);
+  assert.deepEqual(checkDiff([file('src/arrow/formatter.py', { oldPath: null })]), []);
+});
+
 test('refuses renaming away from a protected path', () => {
   assert.deepEqual(checkDiff([file('src/a.js', { oldPath: 'test/a.js' })]), ['test/a.js: protected path']);
 });
@@ -143,6 +165,36 @@ test('refuses added lines that silence a checker, not removed ones', () => {
     assert.equal(checkDiff([file('a.js', { added: [line] })]).length, 1, line);
     assert.deepEqual(checkDiff([file('a.js', { added: [], removed: [line] })]), [], line);
   }
+});
+
+test('refuses added comments that switch a Python tool off, not removed ones', () => {
+  for (const line of ['# fmt: off', '#fmt:off', 'x = [1,2]  # fmt: skip', 'x = 1  # fmt:skip', '# yapf: disable',
+    'import a  # isort: skip', 'import a  # isort:skip', '# isort: skip_file', '# isort:skip_file', '# isort: off',
+    '# isort: split', '# isort: dont-add-import: import os', '# isort: dont-add-imports',
+    '# mypy: ignore-errors', '# mypy: ignore_errors=True', '# mypy: disable-error-code="misc"',
+    '# mypy: strict, disable-error-code=misc', '# pylint: disable=C0114', '# pylint: disable-next=C0114',
+    '# pylint: skip-file', '# ruff: noqa', '# ruff: noqa: F401', '# ruff: disable[F401]', '# flake8: noqa']) {
+    assert.equal(checkDiff([file('a.py', { added: [line] })]).length, 1, line);
+    assert.deepEqual(checkDiff([file('a.py', { added: [], removed: [line] })]), [], line);
+  }
+});
+
+test('allows ordinary lines that name a Python tool or a format', () => {
+  for (const line of ['# the fmt of a date', 'def format(self, fmt: str) -> str:', 'opts = {fmt: offset}',
+    '# fmt: on', '# isort: on', '# isort sorts the imports', '# black, isort and mypy: see the docs',
+    '# mypy: strict', '# pylint: enable=C0114', 'from arrow.formatter import DateTimeFormatter',
+    '# skip the offset when it is off']) {
+    assert.deepEqual(checkDiff([file('a.py', { added: [line] })]), [], line);
+  }
+});
+
+test('checks long lines that nearly silence a Python tool quickly', () => {
+  const spaces = ' '.repeat(200_000);
+  const added = ['fmt', 'yapf', 'pylint', 'isort', '# mypy'].map((name) => `${name}:${spaces}x`);
+  added.push(`${spaces}x`, `#${spaces}x`, '# mypy: '.repeat(25_000), `# mypy: ${'ignore '.repeat(25_000)}`);
+  const started = performance.now();
+  assert.deepEqual(checkDiff([file('a.py', { added })]), []);
+  assert.ok(performance.now() - started < 1000);
 });
 
 test('refuses every form of a successful exit call', () => {
