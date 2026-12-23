@@ -23,7 +23,8 @@ Each claim, and what you can open now to check it. New here? Start with [JUDGES.
 
 ## What we have not shown yet
 
-- A kill during a real night while Tirion was writing a repair. The night's kills hit the Inspector. In [a drill of 23 December](receipts/2026-12-23-kill-while-tirion-writes.json)
+- A kill during a whole night while Tirion was writing a repair. The night's kills hit the Inspector. [A shift of 36 minutes](../runs/20261223-075938-8668.log)
+  on the afternoon after it was killed twice in the middle of repairs, with publishing switched off, so SonarQube was not asked. In [a drill of 23 December](receipts/2026-12-23-kill-while-tirion-writes.json)
   the real Tirion was killed at work, and Redeye went on; GitHub and SonarQube were stand-ins there.
 - Many repairs of failing tests. For eight of the night's nine our checks had found only formatting, lint or type errors.
 - A night on a repository where the pull requests arrive by themselves. 16 of ours were opened by a timer.

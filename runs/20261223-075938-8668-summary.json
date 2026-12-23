@@ -1,0 +1,368 @@
+{
+  "shift": {
+    "command": "watch",
+    "baseBranch": "master",
+    "only": [
+      5,
+      7,
+      8,
+      29,
+      48
+    ],
+    "imageId": "sha256:bba7c6de0c733b6f97ccb63c26da54ef81e8fb8c7160de8eb5b290be05cf6a5f",
+    "budget": {
+      "flightUsd": 5,
+      "nightUsd": 30
+    },
+    "spend": [
+      {
+        "flight": "pr5-81886af8",
+        "run": null,
+        "usdMicros": 96440
+      },
+      {
+        "flight": "pr5-81886af8",
+        "run": "1 sess_e08127d0320204d4",
+        "usdMicros": 180328
+      },
+      {
+        "flight": "pr7-edb51e07",
+        "run": null,
+        "usdMicros": 76290
+      },
+      {
+        "flight": "pr7-edb51e07",
+        "run": "1 sess_bcc63117af865de6",
+        "usdMicros": 132349
+      },
+      {
+        "flight": "pr7-edb51e07",
+        "run": null,
+        "usdMicros": 67534
+      },
+      {
+        "flight": "pr8-b25b4342",
+        "run": null,
+        "usdMicros": 67806
+      },
+      {
+        "flight": "pr8-b25b4342",
+        "run": "1 sess_648a2097bfb67fb4",
+        "usdMicros": 86039
+      },
+      {
+        "flight": "pr8-b25b4342",
+        "run": null,
+        "usdMicros": 59230
+      },
+      {
+        "flight": "pr29-fed90d69",
+        "run": null,
+        "usdMicros": 82494
+      },
+      {
+        "flight": "pr29-fed90d69",
+        "run": "1 sess_9815de49357492a7",
+        "usdMicros": 164930
+      },
+      {
+        "flight": "pr29-fed90d69",
+        "run": null,
+        "usdMicros": 63438
+      },
+      {
+        "flight": "pr48-55b63b04",
+        "run": null,
+        "usdMicros": 79942
+      },
+      {
+        "flight": "pr48-55b63b04",
+        "run": "1 sess_54473f69440cfe35",
+        "usdMicros": 103505
+      },
+      {
+        "flight": "pr48-55b63b04",
+        "run": null,
+        "usdMicros": 65234
+      },
+      {
+        "flight": null,
+        "run": null,
+        "usdMicros": 56410
+      }
+    ],
+    "runId": "20261223-075938-8668",
+    "repo": "TushxrTxndon/arrow-mirror",
+    "startedAt": "2026-12-23T07:59:38.821Z",
+    "endsAt": "2026-12-23T08:35:38.821Z",
+    "finishedAt": "2026-12-23T08:35:52.708Z",
+    "polls": 4,
+    "restarts": 2,
+    "sonarProject": "TushxrTxndon_arrow-mirror",
+    "headline": "Good morning. 5 flights on the board: 4 are cleared, and 1 is diverted and needs a person."
+  },
+  "results": [
+    {
+      "notes": [],
+      "ci": null,
+      "stillRed": [],
+      "proofs": null,
+      "effects": [],
+      "id": "pr5-81886af8",
+      "number": 5,
+      "title": "More reasonable span functions for minutes, hours, etc.",
+      "url": "https://github.com/TushxrTxndon/arrow-mirror/pull/5",
+      "author": "Krishiv1611",
+      "sha": "81886af81c7059ba2b82898b440d11d994c223ba",
+      "status": "diverted",
+      "verdict": "pr-fault",
+      "why": "lint.black > arrow/arrow.py and 1 more pass on the base and failed twice here. Tirion changed nothing and says: \"I edited nothing. The existing tests rule out what this pull request sets out to do, so the only fix would be to take its change back, which your rules exclude.\"",
+      "failures": [
+        "lint.black > arrow/arrow.py",
+        "tests.test_arrow.TestArrowSpan > test_span_year_count"
+      ],
+      "failedChecks": [
+        "Linting",
+        "ubuntu-latest (3.12)",
+        "ubuntu-latest (3.14)",
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "base": "020d2eb60d14c70ea4b3c2d22f83ec54dfd9e772",
+      "ran": 1998,
+      "repairs": [
+        {
+          "refusedBy": "Mechanic",
+          "commit": null,
+          "patch": "",
+          "gate": null,
+          "attempt": 1,
+          "session": "sess_e08127d0320204d4",
+          "state": "completed",
+          "files": 0,
+          "lines": 0,
+          "seconds": 17,
+          "tokens": {
+            "input": 39254,
+            "output": 1008
+          },
+          "reasons": [
+            "Tirion changed nothing and says: \"I edited nothing. The existing tests rule out what this pull request sets out to do, so the only fix would be to take its change back, which your rules exclude.\""
+          ]
+        }
+      ],
+      "fix": null,
+      "gate": null,
+      "startedAt": "2026-12-23T07:59:41.745Z",
+      "finishedAt": "2026-12-23T08:02:16.837Z",
+      "resumes": 0
+    },
+    {
+      "notes": [],
+      "ci": null,
+      "stillRed": [],
+      "proofs": 2,
+      "effects": [],
+      "id": "pr7-edb51e07",
+      "number": 7,
+      "title": "fix: arrow.get() behaviour for tzinfo=None",
+      "url": "https://github.com/TushxrTxndon/arrow-mirror/pull/7",
+      "author": "AmoghShukla06",
+      "sha": "edb51e0754b61d7ad1fce8d01b90016f1ed46007",
+      "status": "cleared",
+      "verdict": "pr-fault",
+      "why": "lint.black > arrow/factory.py passes on the base and failed twice here.",
+      "failures": [
+        "lint.black > arrow/factory.py"
+      ],
+      "failedChecks": [
+        "Linting",
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "base": "020d2eb60d14c70ea4b3c2d22f83ec54dfd9e772",
+      "ran": 1999,
+      "repairs": [
+        {
+          "refusedBy": null,
+          "commit": "2a9fb944993d5e9d0878926e19bbfde26795bf10",
+          "patch": "diff --git a/arrow/factory.py b/arrow/factory.py\nindex 8340803..ba844cb 100644\n--- a/arrow/factory.py\n+++ b/arrow/factory.py\n@@ -86,3 +85,0 @@ class ArrowFactory:\n-        tzinfo = kwargs.get('tzinfo')\n-        if tzinfo is None:\n-            kwargs.pop('tzinfo', None)\n@@ -194,0 +192,3 @@ class ArrowFactory:\n+        # an explicit tzinfo=None is the same as omitting it\n+        if tz is None:\n+            kwargs.pop(\"tzinfo\", None)\n",
+          "gate": null,
+          "attempt": 1,
+          "session": "sess_bcc63117af865de6",
+          "state": "completed",
+          "files": 1,
+          "lines": 6,
+          "seconds": 18,
+          "tokens": {
+            "input": 60367,
+            "output": 931
+          },
+          "reasons": [],
+          "secretsScan": "clean"
+        }
+      ],
+      "fix": null,
+      "gate": null,
+      "startedAt": "2026-12-23T08:02:16.878Z",
+      "finishedAt": "2026-12-23T08:11:51.379Z",
+      "resumes": 1
+    },
+    {
+      "id": "pr8-b25b4342",
+      "number": 8,
+      "title": "fix: handle IndexError on malformed format strings in parser",
+      "url": "https://github.com/TushxrTxndon/arrow-mirror/pull/8",
+      "author": "AmoghShukla06",
+      "sha": "b25b43428df9fdce4b974a0a13246459b8e005da",
+      "status": "cleared",
+      "verdict": "pr-fault",
+      "why": "lint.black > arrow/parser.py passes on the base and failed twice here.",
+      "failures": [
+        "lint.black > arrow/parser.py"
+      ],
+      "failedChecks": [
+        "Linting",
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "base": "020d2eb60d14c70ea4b3c2d22f83ec54dfd9e772",
+      "ran": 1999,
+      "repairs": [
+        {
+          "refusedBy": null,
+          "commit": "50308a6e5eed72dc0c085e7b62947174a80ec4b3",
+          "patch": "diff --git a/arrow/parser.py b/arrow/parser.py\nindex 43ca13e..d0d7abc 100644\n--- a/arrow/parser.py\n+++ b/arrow/parser.py\n@@ -429 +429,5 @@ class DateTimeParser:\n-                    value = (match.group(\"year\"), match.group(\"week\"), match.group(\"day\"))\n+                    value = (\n+                        match.group(\"year\"),\n+                        match.group(\"week\"),\n+                        match.group(\"day\"),\n+                    )\n",
+          "gate": null,
+          "attempt": 1,
+          "session": "sess_648a2097bfb67fb4",
+          "state": "completed",
+          "files": 1,
+          "lines": 6,
+          "seconds": 14,
+          "tokens": {
+            "input": 51695,
+            "output": 511
+          },
+          "reasons": [],
+          "secretsScan": "clean"
+        }
+      ],
+      "fix": null,
+      "gate": null,
+      "notes": [],
+      "ci": null,
+      "stillRed": [],
+      "proofs": 2,
+      "effects": [],
+      "startedAt": "2026-12-23T08:11:51.560Z",
+      "finishedAt": "2026-12-23T08:15:57.089Z",
+      "resumes": 1
+    },
+    {
+      "id": "pr29-fed90d69",
+      "number": 29,
+      "title": "Fix type hints for interval and span_range to accept Arrow objects",
+      "url": "https://github.com/TushxrTxndon/arrow-mirror/pull/29",
+      "author": "TushxrTxndon",
+      "sha": "fed90d69e6abef8cdaf57893bf8fe2a812bb5b2c",
+      "status": "cleared",
+      "verdict": "pr-fault",
+      "why": "lint.mypy > arrow/arrow.py passes on the base and failed twice here.",
+      "failures": [
+        "lint.mypy > arrow/arrow.py"
+      ],
+      "failedChecks": [
+        "Linting",
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "base": "020d2eb60d14c70ea4b3c2d22f83ec54dfd9e772",
+      "ran": 1998,
+      "repairs": [
+        {
+          "refusedBy": null,
+          "commit": "8b22c5891e85b9eff39f29bd95a3c703724721d5",
+          "patch": "diff --git a/arrow/arrow.py b/arrow/arrow.py\nindex 4929538..ab3db59 100644\n--- a/arrow/arrow.py\n+++ b/arrow/arrow.py\n@@ -705,2 +705,4 @@ class Arrow:\n-        start = cls.fromdatetime(start, tzinfo).span(frame, exact=exact)[0]\n-        end = cls.fromdatetime(end, tzinfo)\n+        start_dt = cls._get_datetime(start)\n+        end_dt = cls._get_datetime(end)\n+        start = cls.fromdatetime(start_dt, tzinfo).span(frame, exact=exact)[0]\n+        end = cls.fromdatetime(end_dt, tzinfo)\n",
+          "gate": null,
+          "attempt": 1,
+          "session": "sess_9815de49357492a7",
+          "state": "completed",
+          "files": 1,
+          "lines": 6,
+          "seconds": 29,
+          "tokens": {
+            "input": 89358,
+            "output": 1113
+          },
+          "reasons": [],
+          "secretsScan": "clean"
+        }
+      ],
+      "fix": null,
+      "gate": null,
+      "notes": [],
+      "ci": null,
+      "stillRed": [],
+      "proofs": 2,
+      "effects": [],
+      "startedAt": "2026-12-23T08:15:57.212Z",
+      "finishedAt": "2026-12-23T08:19:02.405Z",
+      "resumes": 0
+    },
+    {
+      "id": "pr48-55b63b04",
+      "number": 48,
+      "title": "I added on function called time_diff() on the arrow.py file to count the time difference in different time zone",
+      "url": "https://github.com/TushxrTxndon/arrow-mirror/pull/48",
+      "author": "TushxrTxndon",
+      "sha": "55b63b049a394cb371021f964695aa282d6b9ba0",
+      "status": "cleared",
+      "verdict": "pr-fault",
+      "why": "lint.black > arrow/arrow.py and 2 more pass on the base and failed twice here.",
+      "failures": [
+        "lint.black > arrow/arrow.py",
+        "lint.flake8 > arrow/arrow.py",
+        "lint.mypy > arrow/arrow.py"
+      ],
+      "failedChecks": [
+        "Linting",
+        "SonarQube",
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "base": "020d2eb60d14c70ea4b3c2d22f83ec54dfd9e772",
+      "ran": 1998,
+      "repairs": [
+        {
+          "refusedBy": null,
+          "commit": "b2b73943aeb52264c981e18fb5b1d785d81356eb",
+          "patch": "diff --git a/arrow/arrow.py b/arrow/arrow.py\nindex 542534b..90ffb1d 100644\n--- a/arrow/arrow.py\n+++ b/arrow/arrow.py\n@@ -1120 +1120 @@ class Arrow:\n-        if dt.date == self._datetime.date:\n+        if dt.date() == self._datetime.date():\n@@ -1122,3 +1122 @@ class Arrow:\n-        elif dt.date > self._datetime.date:\n-            return self._datetime.hour - dt.hour + 24\n-        else:\n+        elif dt.date() > self._datetime.date():\n@@ -1126,3 +1124,2 @@ class Arrow:\n-\n-\n-        return self.datetime.hour - dt.hour\n+        else:\n+            return self._datetime.hour - dt.hour + 24\n",
+          "gate": null,
+          "attempt": 1,
+          "session": "sess_54473f69440cfe35",
+          "state": "completed",
+          "files": 1,
+          "lines": 11,
+          "seconds": 20,
+          "tokens": {
+            "input": 52477,
+            "output": 1148
+          },
+          "reasons": [],
+          "secretsScan": "clean"
+        }
+      ],
+      "fix": null,
+      "gate": null,
+      "notes": [],
+      "ci": null,
+      "stillRed": [],
+      "proofs": 2,
+      "effects": [],
+      "startedAt": "2026-12-23T08:19:02.464Z",
+      "finishedAt": "2026-12-23T08:21:59.296Z",
+      "resumes": 0
+    }
+  ]
+}

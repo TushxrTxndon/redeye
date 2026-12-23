@@ -1,0 +1,10 @@
+{"at":"2026-12-23T07:59:31.999Z","runId":"20261223-075938-8668","agent":"watchman","event":"started","pid":27716}
+{"at":"2026-12-23T07:59:39.048Z","runId":"20261223-075938-8668","agent":"watchman","event":"planned","kills":["2026-12-23T08:04:22.949Z","2026-12-23T08:11:16.530Z"]}
+{"at":"2026-12-23T08:05:59.300Z","runId":"20261223-075938-8668","agent":"watchman","event":"killed","pid":27716,"flight":"pr7-edb51e07","step":"mechanic-repair","during":"repair","plannedAt":"2026-12-23T08:04:22.949Z"}
+{"at":"2026-12-23T08:05:59.326Z","runId":"20261223-075938-8668","agent":"watchman","event":"ended","pid":27716,"code":null,"signal":"SIGKILL","planned":true}
+{"at":"2026-12-23T08:05:59.345Z","runId":"20261223-075938-8668","agent":"watchman","event":"restarted","pid":29224}
+{"at":"2026-12-23T08:13:41.054Z","runId":"20261223-075938-8668","agent":"watchman","event":"killed","pid":29224,"flight":"pr8-b25b4342","step":"mechanic-repair","during":"repair","plannedAt":"2026-12-23T08:11:16.530Z"}
+{"at":"2026-12-23T08:13:41.070Z","runId":"20261223-075938-8668","agent":"watchman","event":"ended","pid":29224,"code":null,"signal":"SIGKILL","planned":true}
+{"at":"2026-12-23T08:13:41.090Z","runId":"20261223-075938-8668","agent":"watchman","event":"restarted","pid":24864}
+{"at":"2026-12-23T08:35:52.829Z","runId":"20261223-075938-8668","agent":"watchman","event":"ended","pid":24864,"code":0,"signal":null,"planned":false}
+{"at":"2026-12-23T08:35:52.834Z","runId":"20261223-075938-8668","agent":"watchman","event":"done","code":0,"why":"the night is over"}

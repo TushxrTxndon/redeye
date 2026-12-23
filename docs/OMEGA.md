@@ -71,6 +71,21 @@ Tirion were not. [The receipt](receipts/2026-12-23-kill-while-tirion-writes.json
 | Result | Landed, with one fix pull request, one comment and one commit |
 | Left behind | No process |
 
+## Two kills in the middle of real repairs
+
+On the same afternoon, 13:29 to 14:05 IST, Redeye flew five pull requests of the night again on commit
+[58ffc34](https://github.com/TushxrTxndon/redeye/commit/58ffc34), with publishing switched off. Nothing but that was a stand-in. The watchman
+waited until Tirion was at work and then killed the process, once in pull request 7 and once in 8.
+
+| | |
+| --- | --- |
+| Kills | 2, both in `mechanic-repair` ([the watchman's diary](../runs/20261223-075938-8668-watchman.jsonl)) |
+| Finished steps | 62, none of them ran again after a restart (`npm run blackbox -- 20261223-075938-8668`) |
+| Repairs | 7, 8, 29 and 48, each proven by its tests and approved by the Reviewer |
+| Not repaired | 5. In the night Tirion repaired it; this time it changed nothing and said that the tests rule the change out |
+
+A model does not decide the same way twice. These numbers are not added to those of the night.
+
 ## Pull the plug yourself
 
     npm run drill                  # one kill, about half a minute, no key and no Docker

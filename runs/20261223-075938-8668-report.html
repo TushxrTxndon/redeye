@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>5 red pull requests. 4 repaired, 1 needs you. Redeye, TushxrTxndon/arrow-mirror</title>
+<style>
+@page { size: landscape; margin: 12mm; }
+:root {
+  color-scheme: dark;
+  --hall: #0c0a08; --board: #15120e; --stripe: #1b1712; --leaf: #2b251d; --leaf-low: #221d17; --rule: #3b3329;
+  --ink: #f4ead8; --dim: #c2b59f; --amber: #ffb938;
+}
+* { box-sizing: border-box; margin: 0; }
+/* On html and once: on body it would be repeated down the page, in bands as high as the text. */
+html { background: radial-gradient(60rem 24rem at 50% -8rem, #33240f, transparent) no-repeat var(--hall); }
+body {
+  padding: clamp(1rem, 3vw, 2.5rem);
+  color: var(--ink);
+  font: 1rem/1.5 ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+header, main { max-width: 90rem; margin-inline: auto; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; }
+.sign {
+  padding: .3em .7em; background: var(--amber); color: var(--hall);
+  font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+}
+.now { margin-left: auto; color: var(--dim); }
+.now .flap { font-size: 1.5em; vertical-align: middle; }
+h1 { margin-top: 2.5rem; font-size: clamp(1.5rem, 4vw, 2.75rem); line-height: 1.25; text-wrap: balance; }
+h2 {
+  margin-top: 3.5rem; padding-bottom: .6rem; border-bottom: 2px solid var(--amber); color: var(--amber);
+  font-size: 1em; letter-spacing: .14em; text-transform: uppercase;
+}
+a { color: inherit; text-decoration-color: var(--amber); text-underline-offset: .25em; }
+a:hover { color: var(--amber); }
+a:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+a .flap { border-bottom: 2px solid; }
+section > p { padding: 1.1rem 0; }
+dl > div {
+  display: grid; grid-template-columns: 12em 1fr; gap: .4rem 1.5rem;
+  padding: 1.1rem 0; border-bottom: 1px solid var(--rule);
+}
+dt { color: var(--dim); }
+dd p:first-child:not(:only-child) { font-weight: 700; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; background: var(--board); font-size: .95em; }
+caption { padding: 1.1rem 0; color: var(--dim); text-align: left; }
+th, td {
+  padding: 1.15rem .75rem; border-bottom: 1px solid var(--rule);
+  font-weight: 400; text-align: left; vertical-align: top;
+}
+thead th { color: var(--amber); font-size: .8em; letter-spacing: .1em; text-transform: uppercase; overflow-wrap: normal; }
+thead th:nth-child(1) { width: 12em; }
+thead th:nth-child(2) { width: 10em; }
+thead th:nth-child(4) { width: 7.5em; }
+thead th:nth-child(5) { width: 9em; }
+thead th:nth-child(6) { width: 13.5em; }
+tbody tr:nth-child(even) { background: var(--stripe); }
+.flap {
+  --gap: .3em;
+  --cell: calc(1ch + var(--gap));
+  display: inline-block; padding: .3em 0 .3em calc(var(--gap) / 2);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(var(--cell) - 2px), var(--hall) 0 var(--cell)),
+    linear-gradient(var(--leaf) 50%, var(--leaf-low) 0);
+  background-repeat: no-repeat;
+  background-size: calc(100% - var(--gap) / 2) 100%;
+  color: var(--amber);
+  font-size: .95em; font-weight: 700; line-height: 1.2; letter-spacing: var(--gap);
+  text-transform: uppercase; white-space: nowrap;
+}
+th .flap, dt .flap { min-width: calc(7 * var(--cell) + var(--gap) / 2); }
+td .flap { min-width: calc(10 * var(--cell) + var(--gap) / 2); }
+.tone { color: var(--tone); }
+.landed { --tone: #86e08f; }
+.cleared { --tone: #7fd6e8; }
+.holding { --tone: #ffe066; }
+.turbulence { --tone: #d3b0ff; }
+.diverted { --tone: #ff9680; }
+.on-time { --tone: #f4ead8; }
+.rebooked { --tone: #a9c4ff; }
+.unknown { --tone: #c2b59f; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .flap { animation: flap .45s ease-out both; animation-delay: calc(min(var(--i, 0), 14) * 55ms); }
+  @keyframes flap {
+    from { transform: perspective(12em) rotateX(-90deg); }
+    60% { transform: perspective(12em) rotateX(20deg); }
+  }
+}
+@media screen and (max-width: 70rem) {
+  table, caption, tbody { display: block; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  tbody tr {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .2rem 2rem;
+    padding: 1.1rem 1rem; border-bottom: 1px solid var(--rule);
+  }
+  tbody th, tbody td { display: flex; align-items: baseline; gap: 1rem; padding: .3rem 0; border: 0; }
+  tbody th::before, tbody td::before { content: attr(data-label); flex: 0 0 5.5rem; color: var(--dim); font-size: .8em; }
+  tbody th > div, tbody td > div { flex: 1; min-width: 0; }
+}
+@media screen and (max-width: 40rem) {
+  dl > div { grid-template-columns: 1fr; }
+}
+@media print {
+  :root {
+    color-scheme: light;
+    --hall: #fff; --board: #fff; --stripe: #fff; --rule: #999; --ink: #000; --dim: #333; --amber: #000;
+  }
+  html { background: none; }
+  body { padding: 0; font-size: 9pt; }
+  h1 { margin-top: 1rem; font-size: 16pt; }
+  h2 { margin-top: 1.5rem; break-after: avoid; }
+  .sign { background: none; border: 2px solid; color: inherit; }
+  .flap { background: none; }
+  .flap, .tone { color: inherit; }
+  tr, dl > div { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<header>
+<p class="sign">Arrivals</p>
+<p>TushxrTxndon/arrow-mirror</p>
+<p class="now">Wed, 23 Dec 2026 <span class="flap">14:05</span></p>
+</header>
+<main>
+<h1>5 red pull requests. 4 repaired, 1 needs you.</h1>
+<section><h2>Ground stop</h2><p>No flight was held.</p></section>
+<section><h2>Needs you</h2><dl><div><dt><a href="https://github.com/TushxrTxndon/arrow-mirror/pull/5"><span class="flap">PR 5</span></a></dt><dd><p>Decide: Tirion changed nothing. It says: &quot;I edited nothing. The existing tests rule out what this pull request sets out to do, so the only fix would be to take its change back, which your rules exclude.&quot;</p><p>More reasonable span functions for minutes, hours, etc., by Krishiv1611.</p><p>Broken tests: lint.black &gt; arrow/arrow.py, tests.test_arrow.TestArrowSpan &gt; test_span_year_count. 1 repair tried. Tirion changed nothing and says: &quot;I edited nothing. The existing tests rule out what this pull request sets out to do, so the only fix would be to take its change back, which your rules exclude.&quot;.</p></dd></div></dl></section>
+<section><h2>Good to know</h2><dl><div><dt><a href="https://github.com/TushxrTxndon/arrow-mirror/pull/7"><span class="flap">PR 7</span></a></dt><dd><p>Local only: Repaired here, not published: 6 changed lines in arrow/factory.py. Tests passed (1999 ran). No SonarQube gate ran.</p><p>fix: arrow.get() behaviour for tzinfo=None, by AmoghShukla06.</p><p>Broken tests: lint.black &gt; arrow/factory.py. 1 repair tried.</p></dd></div>
+<div><dt><a href="https://github.com/TushxrTxndon/arrow-mirror/pull/8"><span class="flap">PR 8</span></a></dt><dd><p>Local only: Repaired here, not published: 6 changed lines in arrow/parser.py. Tests passed (1999 ran). No SonarQube gate ran.</p><p>fix: handle IndexError on malformed format strings in parser, by AmoghShukla06.</p><p>Broken tests: lint.black &gt; arrow/parser.py. 1 repair tried.</p></dd></div>
+<div><dt><a href="https://github.com/TushxrTxndon/arrow-mirror/pull/29"><span class="flap">PR 29</span></a></dt><dd><p>Local only: Repaired here, not published: 6 changed lines in arrow/arrow.py. Tests passed (1998 ran). No SonarQube gate ran.</p><p>Fix type hints for interval and span_range to accept Arrow objects, by TushxrTxndon.</p><p>Broken tests: lint.mypy &gt; arrow/arrow.py. 1 repair tried.</p></dd></div>
+<div><dt><a href="https://github.com/TushxrTxndon/arrow-mirror/pull/48"><span class="flap">PR 48</span></a></dt><dd><p>Local only: Repaired here, not published: 11 changed lines in arrow/arrow.py. Tests passed (1998 ran). No SonarQube gate ran.</p><p>I added on function called time_diff() on the arrow.py file to count the time difference in different time zone, by TushxrTxndon.</p><p>Broken tests: lint.black &gt; arrow/arrow.py, lint.flake8 &gt; arrow/arrow.py, lint.mypy &gt; arrow/arrow.py. 1 repair tried.</p></dd></div></dl></section>
+<section><h2>What went wrong (4)</h2><dl><div><dt><a href="https://github.com/TushxrTxndon/arrow-mirror/pull/5"><span class="flap">PR 5</span></a></dt><dd><p>Repair 1 did not count. Tirion changed nothing and says: &quot;I edited nothing. The existing tests rule out what this pull request sets out to do, so the only fix would be to take its change back, which your rules exclude.&quot;.</p></dd></div>
+<div><dt><a href="https://github.com/TushxrTxndon/arrow-mirror/pull/7"><span class="flap">PR 7</span></a></dt><dd><p>Cut off 1 time by a restart or a provider outage, then resumed.</p></dd></div>
+<div><dt><a href="https://github.com/TushxrTxndon/arrow-mirror/pull/8"><span class="flap">PR 8</span></a></dt><dd><p>Cut off 1 time by a restart or a provider outage, then resumed.</p></dd></div>
+<div><dt>Redeye</dt><dd><p>Restarted 2 times and carried on.</p></dd></div></dl></section>
+<section><h2>The board</h2><table><caption>5 flights. Redeye was told to look only at these pull requests: 5, 7, 8, 29, 48.</caption><thead><tr><th scope="col">Flight</th><th scope="col">From</th><th scope="col">Title</th><th scope="col">Picked up</th><th scope="col">Gate</th><th scope="col">Status</th><th scope="col">Remarks</th></tr></thead><tbody><tr style="--i:0"><th scope="row" data-label="Flight"><div><a href="https://github.com/TushxrTxndon/arrow-mirror/pull/5"><span class="flap">PR 5</span></a></div></th><td data-label="From"><div>Krishiv1611</div></td><td data-label="Title"><div>More reasonable span functions for minutes, hours, etc.</div></td><td data-label="Picked up"><div>13:29</div></td><td data-label="Gate"><div>Not run</div></td><td data-label="Status"><div><span class="flap tone diverted">Diverted</span></div></td><td data-label="Remarks"><div>lint.black &gt; arrow/arrow.py and 1 more pass on the base and failed twice here. Tirion changed nothing and says: &quot;I edited nothing. The existing tests rule out … 1 repair tried.</div></td></tr>
+<tr style="--i:1"><th scope="row" data-label="Flight"><div><a href="https://github.com/TushxrTxndon/arrow-mirror/pull/7"><span class="flap">PR 7</span></a></div></th><td data-label="From"><div>AmoghShukla06</div></td><td data-label="Title"><div>fix: arrow.get() behaviour for tzinfo=None</div></td><td data-label="Picked up"><div>13:32</div></td><td data-label="Gate"><div>Not run</div></td><td data-label="Status"><div><span class="flap tone cleared">Cleared</span></div></td><td data-label="Remarks"><div>1 failure gone, 1999 tests, 1 repair, not published.</div></td></tr>
+<tr style="--i:2"><th scope="row" data-label="Flight"><div><a href="https://github.com/TushxrTxndon/arrow-mirror/pull/8"><span class="flap">PR 8</span></a></div></th><td data-label="From"><div>AmoghShukla06</div></td><td data-label="Title"><div>fix: handle IndexError on malformed format strings in parser</div></td><td data-label="Picked up"><div>13:41</div></td><td data-label="Gate"><div>Not run</div></td><td data-label="Status"><div><span class="flap tone cleared">Cleared</span></div></td><td data-label="Remarks"><div>1 failure gone, 1999 tests, 1 repair, not published.</div></td></tr>
+<tr style="--i:3"><th scope="row" data-label="Flight"><div><a href="https://github.com/TushxrTxndon/arrow-mirror/pull/29"><span class="flap">PR 29</span></a></div></th><td data-label="From"><div>TushxrTxndon</div></td><td data-label="Title"><div>Fix type hints for interval and span_range to accept Arrow objects</div></td><td data-label="Picked up"><div>13:45</div></td><td data-label="Gate"><div>Not run</div></td><td data-label="Status"><div><span class="flap tone cleared">Cleared</span></div></td><td data-label="Remarks"><div>1 failure gone, 1998 tests, 1 repair, not published.</div></td></tr>
+<tr style="--i:4"><th scope="row" data-label="Flight"><div><a href="https://github.com/TushxrTxndon/arrow-mirror/pull/48"><span class="flap">PR 48</span></a></div></th><td data-label="From"><div>TushxrTxndon</div></td><td data-label="Title"><div>I added on function called time_diff() on the arrow.py file to count the time difference in different time zone</div></td><td data-label="Picked up"><div>13:49</div></td><td data-label="Gate"><div>Not run</div></td><td data-label="Status"><div><span class="flap tone cleared">Cleared</span></div></td><td data-label="Remarks"><div>3 failures gone, 1998 tests, 1 repair, not published.</div></td></tr></tbody></table></section>
+<section><h2>Announcement</h2><dl><div><dt>The Announcer, a model</dt><dd><p>Good morning. 5 flights on the board: 4 are cleared, and 1 is diverted and needs a person.</p></dd></div></dl></section>
+<section><h2>Shift facts</h2><dl><div><dt>On duty</dt><dd><p>0 h 36 min, 13:29 to 14:05 GMT+5:30, planned until 14:05</p></dd></div>
+<div><dt>Polls</dt><dd><p>4</p></dd></div>
+<div><dt>Restarts survived</dt><dd><p>2</p></dd></div>
+<div><dt>Written to GitHub</dt><dd><p>0 branches, 0 drafts, 0 comments. Repeated after a restart: 0.</p></dd></div>
+<div><dt>Tirion repair runs</dt><dd><p>5</p></dd></div>
+<div><dt>Tokens</dt><dd><p>293,151 in, 4,711 out</p></dd></div>
+<div><dt>Used by the models</dt><dd><p>about $1.38 of $30.00, estimated at list prices</p></dd></div>
+<div><dt>SonarQube project</dt><dd><p>TushxrTxndon_arrow-mirror</p></dd></div>
+<div><dt>Run</dt><dd><p>20261223-075938-8668</p></dd></div></dl></section>
+<section><h2>Nothing was merged</h2><p>Redeye has no code that merges or approves. That part is yours.</p></section>
+</main>
+</body>
+</html>
