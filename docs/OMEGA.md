@@ -86,6 +86,21 @@ waited until Tirion was at work and then killed the process, once in pull reques
 
 A model does not decide the same way twice. These numbers are not added to those of the night.
 
+## The worst moment: GitHub has it, Redeye does not know yet
+
+A process that dies right after GitHub accepted a push, a draft or a comment has done the work and has no note of it. Doing the step
+again blindly would publish twice. So the drill kills there on purpose: in these three steps the kill comes after the write
+itself, before Redeye has saved the answer.
+
+| Killed in | What GitHub already had | Why it is not there twice |
+| --- | --- | --- |
+| `dispatcher-push` | The commit on the fix branch | The tip of the branch is read first. If it is this commit, nothing is pushed |
+| `dispatcher-open` | The draft | The drafts of the branch are listed first, and the one that is there is used |
+| `dispatcher-comment` | The comment | It begins with a hidden mark of the flight, and Redeye looks for its own mark first |
+
+Each ends with one commit, one draft and one comment. Try one: `npm run drill -- --at dispatcher-comment`. GitHub is a stand-in there,
+and as forgetful as the real one: asked to open the same draft twice, it opens two.
+
 ## Pull the plug yourself
 
     npm run drill                  # one kill, about half a minute, no key and no Docker
