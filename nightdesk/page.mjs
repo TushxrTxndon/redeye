@@ -1,4 +1,5 @@
 import { boardSection, controls, playButton } from './board.mjs';
+import { briefingSection } from './briefing.mjs';
 import { card, innerCard, refusalBox } from './card.mjs';
 import { drawField } from './field.mjs';
 import { unbroken } from './headline.mjs';
@@ -83,7 +84,7 @@ const questionItem = ({ kind, title, text, flights }) => html`<li data-kind="${k
 
 function needsSection({ questions, reviews, earlier }) {
   const title = questions.length > 0 ? `Needs you: ${count(questions.length, 'question')}` : 'Needs you';
-  const drafts = reviews.length > 0 && html`<div class="drafts"><p><strong class="label">Review</strong> ${reviews.length === 1 ? 'One repair waits as a draft:' : `${reviews.length} repairs wait as drafts:`}</p>
+  const drafts = reviews.length > 0 && html`<div class="drafts"><p><strong class="label">Review</strong> ${reviews.length === 1 ? 'one draft:' : `${reviews.length} drafts:`}</p>
 ${flightLinks(reviews, 'Review')}</div>\n`;
   const none = reviews.length === 0 && html`<p>Nothing needs you. Finish the coffee first.</p>`;
   const before = earlier.length > 0 && html`<details class="earlier"><summary>Earlier flights of pull requests that flew again: ${earlier.length}</summary>
@@ -118,7 +119,7 @@ ${flightLinks(flights)}</section>
 
 function theirsSection({ stops, undecided }) {
   const none = stops.length + undecided.length === 0 && html`<p>No flight was held for a fault that is not its own.</p>`;
-  const since = stops.length > 0 && html`<p class="dim">It was so on ${stops[0].branch} during the night. Redeye has not looked again since.</p>\n`;
+  const since = stops.length > 0 && html`<p class="dim">It was so on ${stops[0].branch} during the night. Redeye has not looked since.</p>\n`;
   return section('theirs', 'Not their fault', html`${none}${stops.map((stop, index) => stopBlock(stop, index))}${since}${undecided.map(undecidedBlock)}`, true);
 }
 
@@ -198,9 +199,9 @@ function nightsSection(others, root) {
 
 /** Everything that proves the rest of the page, in one fold. A link into it opens it, in most browsers without the script too. */
 const blackBox = (night, others, root) => html`<details class="black-box" id="black-box"><summary><h2>The black box</h2>
-<span class="dim">The board, the records, what went wrong, every flight, the log, the files and other nights.</span></summary>
+<span class="dim">The board, the records, every flight, the log and the files.</span></summary>
 ${boardSection(night)}${radioLog(night)}${recordsSection(night)}${wrongSection(night)}${flightsSection(night)}${recordSection(night, root)}${nightsSection(others, root)}</details>
-<p class="on-paper">The black box is folded on paper. Open it on the page before printing to have it here.</p>
+<p class="on-paper">The black box is folded. Open it before printing to have it here.</p>
 `;
 
 function aboutText({ signs, repo, time }) {
@@ -216,11 +217,11 @@ const hasScript = ({ moments, recording, questions }) =>
 export function nightPage(night, others, root, isShared = false) {
   const trust = trustSection(night.trust);
   const summary = `${root}raw/${night.runId}-summary.json`;
-  const body = html`<a class="skip" href="#${trust ? 'trust' : 'needs'}">Skip the picture</a>
-<main>
+  const body = html`<main>
+${briefingSection(night.briefing)}<a class="skip" href="#${trust ? 'trust' : 'needs'}">Skip the picture</a>
 ${hero(night)}<div class="day">
 ${trust}${needsSection(night)}${storySection(night.flights, summary)}${repairedSection(night, summary)}<div class="pair">${theirsSection(night)}${announcementSection(night, root)}</div>
-${blackBox(night, others, root)}<p class="last"><strong>Nothing was merged.</strong> Redeye has no code that merges or approves. That part is yours.</p>
+${blackBox(night, others, root)}<p class="last"><strong>Nothing was merged.</strong> Redeye has no code that merges or approves.</p>
 </div></main>`;
   return frame({
     title: `${night.headline} Redeye, ${night.repo}, ${night.time.day}`, headline: night.headline, about: aboutText(night), root,

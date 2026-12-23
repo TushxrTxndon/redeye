@@ -1,4 +1,5 @@
 import { decide, explainRefusal, handoverOf, isTrueOf, needsYou, newestOf, plainly, refusalOf, tellNothing } from '../src/decisions.mjs';
+import { briefingOf } from './briefing.mjs';
 import { repairChecks } from './checks.mjs';
 import { readPatch, shortPatch } from './diff.mjs';
 import { fieldText, signsOf } from './field.mjs';
@@ -353,6 +354,8 @@ export function describeNight(night) {
   const announcement = announcementOf(night, decision, headline);
   const { counts } = decision;
   const signs = signsOf({ flights, counts, reviews: reviews.length });
+  const subline = underHeadline(headline, counts, questions);
+  const open = booked.slice(results.length).filter(({ isNewest }) => isNewest).length;
   return {
     runId, sample, hasLog, moments, flights, names, announcement, check: night.check,
     recording: announcement.recording,
@@ -360,7 +363,8 @@ export function describeNight(night) {
     seconds: night.seconds,
     isWatch: shift.command === 'watch',
     duration: durationOf(shift),
-    headline, subline: underHeadline(headline, counts, questions),
+    headline, subline,
+    briefing: briefingOf({ counts, open, stops, reviews, questions, subline, flights, spend: shift.spend }),
     counts, signs, stops, undecided, earlier, questions, reviews,
     fieldText: fieldText({ flights, counts, signs, reviews: reviews.length }),
     records: recordsOf({ flights, stops, moments }),

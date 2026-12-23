@@ -90,6 +90,43 @@ test('from 1 to 60 planes no two stand on one spot, wherever they all are', () =
   }
 });
 
+/** The box of the button on a phone of `screen` pixels, with its frame, in the units of the narrow picture. */
+function buttonOn(screen) {
+  const css = readFileSync(join(root, 'site', 'style.css'), 'utf8');
+  const narrow = css.slice(css.indexOf('@media screen and (max-width: 56.25rem)'));
+  const [, right, topCqw, topRem, width, frame] = /#play \{ left: auto; right: ([\d.]+)%; top: max\(([\d.]+)cqw, ([\d.]+)rem\); width: ([\d.]+)%;[^}]*0 0 0 (\d+)px/.exec(narrow).map(Number);
+  const least = Number(/#play \{[^}]*min-height: ([\d.]+)rem/.exec(css)[1]) * 16;
+  assert.ok(least >= 44, 'a finger can hit it');
+  const unit = 400 / screen;
+  const [end, top] = [400 - right * 4, Math.max(topCqw * 4, topRem * 16 * unit)];
+  return { left: end - width * 4 - frame * unit, right: end + frame * unit, top: top - frame * unit, bottom: top + (least + frame) * unit };
+}
+
+test('on a phone the button covers no sign and no plane that has arrived, with 1, 9 and 42 flights', (t) => {
+  const isApart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+  const mixes = [['landed'], ['holding'], ['diverted'], ['landed', 'holding', 'diverted']];
+  for (const size of [1, 9, 42]) {
+    for (const mix of mixes) {
+      const results = Array.from({ length: size }, (_, index) => ({ id: `a${index}`, number: index + 1, status: mix[index % mix.length], failedChecks: ['x'] }));
+      const { page, described } = pageOf(t, results);
+      const plates = [...cropsOf(page)[1].matchAll(/class="plate" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map((match) => match.slice(1).map(Number));
+      assert.equal(plates.length, 3);
+      const layout = layoutOf('tall', described.flights.map(({ place }) => place));
+      const places = ['stack', 'approach', 'gate', 'apron'];
+      const spots = places.flatMap((place) => spotsAt(layout, Array.from({ length: size }, (_, index) => ({ place, index }))));
+      const covered = [
+        ...plates.map(([x, y, width, height]) => ({ left: x, top: y, right: x + width, bottom: y + height })),
+        // The fin is 22 above the middle of a plane, the wing 15 below it.
+        ...spots.map(({ x, y, scale }) => ({ left: x - 39 * scale, right: x + 39 * scale, top: y - 22 * scale, bottom: y + 15 * scale })),
+      ];
+      for (const screen of [360, 390, 480]) {
+        const button = buttonOn(screen);
+        for (const box of covered) assert.ok(isApart(button, box), `${size} ${mix} on ${screen}: ${JSON.stringify([button, box])}`);
+      }
+    }
+  }
+});
+
 test('with 45 planes the numbers stay large enough on the narrowest screen of each crop', () => {
   // [crop, the narrowest screen that shows it, its width in the picture]
   for (const [crop, screen, width] of [['wide', 900, 1600], ['tall', 360, 400]]) {

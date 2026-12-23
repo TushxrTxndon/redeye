@@ -102,23 +102,30 @@ export function trustOf(night) {
   const repaired = newestOf(night.results).filter(({ status }) => ['landed', 'cleared'].includes(status));
   const drafts = repaired.filter(({ status, fix }) => status === 'landed' && fix?.number);
   const read = readDrafts(drafts, night.review);
+  // The briefing names the one draft and says what is wrong with it, so its line is not repeated here.
+  const isBriefed = drafts.length === 1 && read.some(({ verdict }) => verdict !== 'right');
   const lines = [
     { text: refusedLine(night.results), proof: 'wrong' },
     { text: repaired.length > 0 ? kindsLine(repaired) : '', proof: 'repaired' },
     { text: killsLine(night), proof: 'wrong' },
-    { text: reviewLine(read, drafts.length), proof: read.length > 0 ? 'review' : 'repaired' },
+    { text: reviewLine(read, drafts.length), proof: read.length > 0 ? 'review' : 'repaired', isBriefed },
   ];
   return { lines: lines.filter(({ text }) => text !== ''), read };
 }
 
 export const trustLines = (night) => trustOf(night).lines.map(({ text }) => text);
 
-/** What the models used, as Tirion estimated it. One amount that is missing makes the sum too small, so then there is none. */
-export function fuelLine(spend) {
+/** What the models used, as Tirion estimated it, or null. One amount that is missing makes the sum too small, so then there is none. */
+export function modelTime(spend) {
   const amounts = listOf(spend).map((row) => row?.usdMicros);
-  if (amounts.length === 0 || !amounts.every((amount) => Number.isFinite(amount) && amount >= 0)) return 'Fuel: not recorded.';
+  if (amounts.length === 0 || !amounts.every((amount) => Number.isFinite(amount) && amount >= 0)) return null;
   const dollars = amounts.reduce((sum, amount) => sum + amount, 0) / 1e6;
-  return `Fuel: about $${dollars.toFixed(2)} of model time, estimated at list prices.`;
+  return `$${dollars.toFixed(2)} of model time`;
+}
+
+export function fuelLine(spend) {
+  const used = modelTime(spend);
+  return used ? `Fuel: about ${used}, estimated at list prices.` : 'Fuel: not recorded.';
 }
 
 const readItem = ({ pr, verdict, note, ...draft }) => html`${link(draft)} for PR ${pr}: <strong>${verdict}</strong>. ${note}`;
@@ -127,7 +134,7 @@ const readItem = ({ pr, verdict, note, ...draft }) => html`${link(draft)} for PR
 export function trustSection({ lines, read }) {
   if (lines.length === 0) return false;
   const isGood = read.every(({ verdict }) => verdict === 'right');
-  return section('trust', 'Before you trust this page', html`${list(lines.map(({ text, proof }) => html`<a href="#${proof}">${text}</a>`))}
+  return section('trust', 'Before you trust this page', html`${list(lines.filter(({ isBriefed }) => !isBriefed).map(({ text, proof }) => html`<a href="#${proof}">${text}</a>`))}
 ${read.length > 0 && html`<details id="review"${!isGood && html` open`}><summary>What the person found in each draft</summary>
 ${list(read.map(readItem))}</details>`}`);
 }

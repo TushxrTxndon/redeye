@@ -90,7 +90,7 @@ function layoutCase({ result, lint }, repo) {
 const QUESTIONS = [
   {
     kind: 'untested', title: 'Who writes the missing test?', fits: ({ conditions }) => conditions.some(isCoverage), tell: untestedCase,
-    text: 'The repair passed the tests we have. SonarQube wants more of the new lines tested, and Redeye may not write tests.',
+    text: 'The repair passed the tests we have. SonarQube wants more new lines tested, and Redeye may not write tests.',
   },
   {
     kind: 'unreadable', title: 'This does not even start', fits: ({ result }) => result.verdict === 'cannot-run', tell: ({ result }) => ({ said: messageIn(result.why) }),
@@ -99,7 +99,7 @@ const QUESTIONS = [
   {
     kind: 'disagree', title: 'Who is right, the new code or the old test?', fits: ({ tests }) => tests.length > 0,
     tell: ({ tests, lint }) => ({ said: brokenOf({ failures: tests }), also: lint.map(findingWords) }),
-    text: 'The change breaks tests that describe how it works today. Redeye does not pick a side. Ask the author.',
+    text: 'The change breaks tests of how it works today. Redeye does not pick a side. Ask the author.',
   },
   {
     kind: 'layout', title: 'Format these test files?', fits: ({ lint }) => lint.some(isLayout), tell: layoutCase,

@@ -13,6 +13,9 @@ The tower has a radio. Each of its lines comes from an event in the log or in th
 record shows. The quick show has time only for the most telling ones; the last ten stand on the page as text.
 
 - Every number is counted from the record. What the record does not have reads "not checked".
+- Above the picture stands the briefing: what the night came to, and one link for each thing that waits for a person. What is zero has no
+  line. A fix is in doubt when a person calls it wrong or unsure, or when SonarQube had asked for more tested lines and the last try added
+  no test.
 - Under the picture stands what a reader should know before trusting the page. A person who has read the drafts writes
   `runs/<runId>-review.json`: `{ "by": "…", "at": "2026-12-23T08:00:00Z", "drafts": [{ "number": 32, "verdict": "right", "note": "…" }] }`.
   The verdict is `right`, `wrong` or `unsure`. The page shows verdicts and notes, but not the name. A file with a mistake in it counts as
