@@ -8,6 +8,7 @@ Facts, each with its source. What is not proven yet is listed in docs/EVIDENCE.m
 - [Proof for each claim, and what is missing](docs/EVIDENCE.md)
 - [How Tirion built it and what SonarQube refused](docs/TIRION.md)
 - [What it may not do, with the test for each rule](docs/TRUST.md)
+- [What Omega does, with the numbers of the night](docs/OMEGA.md)
 - [The crew on Omega](src/README.md)
 - [Logs of the nights](runs)
 - [Live morning report](https://tushxrtxndon.github.io/redeye/)

@@ -178,7 +178,7 @@ Each claim, where its proof is, and how to check it without trusting us.
 | Judged on | Claim | Proof | Check it yourself |
 | --- | --- | --- | --- |
 | Tirion and SonarQube | Tirion wrote 81% of the added lines. SonarQube refused three of our own pull requests, and Tirion repaired the cause | [docs/TIRION.md](docs/TIRION.md) | `git log --grep Tirion-Session` |
-| Omega | Killed at any step, Redeye goes on and repeats no finished one | [Crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml), on GitHub's machines | `npm run drill` |
+| Omega | Killed at any step, Redeye goes on and repeats no finished one. In the night it was killed three times | [docs/OMEGA.md](docs/OMEGA.md), and the [crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) on GitHub's machines | `npm run drill` |
 | All three together | Omega ran the repair, Tirion wrote it, and the author heard of it only after SonarQube had passed it. SonarQube refused four other tries, and each refusal went back to Tirion or to a person | [Draft pull request 32](https://github.com/TushxrTxndon/arrow-mirror/pull/32) | `npm run blackbox` |
 | Would a team leave it running? | It cannot merge, and it refuses repairs that cheat | [docs/TRUST.md](docs/TRUST.md), each rule with its code and test | `npm test` |
 | The morning report | Every number is counted from the log | [The live report](https://tushxrtxndon.github.io/redeye/) | `npm run nightdesk` |

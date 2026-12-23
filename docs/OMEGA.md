@@ -1,0 +1,66 @@
+# What Omega does in Redeye
+
+One red pull request is one run of an Omega workflow: 18 steps, a model at two of them, a coding agent at one, and an edge that
+leads back when a repair is refused. The numbers below are from
+[the night of 23 December 2026](../runs/20261222-224152-402f.log), eight hours with nobody at the keyboard.
+
+| | In that night |
+| --- | --- |
+| Pull requests flown | 42 |
+| Steps started and finished | 406 and 403. The three without an end are the three that were killed |
+| Times one role handed work to another | 91 |
+| Times a refusal led back for another try | 5 |
+| Kills and restarts | 3, without a person |
+| Finished steps that ran again after a restart | 0, confirmed by `npm run blackbox` |
+| Written to GitHub | 13 pushes, 12 drafts, 9 comments, each with its row in the ledger |
+
+## Who hands what to whom
+
+| From | To | What | Times |
+| --- | --- | --- | --- |
+| Inspector | Navigator | Failing tests to explain | 24 |
+| Navigator | Mechanic | The likely cause | 21 |
+| Mechanic | Inspector | A repair to prove | 14 |
+| Inspector | Reviewer | A repair that passes the tests, to judge | 14 |
+| Reviewer | Dispatcher | An honest repair to publish | 13 |
+| Mechanic | Navigator | Refused by a rule: try again, with the reason | 3 |
+| Dispatcher | Navigator | Refused by SonarQube: try again, with the reason | 2 |
+
+The Navigator and the Reviewer think with a model. The Mechanic is Tirion, under Omega's supervisor. The Inspector and the
+Dispatcher are plain code on purpose: whether a test passed is not a matter of opinion.
+
+## Which part does what, and what breaks without it
+
+| Omega | Where | Without it |
+| --- | --- | --- |
+| `defineWorkflow` with `workflowLoopEdge` | [crew.mjs](../src/crew.mjs) | A refused repair would be the end. The way back to the Navigator has a limit, so it cannot go round for ever |
+| `AgentWorkflowRunner` with a checkpoint after every step | [durable.mjs](../src/durable.mjs) | A crash at step 17 would start again at step 1 and pay for Tirion twice |
+| `FileOmegaDurableTaskJournalStore` | [durable.mjs](../src/durable.mjs) | Nobody could say which call had been made when the process died |
+| `SubagentSupervisor` | [mechanic.mjs](../src/mechanic.mjs) | A Tirion that hangs would hold up the night, and one left over from a crash would go on editing |
+| `createSqliteSideEffectLedger` | [effects.mjs](../src/effects.mjs) | A second push, draft or comment after a restart would not show |
+| `evaluateSpendBudget`, `accrueSpend` | [budget.mjs](../src/budget.mjs) | One hard case could spend the money of the whole night |
+| `SqliteVectorMemoryStore` | [lessons.mjs](../src/lessons.mjs) | The Navigator would not be offered what an earlier repair taught. We have not measured whether that helps |
+| `InMemoryTraceSink` | [trace.mjs](../src/trace.mjs) | No [public trace](../runs/20261222-224152-402f-trace.jsonl), 2,564 lines without any text from a pull request |
+| Workflow evals with the judge `output.exact` | [eval/](../eval) | "41 of 42 right" would be our word, not a [score](SCORECARD.md) |
+
+## Three kills in the night
+
+[The watchman](../watchman) wrote the times down first, then killed the process and started it again. One of the three, as it stands in
+the two logs:
+
+    01:09:04.032  inspector-head  step-start     pr43
+    01:09:05.028  watchman        killed         SIGKILL
+    01:09:05.059  watchman        restarted
+    01:09:30.352  tower           shift-resume   restarts 1
+    01:09:32.554  inspector-head  step-start     pr43
+
+The step that was cut off ran again. The 33 pull requests that were done stayed done. **The weak point:** all three kills came within
+a minute and hit the same early step, because Redeye had been idle when they were due. None of them hit Tirion at work.
+
+## Pull the plug yourself
+
+    npm run drill                  # one kill, about half a minute, no key and no Docker
+    npm run drill -- --every-step  # one kill at each of the 18 steps
+
+GitHub's machines do the second one [after every change to the code](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml).
+In both, GitHub, SonarQube and Tirion are stand-ins. The kill, Omega, git and the tests are real.
