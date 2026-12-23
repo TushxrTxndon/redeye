@@ -329,6 +329,18 @@ test('the limits name the tests that the formatter laid out', () => {
   assert.doesNotMatch(checksOf(checked())[0], /formatter/);
 });
 
+test('the limits name the test file that Tirion added, and do not take it for a change of the tests', () => {
+  const path = 'tests/test_redeye_48.py';
+  const said = `Tirion added the test file ${path}, because SonarQube asked for more coverage.`;
+  const added = patchOf(path).replace('index ', 'new file mode 100644\nindex ');
+  const textWith = (last) => checksOf(checked({ fix: { ...fix(2), newTest: path } }, last))[0];
+  assert.ok(textWith({ patch: added }).includes(`Limits: Changed 2 lines in 1 file, no existing tests and no settings. ${said}`));
+  assert.ok(textWith().includes(`Limits: Changed 2 lines in 1 file, no existing tests and no settings. ${said}`), 'an earlier attempt added it');
+  assert.ok(textWith({ patch: added + patchOf('tests/a.py'), files: 2, lines: 4 }).includes('in 2 files, with existing tests and no settings.'));
+  assert.ok(textWith({ patch: added.slice(0, -6) }).includes(`tests and settings: not checked. ${said}`), 'a patch that was cut');
+  assert.doesNotMatch(checksOf(checked())[0], /added the test file/);
+});
+
 test('tests that are red on the base too are counted, and not all are said to have passed', () => {
   for (const text of checksOf(checked({ proofs: 1, stillRed: ['db', 'net'] }))) {
     assert.ok(text.includes('Tests: 1,904 tests ran once on the commit that was published; 2 are red on the base too, and no other test failed.'));

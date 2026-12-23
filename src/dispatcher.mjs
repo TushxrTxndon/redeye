@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { end, go, noteRepair, refuse, remote } from './flight.mjs';
 import { describeCondition, describeIssue, fixPullRequest, landedComment, MAX_ISSUES, nameSome, readReview } from './orders.mjs';
+import { addedTest } from './repairs.mjs';
 
 const MOVED_ON = 'The author pushed a new commit or closed the PR.';
 
@@ -64,7 +65,8 @@ export function createDispatcher({ config, scrub, git, github, sonar, effects })
     const { number, url, state, isDraft, base } = await remote('GitHub', () => github.openFix({ branch: branchOf(file), ...text }));
     // A later attempt reuses the draft, unless a person pushed to its branch.
     if (file.fix?.number !== number) effects.note({ flight, stage: 'draft', payload: { attempt: repairs.length, number } });
-    const fix = { number, url, sha: commit, ...(layout && { layout: layout.paths }) };
+    const newTest = addedTest(config, file);
+    const fix = { number, url, sha: commit, ...(layout && { layout: layout.paths }), ...(newTest && { newTest }) };
     if (state !== 'OPEN') return end(file, 'diverted', `Somebody already ${state.toLowerCase()} the fix PR.`, { fix });
     if (!isDraft || base !== config.target.base) {
       return end(file, 'diverted', 'Somebody changed the fix PR, so Redeye leaves it alone.', { fix });

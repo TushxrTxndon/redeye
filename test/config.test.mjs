@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../src/config.mjs';
 
 const TARGET = { repo: 'owner/name', sandbox: 'docker', image: 'node:22' };
@@ -95,6 +96,26 @@ test('the formatter is off at first, and otherwise a command', (t) => {
   assert.deepEqual(load(t, { target: { ...TARGET, format } }).target.format, format);
   for (const bad of [[], [''], 'black', false, ['black', 1]]) {
     assert.throws(() => load(t, { target: { ...TARGET, format: bad } }), /target\.format/, JSON.stringify(bad));
+  }
+});
+
+test('target.newTest is null or the path of a test file with the number in it once', (t) => {
+  assert.equal(load(t, { target: TARGET }).target.newTest, null);
+  for (const newTest of [null, 'tests/test_redeye_{number}.py', 'src/redeye-{number}.test.mjs']) {
+    assert.equal(load(t, { target: { ...TARGET, newTest } }).target.newTest, newTest);
+  }
+  for (const newTest of [
+    '', 7, false, ['tests/test_{number}.py'], 'tests/test_redeye.py', 'tests/{number}/test_{number}.py', 'src/redeye_{number}.py',
+    '/tests/test_{number}.py', 'C:/tests/test_{number}.py', 'tests/../test_{number}.py', './tests/test_{number}.py', 'tests//test_{number}.py',
+    'tests/test_{number}.py/', String.raw`tests\test_{number}.py`, 'tests/test {number}.py', 'tests/test_{number}.py\n', 'tests/test_{number}`.py',
+    '.github/tests/test_{number}.py', 'tests/{number}.lock',
+  ]) assert.throws(() => load(t, { target: { ...TARGET, newTest } }), /target\.newTest/, JSON.stringify(newTest));
+});
+
+test('both configs for Arrow name the new test file', () => {
+  for (const path of ['recipes/arrow/redeye.config.example.json', 'targets/arrow/redeye.config.json']) {
+    const { target } = loadConfig({ env: {}, file: fileURLToPath(new URL(`../${path}`, import.meta.url)) });
+    assert.equal(target.newTest, 'tests/test_redeye_{number}.py', path);
   }
 });
 

@@ -1,3 +1,4 @@
+import { isTestPath } from '../src/guards.mjs';
 import { readJobs, redNames } from './jobs.mjs';
 import { unread } from './verdict.mjs';
 
@@ -19,6 +20,7 @@ export function claimOf(flight, shift) {
     base: isSha(flight.base) ? flight.base : null,
     fixNumber: isNumber(flight.fix?.number) ? flight.fix.number : null,
     fixSha: isSha(flight.fix?.sha) ? flight.fix.sha : null,
+    newTest: typeof flight.fix?.newTest === 'string' && isTestPath(flight.fix.newTest) ? flight.fix.newTest : null,
     alsoRedOnBase: Array.isArray(flight.ci?.alsoRedOnBase) ? flight.ci.alsoRedOnBase : [],
   };
 }

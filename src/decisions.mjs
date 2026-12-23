@@ -131,10 +131,19 @@ export function layoutNote({ fix }) {
   return `The project's formatter laid out ${shown}${more}, and nothing else in ${paths.length === 1 ? 'it' : 'them'} changed.`;
 }
 
+/** The test file that Tirion added to a published fix, as one sentence, or '' when it added none. */
+export function newTestNote({ fix }) {
+  const path = clip(fix?.newTest, MAX_PATH);
+  return path && `Tirion added the test file ${path}, because SonarQube asked for more coverage.`;
+}
+
 function landedLine(result) {
   const { fix, gate } = result;
   const draft = fix?.number ? `Draft #${clip(fix.number, 12)}` : 'A draft';
-  const told = [`${draft} is up for review: ${changeOf(result)}.`, layoutNote(result), testsSay(result), `SonarQube gate ${clip(gate?.state, 20) || 'not checked'}.`];
+  const told = [
+    `${draft} is up for review: ${changeOf(result)}.`, layoutNote(result), newTestNote(result), testsSay(result),
+    `SonarQube gate ${clip(gate?.state, 20) || 'not checked'}.`,
+  ];
   return told.filter(Boolean).join(' ');
 }
 

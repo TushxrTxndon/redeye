@@ -129,12 +129,30 @@ export const isLayoutOnly = (files) => files.length > 0 && files.every(isLaidOut
 
 const passesAsTest = (file) => isTestPath(file.path) && checkDiff([{ ...file, added: [], removed: [] }], { allowTests: true }).length === 0;
 
+/** The file that a diff adds at this path, in a list. One that was there before is not added. */
+export const addedAt = (files, path) => files.filter((file) => path !== null && file.path === path && file.oldPath === null);
+
+/** The guards for the new test, which has a limit of its own, and for all other files. */
+function checkApart(files, tests) {
+  if (tests.length === 0) return checkDiff(files);
+  const others = files.filter((file) => !tests.includes(file));
+  return [...(others.length > 0 ? checkDiff(others) : []), ...checkDiff(tests, { allowTests: true })];
+}
+
+/** The guards for what one attempt changed. The file at the path `newTest` may be new or, in a later attempt, changed. */
+export function checkEdits(files, newTest = null) {
+  const isNewTest = ({ path, oldPath }) => newTest !== null && path === newTest && (oldPath === null || oldPath === newTest);
+  return checkApart(files, files.filter(isNewTest));
+}
+
 /**
  * The guards for all that a fix adds to the author's commit: `laid` are the tests of which only the layout changed, and
- * `reasons` is why the rest is refused. With `paths`, only these tests may have another layout.
+ * `reasons` is why the rest is refused. With `paths`, only these tests may have another layout. Only at the path `newTest`
+ * may a test be added.
  */
-export function checkFix(files, paths = null) {
+export function checkFix(files, paths = null, newTest = null) {
   const laid = files.filter((file) => (paths?.includes(file.path) ?? true) && isLayoutOnly([file]) && passesAsTest(file));
   const others = files.filter((file) => !laid.includes(file));
-  return { laid: laid.map(({ path }) => path), reasons: laid.length > 0 && others.length === 0 ? [] : checkDiff(others) };
+  const isAllLaid = laid.length > 0 && others.length === 0;
+  return { laid: laid.map(({ path }) => path), reasons: isAllLaid ? [] : checkApart(others, addedAt(others, newTest)) };
 }

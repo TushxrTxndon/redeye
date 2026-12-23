@@ -5,6 +5,7 @@
     "test": ["python", "/opt/redeye/tools.py", "--junit", ".redeye-junit.xml"],
     "junit": ".redeye-junit.xml",
     "format": ["python", "/opt/redeye/tools.py", "--format"],
+    "newTest": "tests/test_redeye_{number}.py",
     "sandbox": "docker",
     "image": "redeye-arrow-checks"
   },

@@ -1,5 +1,6 @@
 import { httpsUrl } from '../nightdesk/text.mjs';
 import { readJson } from './files.mjs';
+import { checkDiff, isTestPath } from './guards.mjs';
 
 const DEFAULTS = {
   target: {
@@ -8,6 +9,7 @@ const DEFAULTS = {
     test: ['node', '--test'],
     junit: '.redeye-junit.xml',
     format: null, // the command that lays out the files at its end
+    newTest: null, // where Tirion may add one test file when SonarQube asks for more coverage
     sandbox: 'docker',
     image: null,
     trustedAuthors: [],
@@ -36,6 +38,15 @@ const isPositive = (value) => Number.isFinite(value) && value > 0;
 const isNumberList = (value) => Array.isArray(value) && value.length > 0 && value.every((number) => Number.isSafeInteger(number) && number > 0);
 const isLimit = (value) => value === null || isPositive(value);
 
+/** Whether this names one test file for each pull request, at a place that the guards leave open. */
+function isNewTest(value) {
+  if (!isText(value) || value.split('{number}').length !== 2) return false;
+  const path = value.replace('{number}', '1');
+  const isPlain = /^[\w./-]+$/.test(path) && !path.split('/').some((part) => ['', '.', '..'].includes(part));
+  const file = { path, oldPath: null, added: [], removed: [], binary: false, mode: null };
+  return isPlain && isTestPath(path) && checkDiff([file], { allowTests: true }).length === 0;
+}
+
 function merge(file, problems) {
   const config = { ...structuredClone(DEFAULTS), ...file };
   for (const name of ['target', 'sonar', 'budget', 'tirion']) {
@@ -54,11 +65,12 @@ function applyEnv(config, env) {
   config.discord = { webhook: env.DISCORD_WEBHOOK || null };
 }
 
-function targetProblems({ repo, test, format, sandbox, image, trustedAuthors, only }) {
+function targetProblems({ repo, test, format, newTest, sandbox, image, trustedAuthors, only }) {
   const checks = [
     [isText(repo) && /^[\w-]+\/[\w.-]+$/.test(repo) && !/\/\.{1,2}$/.test(repo), 'target.repo must be "owner/name"'],
     [isTextList(test) && test.length > 0, 'target.test must be a non-empty array of strings'],
     [format === null || (isTextList(format) && format.length > 0), 'target.format must be null or a non-empty array of strings'],
+    [newTest === null || isNewTest(newTest), 'target.newTest must be null or the relative path of a test file with {number} in it once'],
     [sandbox === 'docker' || sandbox === 'host', 'target.sandbox must be "docker" or "host"'],
     [sandbox !== 'docker' || isText(image), 'target.image is required when target.sandbox is "docker"'],
     [isTextList(trustedAuthors), 'target.trustedAuthors must be an array of logins'],

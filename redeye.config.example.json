@@ -4,6 +4,7 @@
     "base": "main",
     "test": ["node", "--test", "--test-reporter=junit", "--test-reporter-destination=.redeye-junit.xml"],
     "junit": ".redeye-junit.xml",
+    "newTest": null,
     "sandbox": "docker",
     "image": "node:22-slim",
     "trustedAuthors": []

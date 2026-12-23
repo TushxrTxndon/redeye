@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseDiff } from '../src/guards.mjs';
-import { checkFix, isLayoutOnly } from '../src/layout.mjs';
+import { checkEdits, checkFix, isLayoutOnly } from '../src/layout.mjs';
 
 const PATH = 'tests/test_add.py';
 const fileOf = (removed, added, extra = {}) => ({ path: PATH, oldPath: PATH, binary: false, mode: '100644', removed, added, ...extra });
@@ -87,6 +87,32 @@ test('the check of a fix lets the layout of a test through, and nothing else in 
   assert.deepEqual(check(LAID + diffOf('src/a.py', 'a', 'b  # noqa')), { laid: [PATH], reasons: ['src/a.py: silences a checker'] });
   assert.deepEqual(check(diffOf('src/a.py', 'x=1', 'x = 1')), { laid: [], reasons: [] });
   assert.deepEqual(check(''), { laid: [], reasons: ['empty diff'] });
+});
+
+const NEW = 'tests/test_redeye_7.py';
+const added = (path, lines = 1) => fileOf([], Array(lines).fill('x'), { path, oldPath: null });
+
+test('one new test file is let through at its own path only, with a limit of its own', () => {
+  const source = (lines) => fileOf([], Array(lines).fill('x'), { path: 'src/a.py', oldPath: 'src/a.py' });
+  const changed = fileOf(['x'], ['y'], { path: NEW, oldPath: NEW });
+  const [closed, tooLong] = [[`${NEW}: protected path`], [`${NEW}: 121 changed lines, limit is 120`]];
+  for (const [files, own, whole] of [
+    [[added(NEW)], [], []],
+    [[source(120), added(NEW, 120)], [], []],
+    [[source(1), added(NEW, 121)], tooLong, tooLong],
+    [[source(121), added(NEW)], ['src/a.py: 121 changed lines, limit is 120'], ['src/a.py: 121 changed lines, limit is 120']],
+    [[changed], [], closed],
+    [[added(NEW), added('tests/test_b.py')], ['tests/test_b.py: protected path'], ['tests/test_b.py: protected path']],
+    [[fileOf(['x'], ['x'], { path: NEW, oldPath: 'tests/test_b.py' })], [closed[0].replace(NEW, 'tests/test_b.py'), closed[0]], [closed[0].replace(NEW, 'tests/test_b.py'), closed[0]]],
+    [[added(NEW, 1)].map((file) => ({ ...file, mode: '120000' })), [`${NEW}: symlink`], [`${NEW}: symlink`]],
+    [[], ['empty diff'], ['empty diff']],
+  ]) {
+    assert.deepEqual(checkEdits(files, NEW), own);
+    assert.deepEqual(checkFix(files, [], NEW).reasons, whole);
+  }
+  assert.deepEqual(checkEdits([added(NEW)]), closed);
+  assert.deepEqual(checkFix([added(NEW)]).reasons, closed);
+  assert.deepEqual(checkFix([...parseDiff(LAID), added(NEW)], [PATH], NEW), { laid: [PATH], reasons: [] });
 });
 
 test('a protected file or a link in a folder of tests is no layout', () => {

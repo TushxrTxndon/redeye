@@ -1,7 +1,9 @@
 import { join } from 'node:path';
 import { readJson, writeAtomic } from './files.mjs';
 import { end, go, refuse, remote } from './flight.mjs';
+import { parseDiff } from './guards.mjs';
 import { clip, describeCondition, describeIssue, MAX_ISSUES, nameSome, reviewRequest } from './orders.mjs';
+import { addedTest } from './repairs.mjs';
 import { judge, proves } from './verdict.mjs';
 
 const MAX_MESSAGES = 20;
@@ -24,6 +26,19 @@ const messagesOf = (run, failures) =>
 
 /** In the second run after a repair, a target that still fails has passed once. */
 const asFlaky = (reason) => reason.replace(/^Still failing:/, 'Passed once and failed once after the repair:');
+
+/** Whether a test passed that the head did not have. What a linter says of a changed file has that file's name, and is no test. */
+function hasNewTest({ before, after, diff }) {
+  const known = new Set([...before.passed, ...before.failed]);
+  const paths = parseDiff(diff).flatMap(({ path }) => path ?? []);
+  return after.passed.some((id) => !known.has(id) && !paths.some((path) => id.endsWith(path)));
+}
+
+/** Why this run after a repair does not prove it. The list is empty when it does. */
+function reasonsAgainst({ proven, turn, newTest, ...runs }) {
+  if (!proven.ok) return turn === 1 ? proven.reasons : proven.reasons.map(asFlaky);
+  return newTest && !hasNewTest(runs) ? [`No test of the new file ${newTest} ran.`] : [];
+}
 
 /** What the flight's file keeps of a run. The passed tests can be thousands, so they stay out of it. */
 const withoutPassed = ({ ran, failed, messages, error }) => ({ ran, failed, messages, error });
@@ -155,7 +170,7 @@ export function createInspector({ config, stateDir, imageId = null, log, git, gi
 
   /**
    * Runs the tests on a fresh checkout of the commit that would be published, so nothing else can make them pass.
-   * A flaky test can pass once by luck, so a repair of failing tests has to be proven twice.
+   * A flaky test can pass once by luck, so a repair of failing tests, or with a new one, has to be proven twice.
    */
   async function proof(file) {
     const before = await headBefore(file);
@@ -164,17 +179,19 @@ export function createInspector({ config, stateDir, imageId = null, log, git, gi
     const error = before.error ?? base.error;
     if (error) return end(file, 'diverted', `The repair could not be proven: ${error}.`);
     const tree = await git.checkout(`${file.flight.id}-proof`, file.commit);
-    const proofs = file.failures.length > 0 ? 2 : 1;
+    const newTest = addedTest(config, file);
+    const proofs = file.failures.length > 0 || newTest ? 2 : 1;
     const stillRed = new Set();
     let ran;
     for (let turn = 1; turn <= proofs; turn += 1) {
       const after = await runTests(tree);
       const proven = proves({ before, after, target: file.failures, baseFailed: base.failed });
-      if (!proven.ok) return refuse(file, 'Inspector', turn === 1 ? proven.reasons : proven.reasons.map(asFlaky));
+      const reasons = reasonsAgainst({ proven, turn, newTest, before, after, diff: file.diff });
+      if (reasons.length > 0) return refuse(file, 'Inspector', reasons);
       for (const id of proven.stillRed) stillRed.add(id);
       ran = after.ran;
     }
-    const request = reviewRequest({ ...file, title: file.flight.title, diff: file.diff });
+    const request = reviewRequest({ ...file, newTest, title: file.flight.title, diff: file.diff });
     return go(file, 'review', { ran, proofs, stillRed: [...stillRed], request });
   }
 

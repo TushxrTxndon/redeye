@@ -334,6 +334,21 @@ test('a fix may lay out a test, and the evidence says that nothing else in it ch
   assert.doesNotMatch((await examine()).by['fix-diff'].evidence, /layout/);
 });
 
+test('a fix may add a test file only where the record names it, and the evidence says so', async () => {
+  const compare = `/repos/acme/app/compare/${HEAD}...${FIX}`;
+  const path = 'tests/test_redeye_7.py';
+  const edited = DIFF.replaceAll('src/add.mjs', path);
+  const added = edited.replace('index ', 'new file mode 100644\nindex ');
+  const naming = (newTest) => ({ summary }) => { summary.results[0].fix.newTest = newTest; };
+  const good = await examine({ doctor: naming(path), record: { [compare]: DIFF + added } });
+  assertOnly(good, {});
+  assert.match(good.by['fix-diff'].evidence, /tests\/test_redeye_7\.py\. It adds the test file tests\/test_redeye_7\.py\.$/);
+  for (const [doctor, diff] of [
+    [undefined, DIFF + added], [naming('tests/test_other.py'), DIFF + added], [naming([path]), DIFF + added], [naming(path), DIFF + edited],
+    [naming(path), DIFF + added + added.replaceAll(path, 'tests/test_more.py')],
+  ]) assertOnly(await examine({ doctor, record: { [compare]: diff } }), { 'fix-diff': 'contradicted' });
+});
+
 test('the gate has to have passed, and for the fix commit', async () => {
   const status = '/api/qualitygates/project_status';
   const list = '/api/project_pull_requests/list';
