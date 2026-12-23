@@ -32,6 +32,9 @@ Each claim, and what you can open now to check it. New here? Start with [JUDGES.
   the real Tirion was killed at work, and Redeye went on; GitHub and SonarQube were stand-ins there.
 - Many repairs of failing tests. For eight of the night's nine our checks had found only formatting, lint or type errors.
 - A night on a repository where the pull requests arrive by themselves. 16 of ours were opened by a timer.
+- [Draft 57](https://github.com/TushxrTxndon/arrow-mirror/pull/57) is not evidence. It is a repair for pull request 10 from a rehearsal
+  on 23 December that was started again with publishing on by mistake. We stopped it after a few minutes, before Redeye had commented.
+  SonarQube passed the draft, but only 50% of its new lines are tested and it adds no test. No number here counts it.
 
 ## How it was built
 
