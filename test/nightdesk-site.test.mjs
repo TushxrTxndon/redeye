@@ -5,9 +5,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { buildSite, main } from '../nightdesk/index.mjs';
-import { SAMPLE_MARK } from '../nightdesk/nights.mjs';
+import { readNights, SAMPLE_MARK } from '../nightdesk/nights.mjs';
+import { describeNight } from '../nightdesk/report.mjs';
 import { fourRuns } from '../nightdesk/runs.mjs';
-import { makeSampleNights } from './fixtures/sample-nights.mjs';
+import { checkDiff, isTestPath, parseDiff } from '../src/guards.mjs';
+import { makeSampleNights, SHAPE, SHAPE_ID, writeArrowShape } from './fixtures/sample-nights.mjs';
 
 let root;
 let runs;
@@ -305,6 +307,104 @@ test('invented flights are marked, recorded ones are not', (t) => {
   const { page: real } = siteOf(t, { summary: { shift: {}, results: [] }, log: '' });
   assert.doesNotMatch(real, /[Ss]ample/);
   assert.ok(existsSync(join(runs, SAMPLE_MARK)));
+});
+
+/** The sample in the shape of the long night, as its files and as the page reads them. */
+function shaped(t) {
+  const folder = mkdtempSync(join(root, 'shape '));
+  t.after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
+  const [night] = readNights(writeArrowShape(join(folder, 'runs')));
+  return { folder, night, results: night.results, having: (status) => night.results.filter((result) => result.status === status) };
+}
+
+const lintIn = (failures) => failures.flatMap((name) => {
+  const [, tool, path] = /^lint\.(\w+) > (\S+)$/.exec(name) ?? [];
+  return tool ? [{ tool, isTest: isTestPath(path) }] : [];
+});
+const isFormat = ({ tool, isTest }) => isTest && ['black', 'isort'].includes(tool);
+
+test('the sample of the long night has the flights that it promises', (t) => {
+  const { results, having } = shaped(t);
+  assert.equal(results.length, SHAPE.flights);
+  assert.equal(new Set(results.map(({ id }) => id)).size, SHAPE.flights);
+  const held = having('holding');
+  assert.deepEqual([held.length, new Set(held.map(({ notes }) => notes[0])).size], [SHAPE.held, 1]);
+
+  const landed = having('landed');
+  assert.equal(landed.length, SHAPE.repaired);
+  const tools = landed.flatMap(({ failures }) => lintIn(failures));
+  assert.deepEqual([tools.length, new Set(tools.map(({ tool }) => tool)).size], [SHAPE.lintRepairs, 4]);
+  const [story, ...others] = landed.filter(({ repairs }) => repairs.length > 1);
+  assert.deepEqual([story.number, others.length, story.repairs[0].refusedBy], [SHAPE.story, 0, 'Reviewer']);
+  assert.equal(lintIn(story.failures).length, 0);
+  assert.notEqual(story.repairs[0].patch, story.repairs[1].patch);
+});
+
+test('the flights for a person in that sample are of four kinds', (t) => {
+  const needs = shaped(t).having('diverted');
+  assert.equal(needs.length, SHAPE.needs);
+  const kindOf = ({ verdict, failures, repairs }) => {
+    if (verdict === 'cannot-run') return 'unreadable';
+    if (repairs.at(-1)?.refusedBy === 'Dispatcher') return 'coverage';
+    return lintIn(failures).length === failures.length ? 'format' : 'judgement';
+  };
+  const { format, judgement, coverage, unreadable } = Object.groupBy(needs, kindOf);
+  assert.deepEqual({ format: format.length, judgement: judgement.length, coverage: coverage.length, unreadable: unreadable.length }, SHAPE.kinds);
+
+  for (const { failures } of format) assert.ok(lintIn(failures).some(isFormat) && lintIn(failures).every(({ isTest }) => isTest));
+  assert.deepEqual(format.filter(({ failures }) => lintIn(failures).some(({ tool }) => tool === 'flake8')).map(({ number }) => number), [SHAPE.formatAndLint]);
+  for (const { repairs } of judgement) assert.ok(repairs.at(-1).reasons.length > 0);
+  assert.ok(judgement.some(({ repairs }) => repairs.at(-1).patch === ''), 'Tirion changed nothing');
+  assert.deepEqual(judgement.filter(({ failures }) => lintIn(failures).some(isFormat)).map(({ number }) => number), [SHAPE.judgementAndFormat]);
+  for (const { gate, repairs, fix } of coverage) {
+    const [{ metric, actual, threshold }] = gate.conditions;
+    assert.ok(metric === 'new_coverage' && Number(actual) < Number(threshold) && fix.number > 0);
+    assert.deepEqual(repairs.at(-1).gate.conditions, gate.conditions);
+  }
+  assert.deepEqual(coverage.filter(({ verdict }) => verdict === 'gate').map(({ number }) => number), [SHAPE.uncoveredBefore]);
+  assert.match(unreadable[0].why, /almanac\/clock\.py", line 215.*IndentationError/s);
+});
+
+test('the record of that sample agrees with itself, as a real one does', (t) => {
+  const { night: { shift, events, kills }, results } = shaped(t);
+  for (const { id, status, why, repairs, startedAt, finishedAt } of results) {
+    const own = events.filter(({ flight }) => flight === id);
+    assert.deepEqual([own.at(-1).event, own.at(-1).status, own.at(-1).why], ['flight-done', status, why]);
+    assert.equal(own.filter(({ event, agent }) => event === 'step-done' && agent === 'mechanic-repair').length, repairs.length);
+    assert.ok(Date.parse(startedAt) < Date.parse(finishedAt));
+    for (const { refusedBy, patch, files, lines } of repairs) {
+      const changed = parseDiff(patch);
+      assert.deepEqual([changed.length, changed.reduce((sum, { added, removed }) => sum + added.length + removed.length, 0)], [files, lines]);
+      assert.equal(checkDiff(changed).length > 0, refusedBy === 'Mechanic', id);
+    }
+  }
+  const times = events.map(({ at }) => Date.parse(at));
+  assert.deepEqual(times, times.toSorted((a, b) => a - b));
+
+  assert.deepEqual([kills.planned.length, kills.done.length, shift.restarts], [SHAPE.kills, SHAPE.kills, SHAPE.kills]);
+  assert.ok(kills.done.at(-1).at - kills.done[0].at <= 60_000);
+  assert.ok(kills.done.every(({ at, plannedAt }) => plannedAt < at));
+
+  const ids = new Set(results.map(({ id }) => id));
+  assert.ok(shift.spend.every(({ flight, usdMicros }) => (flight === null || ids.has(flight)) && usdMicros > 0));
+  assert.equal(shift.spend.filter(({ run }) => run).length, results.reduce((sum, { repairs }) => sum + repairs.length, 0));
+  assert.ok(shift.spend.reduce((sum, { usdMicros }) => sum + usdMicros, 0) < shift.budget.nightUsd * 1e6);
+});
+
+test('that sample is marked, fills a page and has the same bytes twice', (t) => {
+  const { folder, night } = shaped(t);
+  const [runs, again] = [join(folder, 'runs'), writeArrowShape(join(folder, 'again'))];
+  const names = readdirSync(runs);
+  assert.ok(names.includes(SAMPLE_MARK) && names.includes(`${SHAPE_ID}-summary.json`));
+  assert.deepEqual(readdirSync(again), names);
+  for (const name of names) assert.equal(read(runs, name), read(again, name), name);
+  buildSite({ runs, out: join(folder, 'site') });
+  const page = read(folder, 'site', 'index.html');
+  assert.match(page, /<p class="sample">/);
+  assert.doesNotMatch(page, /undefined|NaN|\[object/);
+  const { counts, stops, moments } = describeNight(night);
+  assert.deepEqual([counts.red, counts.held, counts.repaired, stops.length], [SHAPE.flights, SHAPE.held, SHAPE.repaired, 1]);
+  assert.equal(moments.filter(({ trouble, kill }) => trouble === 'restart' && kill).length, SHAPE.kills);
 });
 
 test('a night with next to nothing in it still gets a page', (t) => {

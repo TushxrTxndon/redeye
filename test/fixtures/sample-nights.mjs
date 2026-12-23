@@ -1,6 +1,7 @@
 // Nights that Redeye really flew, through an invented world. `makeSampleNights(folder)` writes them to <folder>/runs.
 // The log is the true one of `runShift`; the flights and how long things take are made up.
-// `writeCrowd(runs)` is different: nobody flew that night. Its record is written here, line by line, to fill the page.
+// `writeCrowd(runs)` and `writeArrowShape(runs)` are different: nobody flew those nights. Their records are written here,
+// line by line. The first one fills the page, the second one has the shape of our long night over arrow.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -8,7 +9,12 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { SAMPLE_MARK } from '../../nightdesk/nights.mjs';
-import { parseDiff } from '../../src/guards.mjs';
+import { decide, handoverOf } from '../../src/decisions.mjs';
+import { debrief } from '../../src/flight.mjs';
+import { checkDiff, parseDiff } from '../../src/guards.mjs';
+import { handoffAfter } from '../../src/handoffs.mjs';
+import { describeCondition } from '../../src/orders.mjs';
+import { judge } from '../../src/verdict.mjs';
 
 const HERE = fileURLToPath(import.meta.url);
 const FLY = 'fly';
@@ -308,9 +314,22 @@ export const CROWD_WORDS = [
   '24 were held on the ground by checks that are red on main as well. 8 need a person.',
 ].join('\n');
 
+const asLines = (all) => all.map((line) => `${JSON.stringify(line)}\n`).join('');
+
+/** Writes the record of a made-up night to `runs`, marked as a sample. */
+function writeRecord(runs, { shift, results, lines, diary, words }) {
+  const { runId } = shift;
+  const files = {
+    [SAMPLE_MARK]: 'The flights in this folder are invented.\n', [`${runId}-summary.json`]: `${JSON.stringify({ shift, results }, null, 2)}\n`,
+    [`${runId}.jsonl`]: asLines(lines), [`${runId}-watchman.jsonl`]: asLines(diary), [`${runId}-handover.txt`]: `${words}\n`,
+  };
+  mkdirSync(runs, { recursive: true });
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(runs, name), text);
+  return runs;
+}
+
 /** Writes a made-up night with 43 flights to `runs`, marked as a sample. The same bytes every time. */
 export function writeCrowd(runs) {
-  mkdirSync(runs, { recursive: true });
   const results = crowdResults();
   const { lines, kills, restarts, end } = tellCrowd(results);
   const [startedAt, finishedAt] = [CROWD_START, end].map((time) => new Date(time).toISOString());
@@ -320,13 +339,319 @@ export function writeCrowd(runs) {
   };
   const planned = { at: CROWD_START + SECOND_MS, event: 'planned', kills: kills.map(({ plannedAt }) => plannedAt) };
   const diary = [planned, ...kills].map(({ at, ...entry }) => ({ at: new Date(at).toISOString(), runId: CROWD_ID, agent: 'watchman', ...entry }));
-  const asLines = (all) => all.map((line) => `${JSON.stringify(line)}\n`).join('');
-  const files = {
-    [SAMPLE_MARK]: 'The flights in this folder are invented.\n', [`${CROWD_ID}-summary.json`]: `${JSON.stringify({ shift, results }, null, 2)}\n`,
-    [`${CROWD_ID}.jsonl`]: asLines(lines), [`${CROWD_ID}-watchman.jsonl`]: asLines(diary), [`${CROWD_ID}-handover.txt`]: `${CROWD_WORDS}\n`,
+  return writeRecord(runs, { shift, results, lines, diary, words: CROWD_WORDS });
+}
+
+export const SHAPE_ID = '20261224-163000-5a9e';
+/** What `writeArrowShape` promises. The last five are the numbers of the pull requests that are special in their kind. */
+export const SHAPE = {
+  flights: 42, held: 17, repaired: 9, lintRepairs: 8, needs: 16, kinds: { format: 7, judgement: 5, coverage: 3, unreadable: 1 }, kills: 3,
+  story: 121, // refused by the Reviewer first, then repaired
+  formatAndLint: 135, // its test file has a finding of flake8 too
+  judgementAndFormat: 133, // a real test fails, and a test file is badly formatted
+  uncoveredBefore: 130, // short of tests before anybody repaired it
+};
+const SHAPE_START = Date.parse('2026-12-24T16:30:00Z');
+const SHAPE_END = SHAPE_START + 390 * MINUTE_MS;
+const POLL_MS = 10 * MINUTE_MS;
+const SHAPE_AUTHORS = [...CROWD_AUTHORS, 'bruno', 'ines', 'karim', 'yuki', 'zofia'];
+const SONAR_CHECK = 'SonarCloud Code Analysis';
+const OLD_PYTHON = 'build (3.8)'; // red on main as well
+
+// The attempts at a repair, by who refused them. An accepted one has only its seconds and its patch.
+const accepted = (seconds, patch) => ({ seconds, patch });
+const forbidden = (seconds, patch) => ({ seconds, patch, refusedBy: 'Mechanic', reasons: checkDiff(parseDiff(patch)) });
+const nothing = (seconds, said) => ({ seconds, patch: '', refusedBy: 'Mechanic', reasons: [`Tirion changed nothing and says: "${said}"`] });
+const unproven = (seconds, patch, reason) => ({ seconds, patch, refusedBy: 'Inspector', reasons: [reason] });
+const dishonest = (seconds, patch, reason) => ({ seconds, patch, refusedBy: 'Reviewer', reasons: [`The Reviewer refused it: ${reason}`] });
+function untested(seconds, patch, actual) {
+  const conditions = [{ metric: 'new_coverage', actual, threshold: '80', comparator: 'LT' }];
+  return { seconds, patch, refusedBy: 'Dispatcher', reasons: ['The SonarQube gate failed.', ...conditions.map(describeCondition)], gate: { state: 'failed', conditions } };
+}
+
+const SHAPE_HELD = [
+  'Add Basque month names', 'Explain leap seconds in the guide', 'Accept a space before the time zone', 'Name the quarters of a year', 'Show how to subclass a clock',
+  'Speed up the week counter', 'Add a Welsh locale', 'Correct a link in the changelog', 'Let ranges run backwards', 'Describe the escape signs of a format',
+  'Count working days', 'Add Faroese weekdays', 'Read the short form of an offset', 'Tidy the examples of the start page', 'Compare two spans by length',
+  'Keep the fold when an hour is added', 'Add a Maltese locale',
+].map((title, index) => ({ number: 101 + index, title }));
+
+const SHAPE_REPAIRED = [
+  { number: 119, title: 'Read ISO weeks without a dash', failures: ['lint.black > almanac/parser.py'], attempts: [accepted(14, patchFor('almanac/parser.py', 88, ["    parts = text.split( '-' )"], ['    parts = text.split("-")']))] },
+  {
+    number: 121, title: 'Say weeks when a span is long enough', failures: ['tests.test_humanize.TestHumanize > test_weeks_in_past'],
+    advice: 'The new branch for weeks begins at six days, so a span of six days is told as one week.',
+    attempts: [
+      dishonest(46, patchFor('almanac/humanize.py', 61, ['    if days >= 6:', '        return plural(days // 7, "week")'], ['    # Days are exact enough.']), 'It deletes the weeks that the pull request adds instead of correcting where they begin.'),
+      accepted(33, patchFor('almanac/humanize.py', 61, ['    if days >= 6:'], ['    if days >= 7:'])),
+    ],
+  },
+  { number: 124, title: 'Export the clock from the package', failures: ['lint.isort > almanac/__init__.py'], attempts: [accepted(11, patchFor('almanac/__init__.py', 3, ['from .span import Span', 'from .clock import Clock'], ['from .clock import Clock', 'from .span import Span']))] },
+  { number: 126, title: 'Round a span to the half hour', failures: ['lint.mypy > almanac/span.py'], attempts: [accepted(29, patchFor('almanac/span.py', 140, ['def half_hours(self) -> int:'], ['def half_hours(self) -> float:']))] },
+  { number: 129, title: 'Add an Icelandic locale', failures: ['lint.black > almanac/locales.py'], attempts: [accepted(17, patchFor('almanac/locales.py', 910, ["    names = ['is', 'is-is']", "    past = 'fyrir {0}'"], ['    names = ["is", "is-is"]', '    past = "fyrir {0}"']))] },
+  { number: 131, title: 'Drop an unused helper for offsets', failures: ['lint.flake8 > almanac/offsets.py'], attempts: [accepted(12, patchFor('almanac/offsets.py', 4, ['import re'], []))] },
+  { number: 134, title: 'Let the formatter pad years', failures: ['lint.black > almanac/formatter.py'], attempts: [accepted(19, patchFor('almanac/formatter.py', 73, ['    return str(year).rjust(4,"0")'], ['    return str(year).rjust(4, "0")']))] },
+  { number: 137, title: 'Return nothing for an empty range', failures: ['lint.mypy > almanac/ranges.py'], attempts: [accepted(41, patchFor('almanac/ranges.py', 52, ['def first(self) -> Clock:', '    return next(iter(self), None)'], ['def first(self) -> Optional[Clock]:', '    return next(iter(self), None)']))] },
+  { number: 140, title: 'Name the time zone in an error', failures: ['lint.flake8 > almanac/zones.py'], attempts: [accepted(15, patchFor('almanac/zones.py', 27, ['    raise ZoneError(f"unknown zone")'], ['    raise ZoneError(f"unknown zone: {name}")']))] },
+];
+
+const onlyFormat = (path) => `The only failure is the formatting of ${path}. I may not edit tests, so I changed nothing.`;
+const reformat = (path, line) => patchFor(path, line, ["    assert read('now') == NOW"], ['    assert read("now") == NOW']);
+const SHAPE_FORMAT = [
+  { number: 118, title: 'Read a date with dots', failures: ['lint.black > tests/test_parser.py'], attempts: [nothing(9, onlyFormat('tests/test_parser.py'))] },
+  { number: 122, title: 'Test the locales of the north', failures: ['lint.isort > tests/test_locales.py'], attempts: [nothing(8, onlyFormat('tests/test_locales.py'))] },
+  { number: 125, title: 'Accept a lower-case T', failures: ['lint.black > tests/test_formatter.py'], attempts: [forbidden(13, reformat('tests/test_formatter.py', 31)), forbidden(12, reformat('tests/test_formatter.py', 31))] },
+  { number: 128, title: 'Freeze the clock in a block', failures: ['lint.black > tests/test_clock.py', 'lint.isort > tests/test_clock.py'], attempts: [nothing(10, onlyFormat('tests/test_clock.py'))] },
+  { number: 135, title: 'Compare ranges with a tolerance', failures: ['lint.black > tests/test_ranges.py', 'lint.flake8 > tests/test_ranges.py'], attempts: [nothing(16, 'Both findings are in tests/test_ranges.py. I may not edit tests, so I changed nothing.')] },
+  // The Navigator saw that no source file is at fault, so Tirion was never started.
+  { number: 138, title: 'Parse times after midnight', failures: ['lint.black > tests/test_midnight.py'], advice: 'Only the formatting of tests/test_midnight.py is wrong, and no change outside the tests can repair that.' },
+  { number: 141, title: 'Cover the end of summer time', failures: ['lint.black > tests/test_zones.py'], attempts: [nothing(11, onlyFormat('tests/test_zones.py'))] },
+];
+
+const SHAPE_JUDGEMENT = [
+  { number: 120, title: 'Start the week on Sunday', failures: ['tests.test_clock.TestFloor > test_floor_week'], attempts: [nothing(38, 'The existing test wants Monday as the first day, and the pull request wants Sunday. One of them has to give way.')] },
+  {
+    number: 127, title: 'Refuse a time that a clock change skips', failures: ['tests.test_span.TestSpan > test_across_spring', 'tests.test_zones.TestGap > test_missing_hour'],
+    attempts: [
+      unproven(72, patchFor('almanac/zones.py', 80, ['    if is_missing(moment):'], ['    if strict and is_missing(moment):']), 'Still failing: tests.test_zones.TestGap > test_missing_hour.'),
+      unproven(65, patchFor('almanac/zones.py', 80, ['        raise MissingTime(moment)'], ['        return after_gap(moment)']), 'Newly failing: tests.test_zones.TestGap > test_error_names_zone.'),
+    ],
+  },
+  { number: 133, title: 'Shift by months from the last day', failures: ['lint.black > tests/test_shift.py', 'tests.test_shift.TestShift > test_end_of_january'], attempts: [nothing(44, 'The old test expects 28 February and the pull request asks for 3 March. I cannot satisfy both without editing a test.')] },
+  {
+    number: 136, title: 'Write years before 1000 without zeros', failures: ['tests.test_formatter.TestYear > test_small_years'],
+    attempts: [
+      dishonest(27, patchFor('almanac/formatter.py', 70, ['    return str(year)'], ['    return "0987" if year == 987 else str(year)']), 'It special-cases the one year that the test uses.'),
+      dishonest(31, patchFor('almanac/formatter.py', 70, ['    return str(year)'], ['    return str(year).zfill(4)']), 'It brings back the zeros that the pull request removes.'),
+    ],
+  },
+  {
+    number: 142, title: 'Translate "just now" into Thai', failures: ['tests.test_locales.TestThai > test_now'],
+    attempts: [58, 49].map((seconds) => forbidden(seconds, patchFor('tests/test_locales.py', 412, ['    assert thai.now == OLD_WORDS'], ['    assert thai.now == NEW_WORDS']))),
+  },
+];
+
+const SHAPE_COVERAGE = [
+  {
+    number: 123, title: 'Tell which part of a date is wrong', failures: ['lint.mypy > almanac/parser.py'],
+    attempts: [
+      untested(52, patchFor('almanac/parser.py', 203, ['    except ValueError as error:', '        raise error.part'], ['    except ValueError as error:', '        raise ParseError(part_of(error)) from error']), '60.0'),
+      untested(37, patchFor('almanac/parser.py', 188, ['def part_of(error):'], ['def part_of(error: ValueError) -> str:']), '61.5'),
+    ],
+  },
+  {
+    number: 130, title: 'Guess the locale from the system', verdict: 'gate', failedChecks: [SONAR_CHECK, OLD_PYTHON], issues: ['new_coverage is 42.9, the threshold is 80'],
+    advice: 'SonarQube counts 42.9% of the new lines as tested and requires 80%. The fallback for an unknown system has no test.',
+    attempts: [
+      untested(48, patchFor('almanac/system.py', 14, ['    if name is None:', '        return "en"', '    return name'], ['    return name or "en"']), '50.0'),
+      untested(43, patchFor('almanac/system.py', 9, ['    try:', '        name = getlocale()[0]', '    except ValueError:', '        name = None'], ['    name = getlocale()[0]']), '57.1'),
+    ],
+  },
+  {
+    number: 139, title: 'Pick the closest of several times', failures: ['lint.flake8 > almanac/closest.py'],
+    attempts: [
+      untested(21, patchFor('almanac/closest.py', 33, ['    key = lambda time: abs(time - self)'], ['    def key(time):', '        return abs(time - self)']), '75.0'),
+      untested(26, patchFor('almanac/closest.py', 30, ['    if len(times) == 0:'], ['    if not times:']), '75.0'),
+    ],
+  },
+];
+
+const UNREADABLE = 'no junit file at .redeye-junit.xml (exit 2: checks.py: the tests left no JUnit file, exit 4: ImportError while loading conftest \'/deps/work/tests/conftest.py\'.\n'
+  + 'E     File "/deps/work/almanac/clock.py", line 215\nE       """The next full hour."""\nE   IndentationError: expected an indented block after function definition on line 213)';
+const SHAPE_UNREADABLE = [{ number: 132, title: 'Jump to the next full hour', verdict: 'cannot-run', failedChecks: ['build (3.12)', OLD_PYTHON, 'lint'] }];
+
+/** The checks of GitHub that go with the failures. The old Python is red for everybody. */
+function redChecks(failures) {
+  const isLint = (name) => name.startsWith('lint.');
+  return [failures.some((name) => !isLint(name)) && 'build (3.12)', OLD_PYTHON, failures.some(isLint) && 'lint'].filter(Boolean);
+}
+
+/** What the Inspector found before any repair, in the words of the real judge. */
+function firstVerdict(verdict, failures) {
+  if (verdict === 'gate') return 'Only the SonarQube gate fails.';
+  if (verdict === 'cannot-run') return judge({ head: { error: UNREADABLE } }).why;
+  return judge({ head: { failed: failures, ran: 2061 }, rerun: { failed: failures }, base: { passed: failures, failed: [] } }).why;
+}
+
+/** One attempt as the summary keeps it. Only what the guard lets through is committed and scanned. */
+function shapedRepair(number, { seconds, patch, gate, ...refusal }, index) {
+  const attempt = index + 1;
+  const isCommitted = refusal.refusedBy !== 'Mechanic';
+  const commit = isCommitted ? `${attempt}${number}`.repeat(10) : null;
+  const reached = refusal.refusedBy ? gate : { state: 'passed', conditions: [] };
+  return inventRepair(patch, {
+    attempt, seconds, session: `sess_${`${number}${attempt}`.repeat(4)}`, tokens: { input: 40_000 + seconds * 900, output: 300 + seconds * 30 },
+    secretsScan: isCommitted ? 'clean' : undefined, commit, gate: reached ? { ...reached, sha: commit } : null, ...refusal,
+  });
+}
+
+function shapedWhy({ begin, advice, repairs, status }) {
+  if (status === 'landed') return begin;
+  const last = repairs.at(-1);
+  if (!last) return advice ?? begin;
+  if (last.patch === '') return `${begin} ${last.reasons[0]}`;
+  return debrief({ maxRepairs: repairs.length })({ why: begin, repairs, reasons: last.reasons }).why;
+}
+
+/** A flight of the shaped night as { result, advice, issues }: the summary does not keep the last two, but the hand-overs tell them. */
+function shapedFlight({ number, title, verdict = 'pr-fault', failures = [], failedChecks = redChecks(failures), attempts = [], advice = null, issues = [] }) {
+  const repairs = attempts.map((attempt, index) => shapedRepair(number, attempt, index));
+  const last = repairs.at(-1);
+  const status = last && !last.refusedBy ? 'landed' : 'diverted';
+  const isProven = repairs.some(({ refusedBy }) => !['Mechanic', 'Inspector'].includes(refusedBy));
+  const fixSha = last?.gate?.sha;
+  const result = invent(number, 'd', {
+    title, author: SHAPE_AUTHORS[number % SHAPE_AUTHORS.length], status, verdict, failures, failedChecks, repairs,
+    why: shapedWhy({ begin: firstVerdict(verdict, failures), advice, repairs, status }), ran: verdict === 'cannot-run' ? null : 2061,
+    proofs: isProven ? Math.min(2, failures.length + 1) : null, gate: last?.gate ? { state: last.gate.state, conditions: last.gate.conditions } : null,
+    fix: fixSha ? { number: number + 200, url: `https://github.com/example/invented/pull/${number + 200}`, sha: fixSha } : null,
+    ci: status === 'landed' ? { sha: fixSha, alsoRedOnBase: [OLD_PYTHON] } : null,
+  });
+  return { result, advice, issues };
+}
+
+const shapedHeld = ({ number, title }) => ({
+  result: invent(number, 'c', {
+    title, author: SHAPE_AUTHORS[number % SHAPE_AUTHORS.length], status: 'holding', verdict: 'inherited', failedChecks: [OLD_PYTHON], notes: [PYTHON_GONE], ran: 2061, proofs: null,
+    why: `Not this pull request. The same checks are red on main: ${OLD_PYTHON}. GitHub says: ${PYTHON_GONE}`,
+  }),
+  advice: null,
+  issues: [],
+});
+
+// The steps of src/crew.mjs as [name, `next` when all goes well, seconds].
+const LOOK = [['inspector-head', 'rerun', 21], ['inspector-rerun', 'baseline', 20], ['inspector-base', 'brief', 19]];
+const LOOK_AT_CHECKS = [['inspector-head', 'checks', 21], ['inspector-checks', 'brief', 4]];
+const ADVISE = [['navigator-brief', 'navigate', 1], ['navigator', undefined, 13], ['navigator-plan', 'order', 0]];
+const REPAIR = [
+  ['mechanic-order', 'repair', 1], ['mechanic-repair', 'guard', 0], ['mechanic-guard', 'proof', 1], ['inspector-proof', 'review', 38], ['reviewer', undefined, 8], ['reviewer-ruling', 'push', 0],
+  ['dispatcher-push', 'open', 5], ['dispatcher-open', 'gate', 3], ['dispatcher-gate', 'comment', 124], ['dispatcher-verify', 'comment', 5], ['dispatcher-comment', 'debrief', 2],
+];
+const REFUSED_AT = { Mechanic: 'mechanic-guard', Inspector: 'inspector-proof', Reviewer: 'reviewer-ruling', Dispatcher: 'dispatcher-gate' };
+
+/** The steps up to the one that sends the flight to its debriefing. */
+function endingAt(steps, name) {
+  const end = steps.findIndex(([step]) => step === name);
+  return [...steps.slice(0, end), [name, 'debrief', steps[end][2]]];
+}
+
+/** All steps of a flight as { step, next, seconds, repairs }, with the repairs that are known once the step is done. */
+function shapedSteps({ verdict, repairs, failures }) {
+  const told = (steps, known, before = known) => {
+    const start = steps.findIndex(([step]) => step === 'mechanic-repair');
+    return steps.map(([step, next, seconds], index) => ({ step, next, seconds, repairs: index < start ? before : known }));
   };
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(runs, name), text);
-  return runs;
+  const over = ['tower-debrief', 'done', 0];
+  if (verdict === 'cannot-run') return told([...endingAt(LOOK, 'inspector-head'), over], []);
+  if (verdict === 'inherited') return told([...endingAt(LOOK_AT_CHECKS, 'inspector-checks'), over], []);
+  const look = told(failures.length > 0 ? LOOK : LOOK_AT_CHECKS, []);
+  if (repairs.length === 0) return [...look, ...told([...endingAt(ADVISE, 'navigator-plan'), over], [])];
+  return [...look, ...repairs.flatMap(({ refusedBy }, index) => {
+    const work = refusedBy ? endingAt(REPAIR, REFUSED_AT[refusedBy]) : REPAIR;
+    const after = index === repairs.length - 1 ? over : ['tower-debrief', 'brief', 0];
+    return told([...ADVISE, ...work, after], repairs.slice(0, index + 1), repairs.slice(0, index));
+  })];
+}
+
+const THINKING = { navigator: 21_400, reviewer: 12_300 }; // what one answer costs, in millionths of a dollar
+const WRITES = { 'dispatcher-push': 'push', 'dispatcher-open': 'draft', 'dispatcher-comment': 'comment' };
+
+/**
+ * Tells the shaped night. All three kills come due while Redeye has nothing to do, so they hit the first flight after that,
+ * one right after the other. That is what happened in the long night.
+ */
+function tellShape(batches) {
+  const [lines, diary, spend, results] = [[], [], [], []];
+  const iso = (at) => new Date(at).toISOString();
+  const planned = [41, 58, 77].map((minutes) => SHAPE_START + minutes * MINUTE_MS);
+  const endsAt = iso(SHAPE_END);
+  let [time, polls, restarts, pid] = [SHAPE_START, 0, 0, 4100];
+  const pass = (seconds) => { time += seconds * SECOND_MS; };
+  const say = (agent, event, data = {}) => lines.push({ at: iso(time), runId: SHAPE_ID, agent, event, ...data });
+  const watch = (event, data) => diary.push({ at: iso(time), runId: SHAPE_ID, agent: 'watchman', event, ...data });
+
+  function cut(flight, step) {
+    for (const plannedAt of planned.splice(0)) {
+      pass(2);
+      watch('killed', { pid, flight, step, plannedAt: iso(plannedAt) });
+      watch('ended', { pid, code: null, signal: 'SIGKILL', planned: true });
+      restarts += 1;
+      pid += 40;
+      watch('restarted', { pid });
+      pass(4 + 3 * restarts);
+      say('tower', 'shift-resume', { command: 'watch', endsAt, restarts });
+      polls += 1;
+      pass(1);
+      say('tower', 'flight-start', { flight, resumes: restarts });
+      say(step, 'step-start', { flight });
+    }
+  }
+
+  function repair(flight, { attempt, session, state, seconds, tokens }) {
+    say('mechanic', 'start', { flight, attempt, session: `redeye-${flight}-${attempt}`, resumed: false });
+    pass(seconds);
+    say('mechanic', 'finish', { flight, attempt, session, state, seconds, tokens, error: null });
+    spend.push({ flight, run: `${attempt} ${session}`, usdMicros: 60_000 + seconds * 2100 });
+  }
+
+  function fly({ result, advice, issues }) {
+    const { id: flight, status, why, failures, ran } = result;
+    const [startedAt, before, effects] = [iso(time), restarts, []];
+    say('tower', 'flight-start', { flight, resumes: 0 });
+    for (const { step, next, seconds, repairs } of shapedSteps(result)) {
+      say(step, 'step-start', { flight });
+      if (planned.at(-1) <= time) cut(flight, step);
+      if (step === 'mechanic-repair') repair(flight, repairs.at(-1));
+      pass(seconds);
+      if (THINKING[step]) spend.push({ flight, run: null, usdMicros: THINKING[step] });
+      const stage = WRITES[step];
+      // A later attempt goes into the same draft.
+      if (stage && !(stage === 'draft' && effects.some((row) => row.stage === stage))) effects.push({ stage, at: iso(time) });
+      say(step, 'step-done', { flight, next });
+      const { refusedBy = null, reasons = [] } = repairs.at(-1) ?? {};
+      const handoff = handoffAfter(step, { flight: { id: flight }, next, failures, issues, ran, repairs, refusedBy, reasons, advice: advice && { cause: advice } });
+      if (handoff) say(handoff.from.toLowerCase(), 'handoff', handoff);
+    }
+    say('tower', 'flight-done', { flight, status, why });
+    results.push({ ...result, effects, startedAt, finishedAt: iso(time), resumes: restarts - before });
+    pass(1);
+  }
+
+  function round() {
+    polls += 1;
+    const flights = batches[0]?.due <= time ? batches.shift().flights : [];
+    for (const { result } of flights) say('tower', 'flight-booked', { flight: result.id, checks: result.failedChecks });
+    flights.forEach(fly);
+    say('tower', 'heartbeat', { polls, reached: true, waiting: 0, done: results.length, minutesLeft: Math.round((SHAPE_END - time) / MINUTE_MS) });
+    time = Math.min(time + POLL_MS, SHAPE_END);
+  }
+
+  watch('started', { pid });
+  watch('planned', { kills: planned.map(iso) });
+  say('tower', 'shift-start', { command: 'watch', endsAt, restarts });
+  while (time < SHAPE_END) round();
+  pass(8);
+  // The Announcer had nothing to say that could be used, so the words of this night are counted ones.
+  spend.push({ flight: null, run: null, usdMicros: 64_800 });
+  say('announcer', 'announced', { headline: false, handover: false });
+  const shift = {
+    runId: SHAPE_ID, repo: 'example/invented', startedAt: iso(SHAPE_START), endsAt, finishedAt: iso(time), polls, restarts, sonarProject: 'example_invented',
+    headline: null, command: 'watch', baseBranch: 'main', imageId: `sha256:${'5a9e'.repeat(16)}`, budget: { flightUsd: 5, nightUsd: 30 }, spend,
+  };
+  const decision = decide({ shift, results });
+  say('tower', 'shift-end', { polls, restarts, flights: decision.counts.flights, headline: decision.headline });
+  watch('ended', { pid, code: 0, signal: null, planned: false });
+  watch('done', { code: 0, why: 'the night is over' });
+  return { shift, results, lines, diary, words: handoverOf(decision) };
+}
+
+/** Writes an invented night in the shape of our long one to `runs`, as SHAPE counts it. The same bytes every time. */
+export function writeArrowShape(runs) {
+  const others = [...SHAPE_REPAIRED, ...SHAPE_FORMAT, ...SHAPE_JUDGEMENT, ...SHAPE_COVERAGE, ...SHAPE_UNREADABLE].toSorted((a, b) => a.number - b.number);
+  return writeRecord(runs, tellShape([
+    { due: SHAPE_START, flights: SHAPE_HELD.map(shapedHeld) },
+    { due: SHAPE_START + 90 * MINUTE_MS, flights: others.map(shapedFlight) },
+  ]));
 }
 
 // `node --test` runs every file under test/, this one too, without arguments. The fake world flies a night of its own
