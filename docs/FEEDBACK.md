@@ -39,7 +39,9 @@ What helped and what got in the way while we built Redeye and ran it. Each point
 - `SubagentSupervisor` runs Tirion as a supervised worker. A small provider of our own lets an Omega agent think through Tirion.
 
 **What got in the way**
-- After a real kill the supervisor would not start: "Subagent supervisorId is already active". A lock that the dead process never signed
-  makes the next start wait, so we remove it ourselves. Better: take the lock over when its owner is gone.
+- `FileSubagentSessionStore` makes its lock folder first and signs it a moment later. If the process is killed in between, nobody can start for a
+  while: the next start waits 5 seconds and fails with "Timed out acquiring subagent session store lock", because an unsigned lock only counts as
+  left behind after 30 seconds. A signed lock of a dead process is taken over at once. We saw it on 1.9.0 and remove such a lock ourselves.
+  Better: sign the lock in the same step that makes it, or give up on an unsigned one before the 5 seconds are over.
 - The errors of tools and agents are masked, so we keep the original aside to tell an outage from a real failure. Better: pass on its kind.
 - Memory in files needs the right to make symbolic links, which Windows gives to few accounts. The SQLite store works everywhere.

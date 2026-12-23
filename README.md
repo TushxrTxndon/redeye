@@ -14,6 +14,9 @@ It finds out whose fault each failure is, repairs the ones that are really broke
 
 <sub>Not a mock-up: the replay of the eight hours of 23 December 2026, drawn from [the log](runs/20261222-224152-402f.jsonl). Quiet stretches are skipped.</sub>
 
+> "Good morning. 42 red pull requests. 17 were never at fault. [...] This is not the pilots' fault."<br>
+> <sub>From the [announcement of the night](runs/20261222-224152-402f-handover.txt), read aloud by a computer voice: [hear all 34 seconds](https://tushxrtxndon.github.io/redeye/#handover).</sub>
+
 [**Open the morning report**](https://tushxrtxndon.github.io/redeye/) &nbsp;&nbsp; [**Try it on your repository**](#try-it-on-your-own-repository) &nbsp;&nbsp; [**Pull the plug**](#pull-the-plug-yourself) &nbsp;&nbsp; [**For judges**](docs/JUDGES.md)
 
 </div>
