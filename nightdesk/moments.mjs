@@ -1,5 +1,6 @@
 import { plainly } from '../src/decisions.mjs';
 import { placeFor } from './places.mjs';
+import { createRadio } from './radio.mjs';
 import { clock, span } from './replay.mjs';
 import { inOneLine, tellSonar } from './sonar.mjs';
 import { clip, count, listOf, sentence } from './text.mjs';
@@ -31,7 +32,7 @@ export function inTheAir(events) {
   return [...air].map(([flight, last]) => ({ flight, ...last, finished: finished.get(flight) ?? new Set() }));
 }
 
-/** How a flight went on after a cut, as { note, short }, or null when the log does not show it. `short` ends a sentence. */
+/** How a flight went on after a cut, as { note, short, isRepeat }, or null when the log does not show it. `short` ends a sentence. */
 function wentOn({ flight, step, open, finished }, after) {
   const first = after.find((event) => event.event === 'step-start' && event.flight === flight)?.agent;
   if (!first) return null;
@@ -39,7 +40,7 @@ function wentOn({ flight, step, open, finished }, after) {
   if (open && first === step) {
     return { note: `${capital(name)} was cut off half-way and started again, no finished step was repeated.`, short: `${name}, cut off half-way, started again` };
   }
-  if (finished.has(first)) return { note: `It went on with ${name}, which had been finished before.`, short: `it went on with ${name}, which had been finished before` };
+  if (finished.has(first)) return { note: `It went on with ${name}, which had been finished before.`, short: `it went on with ${name}, which had been finished before`, isRepeat: true };
   return { note: `It went on with ${name}, no finished step was repeated.`, short: `it went on with ${name}` };
 }
 
@@ -72,7 +73,9 @@ function restart(event, { events, index, gap, kills, time }) {
   const went = cut.map((flight) => wentOn(flight, after)).filter(Boolean);
   const kill = killBefore({ events, index, kills, time });
   const note = [cutWords(cut, kill), back, ...went.map((flight) => flight.note)].join(' ');
-  return { note, caption: cutCaption({ cut, kill, gap, went }), loud: true, trouble: 'restart', kill, back: gap, hit: clip(cut[0]?.flight, 100) };
+  // Only what the log shows: each flight in the air went on, and none with a step that it had finished.
+  const isClean = cut.length > 0 && went.length === cut.length && !went.some(({ isRepeat }) => isRepeat);
+  return { note, caption: cutCaption({ cut, kill, gap, went }), loud: true, trouble: 'restart', kill, back: gap, isClean, hit: clip(cut[0]?.flight, 100) };
 }
 
 function stepDone(event) {
@@ -180,12 +183,14 @@ function beat(moment, gap) {
 }
 
 /**
- * The log as moments the board can show: { at, cue, flight, status, tone, place, holder, note, caption, relay, loud, trouble, gap, quiet }.
+ * The log as moments the board can show: { at, cue, flight, status, tone, place, holder, note, caption, relay, loud, trouble, gap, quiet, radio }.
  * `holder` is the role that has the flight from then on, '' when nobody has, and missing when that stays as it was.
  * `place` is where its plane goes, and missing when it stays. `kills` are those that the watchman carried out as planned.
  * Routine polls are left out and counted, so that a night of nothing but polls is told as a quiet one.
+ * The radio needs the `results` too: the log does not hold why each repair was refused.
  */
-export function tellMoments(events, kills = []) {
+export function tellMoments(events, kills = [], results = []) {
+  const listen = createRadio(events, results);
   const times = steadyTimes(events);
   const moments = [];
   const handed = new Set();
@@ -203,7 +208,7 @@ export function tellMoments(events, kills = []) {
     const told = tell(event, { events, index, gap: sinceLastLine, handed, kills, time: at });
     if (told.relay && told.holder) handed.add(clip(event.flight, 100));
     if (moments.length > 0) cue += Math.round(beat(moments.at(-1), gap));
-    moments.push({ at, cue, flight: clip(event.flight, 100), ...told, gap, quiet: quietNote(gap, polls) });
+    moments.push({ at, cue, flight: clip(event.flight, 100), ...told, gap, quiet: quietNote(gap, polls), radio: listen(event, index, { at, kill: told.kill, back: told.back, isClean: told.isClean }) });
     polls = 0;
   });
   return moments;

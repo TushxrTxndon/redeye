@@ -9,6 +9,9 @@ gates, those that are not at fault in the holding stack, and those that need a p
 the field go out. It plays once by itself when you open the page at the top; a click, a key, a touch or a scroll ends that. With
 reduced motion it waits for the button.
 
+The tower has a radio. Each of its lines comes from an event in the log or in the diary of the watchman, and says no more than the
+record shows. The quick show has time only for the most telling ones; the last ten stand on the page as text.
+
 - Every number is counted from the record. What the record does not have reads "not checked".
 - Under the picture stands what a reader should know before trusting the page. A person who has read the drafts writes
   `runs/<runId>-review.json`: `{ "by": "…", "at": "2026-12-23T08:00:00Z", "drafts": [{ "number": 32, "verdict": "right", "note": "…" }] }`.

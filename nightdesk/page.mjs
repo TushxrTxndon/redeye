@@ -4,6 +4,7 @@ import { drawField } from './field.mjs';
 import { unbroken } from './headline.mjs';
 import { findingList, flightLinks, link, list, section } from './parts.mjs';
 import { passOf } from './pass.mjs';
+import { radioLog } from './radio.mjs';
 import { playTime } from './replay.mjs';
 import { storySection } from './story.mjs';
 import { clip, count, html, sentence } from './text.mjs';
@@ -190,7 +191,7 @@ function nightsSection(others, root) {
 /** Everything that proves the rest of the page, in one fold. A link into it opens it, in most browsers without the script too. */
 const blackBox = (night, others, root) => html`<details class="black-box" id="black-box"><summary><h2>The black box</h2>
 <span class="dim">The board, the records, what went wrong, every flight, the log, the files and other nights.</span></summary>
-${boardSection(night)}${recordsSection(night)}${wrongSection(night)}${flightsSection(night)}${recordSection(night, root)}${nightsSection(others, root)}</details>
+${boardSection(night)}${radioLog(night)}${recordsSection(night)}${wrongSection(night)}${flightsSection(night)}${recordSection(night, root)}${nightsSection(others, root)}</details>
 <p class="on-paper">The black box is folded on paper. Open it on the page before printing to have it here.</p>
 `;
 

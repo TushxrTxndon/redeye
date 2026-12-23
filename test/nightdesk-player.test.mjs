@@ -56,6 +56,9 @@ function open({ still = false, hash = '', moments = MOMENTS, more = {}, speed = 
   ids.controls.hidden = true;
   ids.play.hidden = true;
   const details = [element(), element()];
+  const words = element();
+  const bubble = element('', { p: words });
+  bubble.attributes.hidden = '';
   const caption = element();
   const frames = [];
   let time = 0;
@@ -65,7 +68,7 @@ function open({ still = false, hash = '', moments = MOMENTS, more = {}, speed = 
     getElementById: (id) => ids[id],
     createElement: () => element(),
     querySelector: () => caption,
-    querySelectorAll: (selector) => ({ 'details:not(.black-box, details details)': details, '[data-flight]': [row], '[data-crop]': [field.svg] })[selector],
+    querySelectorAll: (selector) => ({ 'details:not(.black-box, details details)': details, '[data-flight]': [row], '[data-crop]': [field.svg], '[data-radio]': [bubble] })[selector],
   };
   const window = Object.assign(element(), {
     location: { hash },
@@ -86,7 +89,8 @@ function open({ still = false, hash = '', moments = MOMENTS, more = {}, speed = 
     ids.slider.value = String(value);
     ids.slider.fire('input');
   };
-  return { ...ids, field, row, window, document, motion, details, frames, pass, seek, flap: parts['.flap'], remark: parts['.remark'], holder: parts['.holder'] };
+  const heard = () => ('hidden' in bubble.attributes ? '' : words.textContent);
+  return { ...ids, heard, field, row, window, document, motion, details, frames, pass, seek, flap: parts['.flap'], remark: parts['.remark'], holder: parts['.holder'] };
 }
 
 test('it starts at the end of the night, as the page does without it', () => {
@@ -533,6 +537,58 @@ test('a link into a folded part opens every fold around it', () => {
   const section = Object.assign(element(), { tagName: 'H2', parentElement: { closest: () => cases } });
   open({ hash: '#wrong', more: { wrong: section } });
   assert.deepEqual([cases.open, box.open, section.isInView], [true, true, true]);
+});
+
+/** The hour with a landing that the radio tells, and a line that is too everyday for the quick show. */
+const onRadio = HOUR.map((moment, index) => ({
+  ...moment,
+  ...(index === 10 && { radio: { line: 'PR 7: at the gate.', weight: 2 } }),
+  ...(index === 20 && { radio: { line: 'Cause found.', weight: 1 } }),
+  ...(index === 30 && { radio: { line: 'We are back.', weight: 1, dark: '(silence)' } }),
+}));
+
+test('in the quick show the radio is heard long enough, and the words under the picture wait for it', () => {
+  const page = open({ moments: onRadio, speed: '20' });
+  assert.equal(page.heard(), '');
+  page.play.fire('click');
+  const seen = [];
+  for (let time = 0; time < 20_500; time += 100) {
+    page.pass(100);
+    seen.push({ line: page.heard(), ticker: page.ticker.textContent, lights: page.field.svg.dataset.lights });
+  }
+  const having = (line) => seen.filter((frame) => frame.line === line);
+  assert.deepEqual([...new Set(seen.map(({ line }) => line))], ['', 'PR 7: at the gate.', '(silence)']);
+  const landing = having('PR 7: at the gate.');
+  assert.ok(landing.length >= 12, `${landing.length}`);
+  assert.equal(new Set(landing.map(({ ticker }) => ticker)).size, 1);
+  assert.ok(landing.every(({ ticker }) => !ticker.includes('Note 10.')), 'the two do not say the same');
+  assert.ok(having('(silence)').length >= 11);
+  assert.ok(having('(silence)').every(({ ticker, lights }) => ticker === 'Power cut.' && lights === 'out'));
+  assert.equal(page.heard(), '', 'the picture stands still as the build drew it');
+});
+
+test('with every step the radio has time for all, and it is never read out', () => {
+  const page = open({ moments: onRadio });
+  const heardAt = (cue) => {
+    page.seek(cue);
+    return page.heard();
+  };
+  assert.deepEqual([24_950, 25_000, 50_000, 75_000, 76_700, 80_250].map(heardAt), ['', 'PR 7: at the gate.', 'Cause found.', '(silence)', 'We are back.', '']);
+  page.seek(25_000);
+  page.slider.fire('change');
+  assert.doesNotMatch(page.spoken.textContent, /at the gate\./);
+  page.speed.value = '20';
+  page.speed.fire('change');
+  assert.equal(heardAt(55_000), '', 'the quick show has no time for the everyday lines');
+});
+
+test('whoever stops the show stops the radio too', () => {
+  const page = visit({ moments: onRadio });
+  page.look();
+  page.pass(3800);
+  assert.equal(page.heard(), 'PR 7: at the gate.');
+  page.window.fire('scroll');
+  assert.equal(page.heard(), '');
 });
 
 test('printing unfolds the first level, but not the black box', () => {

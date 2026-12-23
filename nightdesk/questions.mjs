@@ -23,7 +23,7 @@ function lintOf(failures) {
 }
 
 const isLayout = ({ tool, path }) => FORMATTERS.includes(tool) && isTestPath(path);
-const isCoverage = ({ metric }) => String(metric).endsWith('coverage');
+export const isCoverage = ({ metric }) => String(metric).endsWith('coverage');
 const findingWords = ({ tool, path }) => `${tool} in ${clip(path, 100)}`;
 
 /** The conditions that the last asked gate refused a repair for. A later gate takes the place of the one before it. */

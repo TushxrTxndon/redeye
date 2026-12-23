@@ -1,3 +1,4 @@
+import { airtimeOf, onAir } from './airtime.mjs';
 import { startListening } from './listen.mjs';
 import { createPicture } from './picture.mjs';
 import { isPowerOut } from './places.mjs';
@@ -58,6 +59,21 @@ function createRow(document, element, isStill) {
       holder.textContent = heldBy(row);
     },
     turn: flap.turn,
+  };
+}
+
+/** The bubbles beside the tower, one in each crop. Without a line they are gone. */
+function createBubbles(document) {
+  const bubbles = [...document.querySelectorAll('[data-radio]')].map((element) => ({ element, text: element.querySelector('p') }));
+  let shown = '';
+  return (line) => {
+    if (line === shown) return;
+    shown = line;
+    for (const { element, text } of bubbles) {
+      text.textContent = line;
+      if (line) element.removeAttribute('hidden');
+      else element.setAttribute('hidden', '');
+    }
   };
 }
 
@@ -125,6 +141,8 @@ export function startPlayer(document, window) {
   let playing = false;
   let frame = null; // the time of the last frame, or null while nothing moves
   const isQuick = () => Number(speed.value) > 0;
+  const speak = createBubbles(document);
+  let air = airtimeOf(moments, pace, isQuick());
   const show = createShow(document, window, { button: play, motion, start: () => { playFrom(0); }, finish });
 
   /** The sentence of the moment. The one about a power cut stays as long as the field is dark. */
@@ -135,12 +153,13 @@ export function startPlayer(document, window) {
     return last.flight ? `${nameOf.get(last.flight) ?? last.flight}: ${last.note}` : last.note;
   }
 
-  function tell(board) {
+  function tell(board, isOnAir) {
     const isHurried = playing && isQuick() && cue < end;
     const isLoud = !board.quiet && board.last?.loud;
     ticker.className = [isLoud && 'loud', isHurried && 'quick'].filter(Boolean).join(' ');
-    // A power cut and a pause are always told, the other steps only when there is time for them.
-    if (isHurried && !isLoud && !board.quiet && spent >= worded && spent - worded < WORDS_MS) return;
+    const isTooSoon = spent >= worded && spent - worded < WORDS_MS;
+    // A power cut and a pause are always told, the other steps only when there is time for them and the radio is silent.
+    if (isHurried && !isLoud && !board.quiet && (isOnAir || isTooSoon)) return;
     const words = describe(board);
     if (words === ticker.textContent) return;
     ticker.textContent = words;
@@ -156,7 +175,10 @@ export function startPlayer(document, window) {
     if (note) note.textContent = isOver ? noteAtEnd : boardNote(shown.size, ends.length);
     picture.show(board, cue, isStill());
     find('clock').textContent = clock(board.time);
-    tell(board);
+    // The page at rest is the one that the build has drawn, without a bubble.
+    const line = isJump ? '' : onAir(air, spent);
+    speak(line);
+    tell(board, line !== '');
     slider.value = String(cue);
     slider.setAttribute('aria-valuetext', `${clock(board.time)} IST`);
     return board;
@@ -255,6 +277,7 @@ export function startPlayer(document, window) {
   speed.addEventListener('change', () => {
     show.stop();
     pace = paceFor(moments, speed.value);
+    air = airtimeOf(moments, pace, isQuick());
     goTo(cue);
   });
   slider.addEventListener('change', announce);

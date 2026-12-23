@@ -145,8 +145,17 @@ ${skyOf(layout)}<g aria-hidden="true">${skyline(layout)}${strip('grass', horizon
 ${buildings(layout, hall, parked)}${strip('runway', tenth(lane.y - 20 * lane.scale), tenth(40 * lane.scale))}<path class="dashes" d="M${-SPILL} ${tenth(lane.y)}H${2 * SPILL}"/>
 ${holds(layout, at('stack'))}<rect class="night" data-shade="1" opacity="0" x="${-SPILL}" y="0" width="${3 * SPILL}" height="${tenth(height)}"/>
 ${lights(layout, hall, gateSign)}</g>
-${signs.map((sign, index) => signOf(sign, placed[index], crop))}${flights.map((flight, index) => planeOf(flight, planes[index], spots[index], index))}</svg>
+${signs.map((sign, index) => signOf(sign, placed[index], crop))}${flights.map((flight, index) => planeOf(flight, planes[index], spots[index], index))}${bubble(layout, hall)}</svg>
 `;
+}
+
+/** The bubble of the radio, between the sky and the ground, where no plane stands. Decoration: its last lines stand on the page as text. */
+function bubble({ crop, width, sky }, { tower }) {
+  const isWide = crop === 'wide';
+  const y = sky.y + sky.height + (isWide ? 4 : 2);
+  const x = tower.x + (isWide ? 48 : 32);
+  return html`<g class="radio" data-radio="1" aria-hidden="true" hidden=""><path d="M${tenth(x - 20 * (isWide ? 1 : 0.5))} ${y + 14}L${x + 2} ${y + 6}V${y + 22}Z"/>
+<foreignObject x="${x}" y="${y}" width="${width - x - 10}" height="80"><p></p></foreignObject></g>`;
 }
 
 const planesText = (number) => count(number, 'plane');

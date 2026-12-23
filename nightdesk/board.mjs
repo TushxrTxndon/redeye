@@ -78,8 +78,8 @@ function replayData({ names, flights, moments }) {
   return {
     names: [...names],
     ends: endsOf(flights),
-    moments: moments.map(({ at, cue, flight, status, tone, place, holder, note, caption, loud, quiet }) =>
-      ({ at, cue, flight, status, tone, place, holder, note: withoutQuote(note), caption, loud, quiet })),
+    moments: moments.map(({ at, cue, flight, status, tone, place, holder, note, caption, loud, quiet, radio }) =>
+      ({ at, cue, flight, status, tone, place, holder, note: withoutQuote(note), caption, loud, quiet, radio })),
   };
 }
 

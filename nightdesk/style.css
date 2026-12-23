@@ -54,6 +54,11 @@ a:hover { background: var(--yellow); color: var(--ink); }
 .beam { fill: var(--yellow); opacity: .2; }
 .pool { fill: var(--yellow); opacity: .45; }
 [data-lights="out"] .lights { visibility: hidden; }
+/* What the tower says, in the units of the picture. */
+.radio { pointer-events: none; }
+.radio path { fill: var(--white); }
+.radio p { width: fit-content; max-width: none; padding: 6px 14px; background: var(--white); color: var(--ink); font-size: 22px; font-weight: 400; line-height: 1.25; }
+.crop-tall .radio p { padding: 4px 8px; font-size: 13.5px; }
 .plate { fill: var(--yellow); }
 .sign text { fill: var(--ink); }
 .count-box { fill: var(--ink); }
@@ -316,7 +321,7 @@ audio { width: 100%; }
 @media print {
   html { background: none; }
   body { font-size: 9.5pt; }
-  .skip, #play, #controls, .player, .copy { display: none; }
+  .skip, #play, #controls, .player, .copy, .radio { display: none; }
   figcaption { margin-top: .5rem; }
   .stage { max-width: none; }
   .day { padding: 0; }

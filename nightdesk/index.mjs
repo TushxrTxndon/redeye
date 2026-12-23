@@ -7,7 +7,7 @@ import { describeNight } from './report.mjs';
 import { count } from './text.mjs';
 
 const FONTS = ['b612-latin-400-normal.woff2', 'b612-latin-700-normal.woff2', 'b612-mono-latin-700-normal.woff2', 'OFL.txt'];
-const ASSETS = ['style.css', 'player.mjs', 'picture.mjs', 'listen.mjs', 'places.mjs', 'replay.mjs', ...FONTS.map((name) => `fonts/${name}`)];
+const ASSETS = ['style.css', 'player.mjs', 'picture.mjs', 'airtime.mjs', 'listen.mjs', 'places.mjs', 'replay.mjs', ...FONTS.map((name) => `fonts/${name}`)];
 
 function copy(from, to) {
   mkdirSync(dirname(to), { recursive: true });

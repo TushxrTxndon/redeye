@@ -320,7 +320,7 @@ function quietOf(moments) {
 /** Everything the page of a night says, as clean plain text and checked links. */
 export function describeNight(night) {
   const { shift, runId, sample, hasLog, results } = night;
-  const moments = tellMoments(night.events, night.kills?.done);
+  const moments = tellMoments(night.events, night.kills?.done, results);
   const { rows } = boardAt(moments, lengthOf(moments));
   const unfinished = openResults(night, rows);
   const booked = flightsOf(night, rows, unfinished, moments);
