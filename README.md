@@ -341,7 +341,7 @@ committed. SonarQube Cloud checks every pull request and every push to `main`. W
 how Tirion repaired it, is in [docs/TIRION.md](docs/TIRION.md). What we would tell the makers of the three tools is in
 [docs/FEEDBACK.md](docs/FEEDBACK.md). The agents run on Omega (`@future-agi`).
 
-AI tools used: Tirion, Claude Code and Codex.
+AI tools used: Tirion, Claude Code, and Codex for a basic plan.
 
 Built for the WeMakeDevs Night Shift hackathon by Tushar, Krishiv and Amogh.
 
