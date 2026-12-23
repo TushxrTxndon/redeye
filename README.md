@@ -12,7 +12,7 @@ Redeye does that overnight. It works through a repository's red pull requests, f
 Tirion repair the ones that are really broken, and proves each repair with the tests and SonarQube. In the morning there are
 draft pull requests to look at and one report that says what needs you. A person merges.
 
-[Morning reports](https://tushxrtxndon.github.io/redeye/) · [For judges](docs/JUDGES.md) · [Evidence for each claim](docs/EVIDENCE.md) · [What it may not do](docs/TRUST.md)
+[Morning reports](https://tushxrtxndon.github.io/redeye/) · [For judges](docs/JUDGES.md) · [Evidence for each claim](docs/EVIDENCE.md) · [What it may not do](docs/TRUST.md) · [How Tirion built it](docs/TIRION.md)
 
 ## Does it qualify?
 
@@ -24,6 +24,18 @@ draft pull requests to look at and one report that says what needs you. A person
 | 6 hours or more unattended, with a log in `runs/` | [runs/](runs) | to be recorded on 23 December 2026 |
 | Pull the plug | [Crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml), a kill at every step on GitHub's machines. Or [do it yourself](#pull-the-plug-yourself) | the badge above is live |
 | Demo video | | not there yet |
+
+## Pull the plug yourself
+
+You need git and Node 22.18 or later, but no account and no key. In PowerShell, write `npm.cmd` if `npm` is refused.
+
+    git clone https://github.com/TushxrTxndon/redeye.git
+    cd redeye
+    npm ci --ignore-scripts
+    npm run drill
+
+The kill, Omega, git and the tests of a tiny sample repository are real; GitHub, SonarQube and Tirion are stand-ins.
+`npm run drill -- --every-step` kills it once at each of the 18 steps. More in [drill/README.md](drill/README.md).
 
 ## It works on a real project
 
@@ -102,18 +114,6 @@ conditions and findings become the next work order for Tirion. "No answer" is ne
 
 [docs/TRUST.md](docs/TRUST.md) has the code and the test behind each rule, and what they do not protect against.
 
-## Pull the plug yourself
-
-You need git and Node 22.18 or later, but no account and no key. In PowerShell, write `npm.cmd` if `npm` is refused.
-
-    git clone https://github.com/TushxrTxndon/redeye.git
-    cd redeye
-    npm ci --ignore-scripts
-    npm run drill
-
-The kill, Omega, git and the tests of a tiny sample repository are real; GitHub, SonarQube and Tirion are stand-ins.
-`npm run drill -- --every-step` kills it once at each of the 18 steps. More in [drill/README.md](drill/README.md).
-
 ## Set it up
 
 You need Node 22.18 or later, git, `gh` signed in (`gh auth login`), Docker running, and Tirion installed and signed in.
@@ -140,9 +140,11 @@ If Redeye dies at night, `npm run night` starts it again, and it goes on after t
 
 ## How it was built
 
-Tirion wrote 39 commits, which hold 78% of the lines of code and tests that were added up to 23 December 2026. 27 of them name the
+Tirion wrote 43 commits, which hold 78% of the lines of code and tests that were added up to 23 December 2026. 30 of them name the
 Tirion session that wrote them: `git log --grep Tirion-Session`. Claude Code planned, wrote the work orders, reviewed, tested and
-committed. SonarQube Cloud checks every pull request and every push to `main`. The agents run on Omega (`@future-agi`).
+committed. SonarQube Cloud checks every pull request and every push to `main`. What it refused, and
+how Tirion repaired it, is in [docs/TIRION.md](docs/TIRION.md). What we would tell the makers of the three tools is in
+[docs/FEEDBACK.md](docs/FEEDBACK.md). The agents run on Omega (`@future-agi`).
 
 AI tools used: Tirion, Claude Code and Codex.
 
