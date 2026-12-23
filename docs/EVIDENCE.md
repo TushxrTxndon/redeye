@@ -32,12 +32,13 @@ On the afternoon after the night, Redeye took the 16 pull requests that the nigh
 authors. Redeye itself was at a later commit, [d76d860](https://github.com/TushxrTxndon/redeye/commit/d76d860). The two runs stand side by side here and are never added up,
 because the 16 are part of the 42.
 
-All 16 pull requests are done, but the shift itself ends at 14:25 UTC (19:55 in India) on 23 December: its log, summary and
-watchman's record are added to `runs/` after that, and until then the drafts on GitHub are the proof.
+The shift ran for 3 h 0 min, from 11:25 UTC until 14:26 UTC on 23 December 2026, and ended by itself. It had 2 restarts, both planned.
+All 16 pull requests were done within 65 minutes, and after that it only looked for new pushes, so it is not 3 hours of work.
+At 3 hours this run is no proof of 6 hours of work alone; the night is.
 
 | | The night | The second run |
 | --- | --- | --- |
-| Record | [The log](../runs/20261222-224152-402f.log), [the summary](../runs/20261222-224152-402f-summary.json) | 20261223-112556-4bed |
+| Record | [The log](../runs/20261222-224152-402f.log), [the summary](../runs/20261222-224152-402f-summary.json) | [The log](../runs/20261223-112556-4bed.log), [the summary](../runs/20261223-112556-4bed-summary.json), [the watchman's record](../runs/20261223-112556-4bed-watchman.jsonl) |
 | Length | 8 hours | A shift of 3 hours. All 16 were done within 65 minutes |
 | Red pull requests | 42 | 16, all from the night |
 | Drafts | 9 | 11 |
@@ -46,7 +47,7 @@ watchman's record are added to `runs/` after that, and until then the drafts on 
 | Never at fault | 17 | 0 |
 | Planned kills | 3, all while the Inspector worked | 2, both while Tirion was writing a repair |
 
-After each kill the log went on within 10 seconds, and the repair was resumed in the same Tirion session.
+[The watchman's record](../runs/20261223-112556-4bed-watchman.jsonl) has the times of both kills. After each kill [the log](../runs/20261223-112556-4bed.log) went on within 10 seconds, and the repair was resumed in the same Tirion session.
 
 Amogh checked the 11 drafts with Claude's help. Amogh ran all tests on Python 3.12, with and without the change of each pull request.
 The verdicts are ours, and no one outside the team has checked them.

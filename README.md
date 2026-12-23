@@ -180,13 +180,15 @@ To check it: [the summary](runs/20261222-224152-402f-summary.json), [the log](ru
 - It opened 11 drafts, and our check found 10 of the repairs right. Amogh checked them with Claude's help. Most are small: 7 of the 10 change only layout or imports.
 - Twice SonarQube refused a repair because too few new lines were tested. Tirion added a test, and the same draft passed:
   [draft 67](https://github.com/TushxrTxndon/arrow-mirror/pull/67) and [draft 68](https://github.com/TushxrTxndon/arrow-mirror/pull/68).
-- Redeye was killed twice on purpose while Tirion was writing. It came back both times and went on in the same Tirion session.
+- Redeye was killed twice on purpose while Tirion was writing. It came back both times and went on in the same Tirion session:
+  [the watchman's record](runs/20261223-112556-4bed-watchman.jsonl).
 - 1 of the 11 drafts is wrong: [draft 63](https://github.com/TushxrTxndon/arrow-mirror/pull/63) gives every input its old result back, so it cancels the author's change.
   Our Reviewer and SonarQube had passed it. We found it and changed the Reviewer the same evening: [what happened](docs/DRAFT-63.md).
 - 5 were left to a person again.
 
-These numbers are not added to those of the night. The run's id is 20261223-112556-4bed. All 16 pull requests are done, but the shift itself ends at 14:25 UTC
-(19:55 in India) on 23 December: its log, summary and watchman's record are added to `runs/` after that, and until then the drafts on GitHub are the proof.
+The shift ran for 3 h 0 min, from 11:25 UTC until 14:26 UTC on 23 December 2026, and ended by itself. It had 2 restarts, both planned. It is not 3 hours of work:
+after the first 65 minutes it only looked for new pushes. To check it: [the log](runs/20261223-112556-4bed.log) and
+[the summary](runs/20261223-112556-4bed-summary.json). These numbers are not added to those of the night.
 
 <img src="docs/art/act-2.svg" width="100%" alt="">
 
