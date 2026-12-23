@@ -311,7 +311,7 @@ ${blackBox(night, others, root)}<p class="last"><strong>Nothing was merged.</str
 </div>${hasScript(night) && flightPath(stops)}</main>
 ${tourGuide(night, root)}`;
   return frame({
-    title: `Redeye: ${night.headline} ${night.repo}, ${night.time.day}`, headline: night.headline, about: aboutText(night), root,
+    title: `Redeye: morning report, ${night.time.day}`, headline: night.headline, about: aboutText(night), root,
     sample: night.sample, scripts: [...(hasScript(night) ? ['player.mjs'] : []), 'gaze.mjs', 'tour.mjs'], isShared, skip, body,
   });
 }
