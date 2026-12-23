@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { writeAtomic } from '../src/files.mjs';
+import { readReceipts, warnUnused } from './followup.mjs';
 import { readNights } from './nights.mjs';
 import { emptyPage, nightPage, recordingPath, SHARE } from './page.mjs';
 import { describeNight } from './report.mjs';
@@ -21,10 +22,12 @@ function frontOf(nights) {
   return longest ?? finished[0] ?? nights[0];
 }
 
-/** Builds the site from what is in `runs` and the `picture` for links, so the same nights give the same bytes. */
-export function buildSite({ runs, out, warn, picture = join(import.meta.dirname, SHARE) }) {
-  const nights = readNights(runs, warn).map(describeNight)
+/** Builds the site from what is in `runs`, the later checks in `receipts` and the `picture` for links, so the same nights give the same bytes. */
+export function buildSite({ runs, receipts: folder, out, warn = console.warn, picture = join(import.meta.dirname, SHARE) }) {
+  const receipts = readReceipts(folder, warn);
+  const nights = readNights(runs, warn).map((night) => describeNight({ ...night, receipts }))
     .map((night) => ({ ...night, hasTrace: existsSync(join(runs, `${night.runId}-trace.jsonl`)), hasDiary: existsSync(join(runs, `${night.runId}-watchman.jsonl`)) }));
+  warnUnused(receipts, nights, warn);
   for (const name of ASSETS) copy(join(import.meta.dirname, name), join(out, name));
   for (const night of nights) {
     const { runId, hasLog, hasTrace, hasDiary, recording } = night;
@@ -44,7 +47,7 @@ export function buildSite({ runs, out, warn, picture = join(import.meta.dirname,
   return nights.length;
 }
 
-const USAGE = 'Usage: npm run nightdesk\nIt takes no options: it reads runs/ and writes site/, both below the working directory.';
+const USAGE = 'Usage: npm run nightdesk\nIt takes no options: it reads runs/ and docs/receipts/ and writes site/, all below the working directory.';
 
 /** Returns the exit code. No path comes from `args`, so nobody can point the build at another folder. */
 export function main(args, { folder = process.cwd(), print = console.log, warn = console.warn } = {}) {
@@ -53,8 +56,8 @@ export function main(args, { folder = process.cwd(), print = console.log, warn =
     return 2;
   }
   try {
-    const [runs, out] = [join(folder, 'runs'), join(folder, 'site')];
-    print(`${count(buildSite({ runs, out, warn }), 'night')} written to ${out}`);
+    const [runs, receipts, out] = [join(folder, 'runs'), join(folder, 'docs', 'receipts'), join(folder, 'site')];
+    print(`${count(buildSite({ runs, receipts, out, warn }), 'night')} written to ${out}`);
     return 0;
   } catch (error) {
     warn(`nightdesk: ${error.message}`);

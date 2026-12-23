@@ -2,6 +2,7 @@ import { boardSection, controls, playButton } from './board.mjs';
 import { briefingSection } from './briefing.mjs';
 import { card, innerCard, refusalBox } from './card.mjs';
 import { drawField } from './field.mjs';
+import { followupBlock } from './followup.mjs';
 import { unbroken } from './headline.mjs';
 import { findingList, flightLinks, link, list, section } from './parts.mjs';
 import { passOf } from './pass.mjs';
@@ -70,7 +71,7 @@ function caseItem(asked) {
   const { action, pr, fix, title, anchor, story, repairs, isRefused } = flight;
   const first = html`${said !== action.line && html`<p>${action.line}</p>\n`}<p class="story">${story}</p>\n`;
   return html`<li id="${anchor}" data-needs="${action.label}"><p class="result">${link(pr)}: ${title}${fix && html` (${link(fix)})`}</p>
-${said && html`<p>${said}</p>\n`}${findingList(action.findings)}${also.length > 0 && html`<p class="dim">Also: ${sentence(also.join('; '))}</p>\n`}${commandLine(asked)}<div class="looks">${isRefused && seeIt(repairs.at(-1).refused)}${innerCard(flight, first)}</div></li>
+${said && html`<p>${said}</p>\n`}${findingList(action.findings)}${also.length > 0 && html`<p class="dim">Also: ${sentence(also.join('; '))}</p>\n`}${commandLine(asked)}<div class="looks">${isRefused && seeIt(repairs.at(-1).refused)}${innerCard(flight, first)}</div>${followupBlock(flight)}</li>
 `;
 }
 

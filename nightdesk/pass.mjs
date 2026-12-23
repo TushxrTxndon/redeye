@@ -1,4 +1,5 @@
 import { innerCard } from './card.mjs';
+import { followupBlock } from './followup.mjs';
 import { findingList, link, list, patchLines, stamps } from './parts.mjs';
 import { span } from './replay.mjs';
 import { count, html, sentence } from './text.mjs';
@@ -57,7 +58,7 @@ const insideOf = (flight, summary) => html`${byLine(flight)}<p class="broken">${
 ${changeOf(flight, summary)}
 ${stamps(flight.runs)}
 ${flight.repairs.filter(({ refused }) => refused).map(refusedLine)}<p>${flight.action?.line}</p>
-<div class="looks">${checksOf(flight)}${innerCard(flight)}</div>`;
+<div class="looks">${checksOf(flight)}${innerCard(flight)}</div>${followupBlock(flight)}`;
 
 /**
  * The boarding pass of a repaired flight: the ticket, and the stub with the one button. `summary` is the address of the raw

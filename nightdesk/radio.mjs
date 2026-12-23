@@ -15,7 +15,7 @@ const NO_PYTHON = [/\bversion '(3\.\d{1,2})' with architecture '[\w-]{1,20}' was
 // Why a flight is parked, by the kind of its question in nightdesk/questions.mjs.
 const PARKED = new Map([
   ['disagree', 'The author and the tests disagree.'],
-  ['untested', 'SonarQube wants a test, and we may not write one.'],
+  ['untested', 'SonarQube wants a test, and we have none.'],
   ['unreadable', 'We could not get its tests to run.'],
   ['layout', 'Its tests need tidying, and we may not touch them.'],
 ]);

@@ -3,6 +3,7 @@ import { briefingOf } from './briefing.mjs';
 import { repairChecks } from './checks.mjs';
 import { readPatch, shortPatch } from './diff.mjs';
 import { fieldText, signsOf } from './field.mjs';
+import { followupOf } from './followup.mjs';
 import { headlineFor } from './headline.mjs';
 import { tellMoments } from './moments.mjs';
 import { placeFor } from './places.mjs';
@@ -18,6 +19,7 @@ import { brokenOf, wordFor } from './words.mjs';
 
 const PATCH_KEPT = 6000; // src/repairs.mjs keeps no more of a patch than that
 const PLACE = { timeZone: 'Asia/Kolkata' };
+const dayOf = (time) => new Date(time).toLocaleDateString('en-GB', { ...PLACE, day: 'numeric', month: 'long', year: 'numeric' });
 const CUT_OFF = new Map([
   ['unavailable', 'Tirion could not reach its model'], ['failed', 'Tirion stopped before it was done'],
 ]);
@@ -33,7 +35,12 @@ const FAULTS = new Map([
   ['gate', { whose: 'The pull request, by the SonarQube gate.', how: 'The tests pass here and only the SonarQube check is red.' }],
 ]);
 
-function faultOf(verdict) {
+// The words of src/inspector.mjs for a job that is red on the base too, with another error there.
+const OTHER_REASON = 'too, but for another reason. Here: ';
+const RED_OTHERWISE = { whose: 'Not known.', how: 'The tests pass here, and the red check fails for another reason than on the base.' };
+
+function faultOf({ verdict, why }) {
+  if (verdict === 'green' && String(why).includes(OTHER_REASON)) return RED_OTHERWISE;
   if (FAULTS.has(verdict)) return FAULTS.get(verdict);
   if (verdict) return { whose: sentence(clip(verdict, 100)), how: 'This verdict is newer than this page, so it is shown by its name.' };
   return { whose: 'Not decided.', how: 'The flight ended before there was a verdict.' };
@@ -117,7 +124,7 @@ function reviewOf(fix, review) {
 }
 
 function toFlight(result, project, review) {
-  const { id, number, status, verdict, title, author, why, url } = result;
+  const { id, number, status, title, author, why, url } = result;
   const fix = isRecord(result.fix) ? result.fix : null;
   const repairs = listOf(result.repairs).filter(isRecord);
   const name = number ? `PR ${clip(number, 12)}` : clip(id, 60) || 'Unnamed flight';
@@ -137,7 +144,7 @@ function toFlight(result, project, review) {
     author: clip(author, 60) || 'unknown',
     why: sentence(plainly(clip(why, 3000))),
     told: sentence(plainly(clip(inOneLine(tellSonar(why)), 900))),
-    fault: faultOf(verdict),
+    fault: faultOf(result),
     failures: listOf(result.failures).map((test) => clip(test)),
     failedChecks: listOf(result.failedChecks).map((check) => clip(check)),
     base: flatten(result.base).slice(0, 8),
@@ -165,9 +172,11 @@ function openResults({ results }, rows) {
 }
 
 /** Every flight in the order of booking, so the newest one of a pull request comes last. */
-function flightsOf({ results, shift, review }, rows, unfinished, moments) {
+function flightsOf({ results, shift, review, receipts = [] }, rows, unfinished, moments) {
   const newest = new Set(newestOf([...results, ...unfinished.map(({ result }) => result)]));
-  const flown = results.map((result) => ({ ...toFlight(result, shift.sonarProject, review), isNewest: newest.has(result) }));
+  const flown = results.map((result) => ({
+    ...toFlight(result, shift.sonarProject, review), followup: followupOf(receipts, shift.repo, result, dayOf), isNewest: newest.has(result),
+  }));
   const open = unfinished.map(({ result, shown }) => ({ ...toFlight(result), ...shown, isNewest: newest.has(result) }));
   const rowOf = new Map(rows.map((row) => [row.flight, row]));
   const anchors = new Map();
@@ -253,7 +262,7 @@ function timeOf(shift, moments) {
   const end = Date.parse(shift.finishedAt);
   const local = (time) => new Date(time).toLocaleTimeString('en-GB', { ...PLACE, hour: '2-digit', minute: '2-digit' });
   return {
-    day: new Date(start).toLocaleDateString('en-GB', { ...PLACE, day: 'numeric', month: 'long', year: 'numeric' }),
+    day: dayOf(start),
     hours: Number.isNaN(end) ? `${local(start)} IST, end not recorded` : `${local(start)} to ${local(end)} IST`,
     iso: new Date(start).toISOString(),
   };

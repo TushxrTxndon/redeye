@@ -122,8 +122,8 @@ li { margin: .4rem 0; }
 blockquote { margin: .75rem 0; font-size: 1.2rem; line-height: 1.5; }
 summary { width: fit-content; padding: .5rem 0; cursor: pointer; }
 summary::marker { color: var(--violet); }
-:is(.pass, .card, .needs > li, .stop, .part) { scroll-margin-top: 1.5rem; }
-:is(.pass, .card, .needs > li):target { outline: 4px solid var(--yellow); outline-offset: 6px; }
+:is(.pass, .card, .needs > li, .stop, .part, .followup) { scroll-margin-top: 1.5rem; }
+:is(.pass, .card, .needs > li, .followup):target { outline: 4px solid var(--yellow); outline-offset: 6px; }
 
 .part-trust > ul { max-width: 84ch; font-size: 1.2rem; line-height: 1.5; }
 .part-trust a { text-decoration-thickness: 1px; }
@@ -250,6 +250,10 @@ pre :is(.place, .file) { color: var(--violet); }
 .card dl > div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: .25rem 1.5rem; padding: .6rem 0; }
 .card dt { color: var(--violet); }
 .needs .card dl > div, .ticket .card dl > div { grid-template-columns: minmax(0, 1fr); }
+/* What was checked later stands apart from what the night recorded. */
+.followup { margin: .8rem 0; padding-top: .6rem; border-top: 2px solid var(--ink); }
+.followup h4 { margin: 0 0 .3rem; font-size: 1.0625rem; line-height: 1.4; }
+.followup p { margin-top: .3rem; }
 .relay .back { margin-top: 1rem; }
 .relay em { font-style: normal; font-weight: 700; }
 .refusal { margin: .5rem 0 1.25rem; border-top: 4px solid var(--yellow); border-bottom: 4px solid var(--yellow); }
@@ -343,7 +347,7 @@ audio { width: 100%; }
   .briefing { margin-bottom: 1rem; }
   .briefing :is(strong, .number) { min-width: 0; margin: 0; padding: 0; background: none; color: inherit; }
   .part { margin-top: 1.5rem; }
-  h2, h3 { break-after: avoid; }
+  h2, h3, h4 { break-after: avoid; }
   .plate-title { padding: 0; background: none; }
   .drafts .label { padding: 0; background: none; color: inherit; }
   .part .hall, caption { background: none; color: inherit; }
@@ -358,7 +362,7 @@ audio { width: 100%; }
   /* As in player.mjs: the black box, and a fold within a fold, is printed only when the reader has opened it. */
   details:not(.black-box, details details)::details-content { display: block; content-visibility: visible; }
   .black-box:not([open]) + .on-paper { display: block; }
-  tr, li, .stub, .card dl > div { break-inside: avoid; }
+  tr, li, .stub, .followup, .card dl > div { break-inside: avoid; }
   /* A question and its cases are longer than a sheet. */
   .questions > li { display: block; }
   .questions > li, .needs > li { break-inside: auto; }

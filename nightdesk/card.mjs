@@ -1,3 +1,4 @@
+import { followupBlock } from './followup.mjs';
 import { findingList, link, list, patchLines, stamps } from './parts.mjs';
 import { html } from './text.mjs';
 
@@ -51,5 +52,5 @@ ${first}${facts(flight)}</details>
 
 /** A flight that is one line in a list until somebody opens it. */
 export const card = (flight) => html`<details class="card" id="${flight.anchor}"><summary>${flight.pr.text}: ${flight.title} <span class="outcome">${flight.status}</span></summary>
-${facts(flight)}</details>
+${facts(flight)}${followupBlock(flight)}</details>
 `;

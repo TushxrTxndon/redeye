@@ -1,3 +1,4 @@
+import { followupLink } from './followup.mjs';
 import { link, patchLines, section } from './parts.mjs';
 import { restOf } from './pass.mjs';
 import { capital, html, sentence } from './text.mjs';
@@ -7,7 +8,7 @@ const LONGEST_LINE = 160; // of a patch: one endless line would push everything 
 const TRIES = ['First', 'Second', 'Third'];
 const ON_TOP = 'It goes on top of the try before it.';
 // Why the share of tested lines went up all the same is not in the record, so nothing is said about it.
-const NO_TEST = 'SonarQube had asked for more tested lines. This try added no test, because Redeye may not write any.';
+const NO_TEST = 'SonarQube had asked for more tested lines. This try added no test.';
 const FOUND = new Map([['right', 'calls it right'], ['wrong', 'calls it wrong'], ['unsure', 'is not sure about it']]);
 
 /** What is told of one flight, or null when it was not refused first and accepted then, with both patches in the record. */
@@ -54,6 +55,6 @@ export function storySection(flights, summary) {
   const read = reviewLine(review);
   return section('story', 'Story of the night', html`<p><strong>${link(pr)}: ${sentence(title)}</strong> ${ticket.broken}</p>
 <div class="tries">${tryItem({ number: number - 1, word: 'fail', verdict: 'Refused', patch: first.patch, fix: null, texts: [first.reason] }, summary)}${tryItem({
-  number, word: 'pass', verdict: 'Passed the checks', patch: second.patch, fix, texts: [ticket.isOnTop && ON_TOP, ticket.isStillUntested && NO_TEST],
+  number, word: 'pass', verdict: 'Passed the checks', patch: second.patch, fix, texts: [ticket.isOnTop && ON_TOP, ticket.isStillUntested && NO_TEST, ticket.isStillUntested && followupLink(story.flight)],
 }, summary)}</div>${read && html`\n<p>${read}</p>`}`);
 }

@@ -63,8 +63,10 @@ function doubtLine({ reviews, flights }) {
   if (doubted.length === 0) return false;
   const [{ flight, says }] = doubted;
   const fix = `fix for ${flight.pr.text}`;
+  const doubt = doubted.length === 1 ? `The ${fix} ${says}` : `Start with the ${fix}. It ${says}`;
   return {
-    number: doubted.length, label: 'to doubt', text: doubted.length === 1 ? `The ${fix} ${says}` : `Start with the ${fix}. It ${says}`,
+    // A few examples are no test in the draft, so what they showed stands behind the doubt and does not end it.
+    number: doubted.length, label: 'to doubt', text: [doubt, flight.followup?.brief].filter(Boolean).join(' '),
     href: storyOf(flights)?.flight === flight ? '#story' : `#${flight.anchor}`,
   };
 }
