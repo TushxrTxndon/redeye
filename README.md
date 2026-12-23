@@ -27,12 +27,27 @@ there are draft pull requests to look at and one report that says what needs you
 
 ## The night of 23 December 2026
 
-Eight hours, nobody at the keyboard. **The repair to look at is [pull request 48](https://github.com/TushxrTxndon/arrow-mirror/pull/48).** Its author added a method that
-compared two functions instead of two dates, so every call to it would have crashed.
+Eight hours, nobody at the keyboard. **The repair to look at is [draft 32](https://github.com/TushxrTxndon/arrow-mirror/pull/32), for [pull request 5](https://github.com/TushxrTxndon/arrow-mirror/pull/5).** Its author wanted
+spans of several years, months or hours to start at a fixed point, and a test failed.
 
-1. Tirion repaired it, and all 1,977 tests and lint checks passed. SonarQube refused the repair: 12.5% of the new code was covered.
-2. That reason went back round the loop as the next work order.
-3. Tirion's second repair passed the tests, the review and SonarQube. [The draft](https://github.com/TushxrTxndon/arrow-mirror/pull/49) waits for a person.
+1. The Inspector ran the tests of the pull request twice and those of its base once. The base passed: the change itself was at fault.
+2. Tirion kept the author's idea and found the mistake: years, months and days count from 1, not from 0.
+3. All 1,977 tests and lint checks passed twice, and so did SonarQube. The draft waits for a person.
+
+```diff
+-            else:
+-                floor = floor.shift(**{frame_relative: -(getattr(self, frame_absolute) % count * relative_steps)})
++            elif count > 1:
++                position = getattr(self, frame_absolute)
++                # years, months and days count from 1, not 0
++                if frame_absolute in ("year", "month", "day"):
++                    position -= 1
++                floor = floor.shift(**{frame_relative: -(position % count)})
+```
+
+**And one to be careful with: [draft 49](https://github.com/TushxrTxndon/arrow-mirror/pull/49).** Tirion repaired a method that would have crashed on every call. SonarQube refused
+the repair, because only 12.5% of the new lines were tested. The second try passed, but not with a test, which Redeye may not write:
+it moved code that was tested already. `time_diff()` still has no test. A green gate is not a review, and that is why a person merges.
 
 | Checked | Result |
 | --- | --- |
@@ -164,7 +179,7 @@ Each claim, where its proof is, and how to check it without trusting us.
 | --- | --- | --- | --- |
 | Tirion and SonarQube | Tirion wrote 81% of the added lines. SonarQube refused three of our own pull requests, and Tirion repaired the cause | [docs/TIRION.md](docs/TIRION.md) | `git log --grep Tirion-Session` |
 | Omega | Killed at any step, Redeye goes on and repeats no finished one | [Crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml), on GitHub's machines | `npm run drill` |
-| All three together | SonarQube refused a repair, Omega sent the reason back, Tirion repaired it again, SonarQube passed it | [Draft pull request 49](https://github.com/TushxrTxndon/arrow-mirror/pull/49) | `npm run blackbox` |
+| All three together | Omega ran the repair, Tirion wrote it, and the author heard of it only after SonarQube had passed it. SonarQube refused four other tries, and each refusal went back to Tirion or to a person | [Draft pull request 32](https://github.com/TushxrTxndon/arrow-mirror/pull/32) | `npm run blackbox` |
 | Would a team leave it running? | It cannot merge, and it refuses repairs that cheat | [docs/TRUST.md](docs/TRUST.md), each rule with its code and test | `npm test` |
 | The morning report | Every number is counted from the log | [The live report](https://tushxrtxndon.github.io/redeye/) | `npm run nightdesk` |
 
