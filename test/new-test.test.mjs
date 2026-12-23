@@ -132,6 +132,15 @@ for (const [title, options, reasons] of [
   });
 }
 
+test('when the change of the author lacked tests already, Tirion is asked for the test instead of a person', async (t) => {
+  const { world, fly } = setup(t, { coverage: 42.9 });
+  const file = await fly();
+  assert.deepEqual([file.status, file.fix.newTest], ['landed', PATH]);
+  const reason = "SonarQube wants 80% of the new lines tested. The author's change had 42.9% before the repair too. It needs a test.";
+  assert.deepEqual(file.repairs[0].reasons, ['The SonarQube gate failed.', reason]);
+  assert.ok(world.named('repair')[1].detail.order.includes(reason));
+});
+
 test('a new test file of which no test ran is refused, whatever the linters say of the files', async (t) => {
   const source = newFile('src/more.py', 'x = 1');
   const lint = [`lint.black > ${PATH}`, `syntax > ${PATH}`, 'syntax > src/more.py'];

@@ -15,15 +15,15 @@ function percent(share, limit) {
 
 /**
  * Whose fault it is that too few new lines are tested, as { reason, isFinal }. `share` is that of the author's own pull request.
- * Null when the gate failed for anything else too, or when a number is missing.
+ * Null when the gate failed for anything else too, or when a number is missing. With `mayAddTest` Tirion can still write the test.
  */
-function blameForCoverage(conditions, share) {
+function blameForCoverage(conditions, share, mayAddTest) {
   if (share === null || conditions.length !== 1 || !isCoverage(conditions[0])) return null;
   const [after, limit] = [conditions[0].actual, conditions[0].threshold].map((value) => Number.parseFloat(value));
   if (share < limit) {
     const reason = `SonarQube wants ${limit}% of the new lines tested. The author's change had ${percent(share, limit)} before the repair too. `
-      + 'It needs a test, and Redeye may not write one.';
-    return { reason, isFinal: true };
+      + (mayAddTest ? 'It needs a test.' : 'It needs a test, and Redeye may not write one.');
+    return { reason, isFinal: !mayAddTest };
   }
   if (share >= limit && after < limit) {
     const reason = `The repair lowered the tested share of the new lines from ${percent(share, limit)} to ${percent(after, limit)}. `
@@ -82,7 +82,7 @@ export function createDispatcher({ config, scrub, git, github, sonar, effects })
 
   async function refusedByGate(judged, conditions, findings) {
     const file = await withCoverage(judged, conditions);
-    const blame = blameForCoverage(conditions, file.coverageBefore?.share ?? null);
+    const blame = blameForCoverage(conditions, file.coverageBefore?.share ?? null, Boolean(config.target.newTest));
     // Another attempt could not write the missing test either.
     if (blame?.isFinal) return end(refuse(file, 'Dispatcher', [blame.reason]), 'diverted', `${file.why} ${blame.reason}`.trim());
     const causes = blame ? [blame.reason] : conditions.map(describeCondition);

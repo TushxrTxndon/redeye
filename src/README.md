@@ -8,7 +8,7 @@ One red pull request is one flight. An Omega workflow takes it through these han
 | Inspector | [inspector.mjs](inspector.mjs) | Runs the tests of the pull request and its base, and proves a repair |
 | Navigator | [navigator.mjs](navigator.mjs) | Looks for the likely cause |
 | Mechanic | [mechanic.mjs](mechanic.mjs) | Lets Tirion edit, under supervision |
-| Guards | [guards.mjs](guards.mjs) | Refuse a repair that touches tests or settings, or silences a checker |
+| Guards | [guards.mjs](guards.mjs) | Refuse a repair that touches existing tests or settings, or silences a checker |
 | Dispatcher | [dispatcher.mjs](dispatcher.mjs) | Opens the draft and waits for SonarQube |
 | Announcer | [announcer.mjs](announcer.mjs) | Says in the morning what happened |
 
