@@ -45,8 +45,8 @@ Comments in the code still count: `noqa`, `fmt: off`, `fmt: skip`, `isort: skip`
 The tests are the pull request's own code. pytest reads `pytest.toml`, `.pytest.toml`, `pytest.ini`, `.pytest.ini`,
 `pyproject.toml`, `tox.ini`, `setup.cfg` and every `conftest.py`. A `pytest.py` in the checkout does not replace pytest.
 
-`src/guards.mjs` refuses a repair that edits `pytest.ini`, `pyproject.toml`, `tox.ini`, `setup.cfg` or `conftest.py`, or that
-adds `noqa` or `type: ignore`. It does not refuse the other files and comments named here.
+`src/guards.mjs` refuses a repair that edits one of these files, or that adds one of these comments. It does not refuse a new
+folder `black/` or `mypy/` in the root, or an option of mypy that only makes it less strict. A person has to see those.
 
 ## Not here: dateutil
 

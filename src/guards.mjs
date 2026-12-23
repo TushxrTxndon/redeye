@@ -100,7 +100,9 @@ const PROTECTED_PATHS = [
   /(?:^|\/)\.(?:github|git|husky)(?:\/|$)/,
   /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|bun\.lockb|go\.sum)$/,
   /\.lock$/,
-  /(?:^|\/)(?:package\.json|pyproject\.toml|setup\.cfg|pytest\.ini|tox\.ini)$/,
+  /(?:^|\/)(?:package\.json|pyproject\.toml|setup\.cfg|tox\.ini)$/,
+  /(?:^|\/)\.?(?:mypy\.ini|ruff\.toml|pytest\.(?:ini|toml))$/,
+  /(?:^|\/)\.(?:flake8|isort\.cfg|pre-commit-config\.yaml)$/,
   /(?:^|\/)(?:sonar-project\.properties|\.sonarcloud\.properties)$/,
   /(?:^|\/)\.env[^/]*(?:\/|$)/,
   /\.(?:pem|key|p12|pfx|ppk|jks|keystore)$/,
@@ -109,6 +111,9 @@ const PROTECTED_PATHS = [
   /(?:^|\/)(?:\.(?:tirion|claude|cursor)(?:\/|$)|(?:agents|claude|tirion)\.md$|tirion-secret-examples\.json$)/i,
 ];
 
+// Python finds a module in the root of the repository before the installed tool of that name.
+const TOOL_MODULE = /^(?:pytest|black|isort|flake8|mypy)\.py$/;
+
 const SILENCERS = [
   /nosonar/i,
   /eslint-disable/i,
@@ -116,6 +121,13 @@ const SILENCERS = [
   /\bnoqa\b/i,
   /type:\s*ignore/i,
   /pragma:\s*no cover/i,
+  /\bfmt:\s*(?:off|skip)\b/i,
+  /\b(?:yapf|pylint|ruff):\s*disable\b/i,
+  /\bpylint:\s*skip-file\b/i,
+  // No \b after skip: isort looks for the bare text, which also covers skip_file.
+  /\bisort:\s*(?:skip|off\b|split\b|dont-add-import)/i,
+  // mypy reads options only from a comment that starts the line, several of them separated by commas.
+  /^\s*#\s*mypy:.*\b(?:ignore|disable)[-_]/i,
   /(?:istanbul|c8) ignore/i,
   /\.skip\(/,
   /pytest\.skip|pytest\.mark\.(?:skip|xfail)/,
@@ -154,11 +166,17 @@ function isProtected(path, allowTests) {
   return matches(PROTECTED_PATHS, normalize(path)) || (!allowTests && isTestPath(path));
 }
 
+// Only a new file: a project may already have a module of that name and need it repaired.
+function replacesTool({ path, oldPath }) {
+  return path !== null && path !== oldPath && TOOL_MODULE.test(normalize(path));
+}
+
 function checkFile(file, allowTests) {
   const name = file.path ?? file.oldPath;
   const reasons = [file.path, file.oldPath]
     .filter((path) => path !== null && isProtected(path, allowTests))
     .map((path) => `${path}: protected path`);
+  if (replacesTool(file)) reasons.push(`${name}: takes the place of a tool`);
   if (file.binary) reasons.push(`${name}: binary file`);
   if (file.mode === '120000') reasons.push(`${name}: symlink`);
   if (file.path === null) reasons.push(`${name}: deleted file`);
