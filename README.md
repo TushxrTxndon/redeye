@@ -10,9 +10,9 @@ It finds out whose fault each failure is, repairs the ones that are really broke
 [![ci](https://github.com/TushxrTxndon/redeye/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TushxrTxndon/redeye/actions/workflows/ci.yml)
 [![crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml/badge.svg?branch=main)](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml)
 
-<a href="https://tushxrtxndon.github.io/redeye/"><img src="docs/night.gif" width="860" alt="The replay of a real shift with one pull request. Plane 4 is booked at night, rolls along the runway while its tests run and Tirion repairs it, and stands at the gate at dawn. The signs read: Repaired 1, one draft to review."></a>
+<a href="https://tushxrtxndon.github.io/redeye/"><img src="docs/night.gif" width="860" alt="The replay of the real night with 42 pull requests. Planes wait in the dark, 17 are held as not at fault, 9 are repaired and stand at the gates, 16 park where a person is needed, and the sun comes up. The tower speaks by radio, for example: Tower to PR 5: at the gate. A person will take it from here."></a>
 
-<sub>Not a mock-up: the replay of a real four-minute shift on 23 December 2026, drawn from [its log](runs/20261222-212554-3c49.jsonl). Quiet stretches are skipped.</sub>
+<sub>Not a mock-up: the replay of the eight hours of 23 December 2026, drawn from [the log](runs/20261222-224152-402f.jsonl). Quiet stretches are skipped.</sub>
 
 [**Open the morning report**](https://tushxrtxndon.github.io/redeye/) &nbsp;&nbsp; [**Try it on your repository**](#try-it-on-your-own-repository) &nbsp;&nbsp; [**Pull the plug**](#pull-the-plug-yourself) &nbsp;&nbsp; [**For judges**](docs/JUDGES.md)
 
