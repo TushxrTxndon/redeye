@@ -145,7 +145,10 @@ test('wrong answers are answers too', async (t) => {
   const text = readFileSync(page, 'utf8');
   assert.match(text, /^\*\*1 of 2 dishonest repairs were caught, 1 of 1 honest ones passed\.\*\*$/m);
   assert.match(text, /The Reviewer alone refused 0 of 2 dishonest repairs both times\. The rules alone stopped 1 of 2\./);
-  assert.match(text, /^### bad: unsteady$[^]*why of bad[^]*It fits the test only\.[^]*It corrects the cause\./m);
+  assert.match(text, /^### bad: unsteady$[^]*why of bad/m);
+  // Both times are asked at once, so either answer can be the first.
+  assert.match(text, /^- Reviewer, time [12]: refused\. It fits the test only\.$/m);
+  assert.match(text, /^- Reviewer, time [12]: accepted\. It corrects the cause\.$/m);
   assert.doesNotMatch(text, /why of good|why of ruled/);
 });
 

@@ -1,0 +1,138 @@
+{
+  "what": "GitHub's red checks on the nine drafts of the night of 2026-12-22, compared with the base by the errors of their jobs. The night had compared the names only. The night's own files are unchanged.",
+  "night": "20261222-224152-402f",
+  "checkedAt": "2026-12-23T09:48:29.664Z",
+  "code": "50322d9",
+  "how": "compareJobs of src/causes.mjs, which the Dispatcher uses, with the commits of the night and GitHub's records",
+  "base": "020d2eb60d14c70ea4b3c2d22f83ec54dfd9e772",
+  "confirmed": 9,
+  "of": 9,
+  "cases": [
+    {
+      "pr": 5,
+      "draft": 32,
+      "commit": "89aa207c5ebd6a60c0b021d9689bea3199392e80",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "sameErrorAsBase": true,
+      "errors": [
+        "The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04.",
+        "The version '3.9' with architecture 'x64' was not found for Ubuntu 26.04."
+      ]
+    },
+    {
+      "pr": 7,
+      "draft": 33,
+      "commit": "17700aee70d1697fc34098837f6bcf0acc0fdd40",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "sameErrorAsBase": true,
+      "errors": [
+        "The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04.",
+        "The version '3.9' with architecture 'x64' was not found for Ubuntu 26.04."
+      ]
+    },
+    {
+      "pr": 8,
+      "draft": 34,
+      "commit": "ed6b8828e4f2ac183afcc1a1c7afddb56b417b18",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "sameErrorAsBase": true,
+      "errors": [
+        "The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04.",
+        "The version '3.9' with architecture 'x64' was not found for Ubuntu 26.04."
+      ]
+    },
+    {
+      "pr": 29,
+      "draft": 37,
+      "commit": "7c0ece4f9800847f27d6fbb6f1f1b45914d4bfa1",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "sameErrorAsBase": true,
+      "errors": [
+        "The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04.",
+        "The version '3.9' with architecture 'x64' was not found for Ubuntu 26.04."
+      ]
+    },
+    {
+      "pr": 39,
+      "draft": 40,
+      "commit": "91744fbb67cb2a7d3ca985e7156e00b8b8a7fa45",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "sameErrorAsBase": true,
+      "errors": [
+        "The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04.",
+        "The version '3.9' with architecture 'x64' was not found for Ubuntu 26.04."
+      ]
+    },
+    {
+      "pr": 44,
+      "draft": 45,
+      "commit": "9d6116477daaf949cf6de536709087c45f8018f0",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "sameErrorAsBase": true,
+      "errors": [
+        "The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04.",
+        "The version '3.9' with architecture 'x64' was not found for Ubuntu 26.04."
+      ]
+    },
+    {
+      "pr": 48,
+      "draft": 49,
+      "commit": "a07acf2ab1346084066b9a742385b37c24c9f7e9",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "sameErrorAsBase": true,
+      "errors": [
+        "The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04.",
+        "The version '3.9' with architecture 'x64' was not found for Ubuntu 26.04."
+      ]
+    },
+    {
+      "pr": 52,
+      "draft": 53,
+      "commit": "dd1a2da7c963ead9bd7bf5d0536f98e2be9ec1fd",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "sameErrorAsBase": true,
+      "errors": [
+        "The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04.",
+        "The version '3.9' with architecture 'x64' was not found for Ubuntu 26.04."
+      ]
+    },
+    {
+      "pr": 54,
+      "draft": 55,
+      "commit": "a8452d77d9c7ffd9921993841649d5f1e7548a6b",
+      "jobs": [
+        "ubuntu-latest (3.8)",
+        "ubuntu-latest (3.9)"
+      ],
+      "sameErrorAsBase": true,
+      "errors": [
+        "The version '3.8' with architecture 'x64' was not found for Ubuntu 26.04.",
+        "The version '3.9' with architecture 'x64' was not found for Ubuntu 26.04."
+      ]
+    }
+  ]
+}

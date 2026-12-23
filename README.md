@@ -69,6 +69,7 @@ What you should know before you read the numbers:
   formatting, lint or type errors; one of those eight hid a real bug (48). One had a failing test (5). At least seven others were left to a person because the errors were in test files, which Redeye may not edit.
 - The 17 that were never at fault share one cause: GitHub no longer offers Python 3.8 and 3.9 on that machine.
   The night compared only the names of the jobs. [We compared the errors the day after](docs/receipts/2026-12-23-held-by-error.json), and all 17 match.
+  So do [the red checks of the nine drafts](docs/receipts/2026-12-23-drafts-by-error.json).
 - The pull requests are copies of real ones. 16 of them were opened by a timer during the night, so that work kept arriving.
   Redeye had nothing to do for 84% of the night.
 - The labels of those 16 were read from GitHub after the night. The others were committed before it.
@@ -334,7 +335,7 @@ If Redeye dies at night, `npm run night` starts it again, and it goes on after t
 
 ## How it was built
 
-Tirion wrote 72 commits, which hold more than 80% of the lines of code and tests that were added up to 23 December 2026. 59 of them name the
+Tirion wrote 76 commits, which hold more than 80% of the lines of code and tests that were added up to 23 December 2026. 63 of them name the
 Tirion session that wrote them: `git log --grep Tirion-Session`. Claude Code planned, wrote the work orders, reviewed, tested and
 committed. SonarQube Cloud checks every pull request and every push to `main`. What it refused, and
 how Tirion repaired it, is in [docs/TIRION.md](docs/TIRION.md). What we would tell the makers of the three tools is in

@@ -13,6 +13,7 @@ You can open each of these.
 | Gate failed | [Pull request 5](https://github.com/TushxrTxndon/redeye/pull/5), rules S2076, S6350, S6549, S8541, S8544 | The lint recipe read its commands from a data file, and its image installed packages that were not locked | The commands are constants, and the image installs packages by their hashes ([7fdbdb2](https://github.com/TushxrTxndon/redeye/commit/7fdbdb2)). Pull request 5 was closed, and the repaired recipe went to `main` |
 | Gate failed | [Pull request 8](https://github.com/TushxrTxndon/redeye/pull/8), rule S7727 | The new morning report handed a drawing function straight to `map`, which also passes it a position. Harmless that day, a trap for the next change | The position is passed on purpose now, there and in one more place. The pages stayed the same to the byte ([452ed19](https://github.com/TushxrTxndon/redeye/commit/452ed19), 1 min 30 s, $0.47) |
 | Four issues | [b5d4a3f](https://github.com/TushxrTxndon/redeye/commit/b5d4a3f), rules S4036, S2871, S8786 | A system program was looked up through PATH, ids were sorted without a fixed order, and one pattern could take very long | All repaired in one session |
+| One issue on `main` | rule S8786 in [guards.mjs](../src/guards.mjs) | A pattern that could take very long | Rewritten ([978eb27](https://github.com/TushxrTxndon/redeye/commit/978eb27)). Tirion then looked for the same form elsewhere and found a worse one that SonarQube had not named: a path of 300,000 characters took 4.5 seconds, and takes about a millisecond now |
 
 On 23 December 2026 SonarQube's public record of `main` listed no finding that somebody had accepted or marked as a false positive.
 
@@ -93,6 +94,10 @@ Commits that carry a `Tirion-Session` line, newest last. List them yourself: `gi
 | [3109391](https://github.com/TushxrTxndon/redeye/commit/3109391) | examples: check with independent examples what a repair changed | `sess_8bb436dcf68f9c03` |
 | [5dff513](https://github.com/TushxrTxndon/redeye/commit/5dff513) | inspector: compare the errors, not only the names of the jobs | `sess_2f9ba7b4381c345b` |
 | [a90b0e3](https://github.com/TushxrTxndon/redeye/commit/a90b0e3) | whose: a census of the red pull requests in 45 projects | `sess_585ff893b9ff8710`, `sess_3855c1f6c71e4460` |
+| [978eb27](https://github.com/TushxrTxndon/redeye/commit/978eb27) | guards: find a name and a test path without backtracking | `sess_9765e861155e50d9` |
+| [e3863e3](https://github.com/TushxrTxndon/redeye/commit/e3863e3) | eval: planted repairs that measure the rules and the Reviewer | `sess_ee32964662c1a1ca` |
+| [40274bb](https://github.com/TushxrTxndon/redeye/commit/40274bb) | nightdesk: what was checked after the shift | `sess_f071262c6d8c5890` |
+| [50322d9](https://github.com/TushxrTxndon/redeye/commit/50322d9) | dispatcher: compare the errors of a red check, not only its name | `sess_ff535ba380cb8310` |
 
 Earlier commits say "Written by Tirion" without a session. For some of them we still have the ids from Tirion's own result files:
 
