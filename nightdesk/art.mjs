@@ -124,7 +124,7 @@ function planeStrip({ x, y, width, height, size }) {
 <g transform="translate(${tenth(left)} 0)">${rushLines({ width: tenth(right - left + slant), top: y, height, fill: dark, light })}</g></g>${inkEdge(points, 6)}
 ${drawPlane(mood, { x: tenth(x + (index + 0.5) * step + slant / 2), y: tenth(y + height * 0.62), size })}`;
   };
-  return html`${CELLS.map(cell)}`;
+  return html`${CELLS.map((one, index) => cell(one, index))}`;
 }
 
 function drawPlanes() {

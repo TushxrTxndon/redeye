@@ -140,7 +140,7 @@ const SHADOWS = LOCKS.map(([x, width, tipX, tipY, swing]) => lock([x + 16, width
 /** One lock after the other, so that each covers a part of the one before it. Its inside is crimson. */
 const hairLock = (one, index) => html`<path fill="#10162b" d="${lock(one)}"/><path fill="#27315f" d="${streak(one, { across: -0.4, wide: 0.2, from: 0, to: 0.94 })}"/>
 <path fill="#ff2f4b" d="${streak(one, { across: 0.68, wide: index % 3 === 0 ? 0.3 : 0.2, from: 0.3, to: 0.99 })}"/><path class="ring" fill="#4b5aa0" d="${ringOn(one, index)}"/>`;
-const HAIR = html`<g class="hair">${LOCKS.map(hairLock)}<path class="strands" fill="#10162b" d="${STRANDS.map(lock).join('')}"/></g>
+const HAIR = html`<g class="hair">${LOCKS.map((one, index) => hairLock(one, index))}<path class="strands" fill="#10162b" d="${STRANDS.map(lock).join('')}"/></g>
 `;
 
 const HEADSET = html`<g class="headset"><path fill="none" stroke="#10162b" stroke-width="22" stroke-linecap="round" d="M1452 372C1440 440 1380 440 1276 434"/>
