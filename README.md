@@ -5,6 +5,8 @@
 [![ci](https://github.com/TushxrTxndon/redeye/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TushxrTxndon/redeye/actions/workflows/ci.yml)
 [![crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml/badge.svg?branch=main)](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml)
 
+[![The morning report of a night with one pull request: an airfield at dawn. Plane 4 stands at the gate below the sign Repaired 1, and a sign says that one draft needs a review.](docs/report.png)](https://tushxrtxndon.github.io/redeye/)
+
 **Every red pull request asks the same question: is it my change, or was it broken already?** Somebody has to find out before
 anybody can fix anything.
 
@@ -16,7 +18,7 @@ draft pull requests to look at and one report that says what needs you. A person
 
 <!-- night:end -->
 
-[Morning reports](https://tushxrtxndon.github.io/redeye/) · [For judges](docs/JUDGES.md) · [Evidence for each claim](docs/EVIDENCE.md) · [What it may not do](docs/TRUST.md) · [How Tirion built it](docs/TIRION.md)
+[Morning reports](https://tushxrtxndon.github.io/redeye/), where the night plays again · [For judges](docs/JUDGES.md) · [Evidence for each claim](docs/EVIDENCE.md) · [What it may not do](docs/TRUST.md) · [How Tirion built it](docs/TIRION.md)
 
 ## Does it qualify?
 
@@ -161,7 +163,7 @@ If Redeye dies at night, `npm run night` starts it again, and it goes on after t
 
 ## How it was built
 
-Tirion wrote 43 commits, which hold 78% of the lines of code and tests that were added up to 23 December 2026. 30 of them name the
+Tirion wrote 48 commits, which hold 81% of the lines of code and tests that were added up to 23 December 2026. 35 of them name the
 Tirion session that wrote them: `git log --grep Tirion-Session`. Claude Code planned, wrote the work orders, reviewed, tested and
 committed. SonarQube Cloud checks every pull request and every push to `main`. What it refused, and
 how Tirion repaired it, is in [docs/TIRION.md](docs/TIRION.md). What we would tell the makers of the three tools is in

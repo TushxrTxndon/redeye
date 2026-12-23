@@ -9,10 +9,11 @@ The proof for each claim, and what we have not shown yet, is in [EVIDENCE.md](EV
 
 | You judge | Look at |
 | --- | --- |
-| Tirion and SonarQube in our own work | [Tirion's commits](https://github.com/TushxrTxndon/redeye/search?q=%22Tirion-Session%22&type=commits), each with its session. [Pull request 1](https://github.com/TushxrTxndon/redeye/pull/1), where the gate refused our code first. [The project on SonarQube Cloud](https://sonarcloud.io/project/overview?id=TushxrTxndon_redeye) |
+| Tirion and SonarQube in our own work | [What SonarQube refused and how Tirion repaired it, where Tirion fell short, and every session](TIRION.md). [Pull request 1](https://github.com/TushxrTxndon/redeye/pull/1), where the gate refused our code first. [The project on SonarQube Cloud](https://sonarcloud.io/project/overview?id=TushxrTxndon_redeye) |
 | Omega | [Which part does what](../README.md#what-omega-does), [who hands what to whom](#who-hands-what-to-whom), and [the crash test](https://github.com/TushxrTxndon/redeye/actions/workflows/crash-test.yml) |
 | All three together | [One repair from start to end](https://github.com/TushxrTxndon/arrow-mirror/pull/28): Omega ran it, Tirion wrote it, SonarQube had to pass it before the author heard of it |
-| Would a team leave it running? | [What it may not do, with the test for each rule](TRUST.md), and [a morning report](https://tushxrtxndon.github.io/redeye/) |
+| Would a team leave it running? | [What it may not do, with the test for each rule](TRUST.md). Or ask about [a repository of your own](../README.md#try-it-on-your-own-repository), without any setup |
+| The morning report | [The last night](https://tushxrtxndon.github.io/redeye/). Press Play |
 
 ## Pull the plug yourself
 

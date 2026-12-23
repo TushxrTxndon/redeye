@@ -11,6 +11,7 @@ You can open each of these.
 | --- | --- | --- | --- |
 | Gate failed | [Pull request 1](https://github.com/TushxrTxndon/redeye/pull/1), rule S8707 | `blackbox` opened any path it was given on the command line | Only a night's id is read from the command line now. The file that is opened comes from the listing of `runs/` ([d28d9c2](https://github.com/TushxrTxndon/redeye/commit/d28d9c2), 2 min 19 s, $0.43) |
 | Gate failed | [Pull request 5](https://github.com/TushxrTxndon/redeye/pull/5), rules S2076, S6350, S6549, S8541, S8544 | The lint recipe read its commands from a data file, and its image installed packages that were not locked | The commands are constants, and the image installs packages by their hashes ([7fdbdb2](https://github.com/TushxrTxndon/redeye/commit/7fdbdb2)). Pull request 5 was closed, and the repaired recipe went to `main` |
+| Gate failed | [Pull request 8](https://github.com/TushxrTxndon/redeye/pull/8), rule S7727 | The new morning report handed a drawing function straight to `map`, which also passes it a position. Harmless that day, a trap for the next change | The position is passed on purpose now, there and in one more place. The pages stayed the same to the byte ([452ed19](https://github.com/TushxrTxndon/redeye/commit/452ed19), 1 min 30 s, $0.47) |
 | Four issues | [b5d4a3f](https://github.com/TushxrTxndon/redeye/commit/b5d4a3f), rules S4036, S2871, S8786 | A system program was looked up through PATH, ids were sorted without a fixed order, and one pattern could take very long | All repaired in one session |
 
 On 23 December 2026 SonarQube's public record of `main` listed no finding that somebody had accepted or marked as a false positive.
@@ -23,7 +24,8 @@ On 23 December 2026 SonarQube's public record of `main` listed no finding that s
 - **A drill that it could not prove.** Tirion's sandbox blocks the process list of Windows, so it could not finish its own crash drill.
   It called the drill "not proven" instead of weakening a check. Run outside the sandbox, all 17 kills passed.
 - **A gap in our own guards.** While it built the lint recipe, Tirion pointed out that a repair could write `# fmt: off` and turn the
-  formatter green without repairing anything. The guards did not refuse that during the night of 23 December.
+  formatter green without repairing anything. The guards did not refuse that during the night of 23 December. The repair
+  waits in [pull request 10](https://github.com/TushxrTxndon/redeye/pull/10) until the night is over, because the guards ran in it.
 
 ## Sessions
 
@@ -61,6 +63,12 @@ Commits that carry a `Tirion-Session` line, newest last. List them yourself: `gi
 | [1fef3a2](https://github.com/TushxrTxndon/redeye/commit/1fef3a2) | report: how each published repair was checked | `sess_ae0dce7e16f8a6d3` |
 | [7fdbdb2](https://github.com/TushxrTxndon/redeye/commit/7fdbdb2) | recipes: constant commands, locked packages and type checks | `sess_3832ee82194c87f6` |
 | [304e769](https://github.com/TushxrTxndon/redeye/commit/304e769) | repairs: when Tirion changes nothing, pass on its reason | `sess_64ee504641914820` |
+
+| [9757a80](https://github.com/TushxrTxndon/redeye/commit/9757a80) | nightdesk: the night as an airfield, from dark to dawn | `sess_cc99bdda4265ecee` |
+| [a2dad91](https://github.com/TushxrTxndon/redeye/commit/a2dad91) | nightdesk: half as long, one time zone, and SonarQube in plain words | `sess_ceaca8e3577526d6` |
+| [452ed19](https://github.com/TushxrTxndon/redeye/commit/452ed19) | nightdesk: pass the index on purpose, not because map does | `sess_6ba90ccb2775238e` |
+| [74ed6f8](https://github.com/TushxrTxndon/redeye/commit/74ed6f8) | results: the night's result as Markdown, straight from its files | `sess_16f8999955fcf193` |
+| [f4ea6f2](https://github.com/TushxrTxndon/redeye/commit/f4ea6f2) | whose: ask about the red pull requests of any public repository | `sess_8e0bc13dc2d352ac`, `sess_8157e7ff7695b7df` |
 
 Earlier commits say "Written by Tirion" without a session. For some of them we still have the ids from Tirion's own result files:
 
