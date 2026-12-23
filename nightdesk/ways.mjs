@@ -2,7 +2,7 @@ import { PLANE_SHAPES } from './board.mjs';
 import { chatLines, discordText, slackText } from './chat.mjs';
 import { gmailLink, mailtoLink } from './mail.mjs';
 import { lengthInWords } from './replay.mjs';
-import { clip, html } from './text.mjs';
+import { clip, flatten, html } from './text.mjs';
 
 // The one place on the page of a night where every other form of the report is found.
 
@@ -15,7 +15,24 @@ const CHATS = [
   { kind: 'discord', name: 'Discord', address: 'https://discord.com/channels/@me', textOf: (night) => discordText(night) },
 ];
 
-const chatLine = ({ label, text }) => html`<p><strong>${label}</strong> ${clip(text, MAX_LINE)}</p>\n`;
+/** The first sentences that fit. When not even one does, its first whole words. */
+export function previewOf(text, max = MAX_LINE) {
+  const fits = (words) => [...words].length <= max;
+  const [first, ...others] = flatten(text).split(/(?<=[.!?…]"?) /);
+  if (!fits(first)) {
+    const start = [...first].slice(0, max).join('');
+    const end = start.lastIndexOf(' ');
+    return end > 0 ? `${start.slice(0, end).replace(/[,;:]$/, '')}…` : clip(first, max);
+  }
+  let shown = first;
+  for (const next of others) {
+    if (!fits(`${shown} ${next}`)) break;
+    shown += ` ${next}`;
+  }
+  return shown;
+}
+
+const chatLine = ({ label, text }) => html`<p><strong>${label}</strong> ${previewOf(text)}</p>\n`;
 // `html` makes one line of a text, so each line of the message goes in alone.
 const messageLine = (line) => html`${line}\n`;
 

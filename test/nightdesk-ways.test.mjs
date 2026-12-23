@@ -11,6 +11,7 @@ import { gmailLink, mailOf, mailtoLink } from '../nightdesk/mail.mjs';
 import { readNights } from '../nightdesk/nights.mjs';
 import { describeNight } from '../nightdesk/report.mjs';
 import { fitting, stripOf } from '../nightdesk/strip.mjs';
+import { previewOf } from '../nightdesk/ways.mjs';
 
 const RUNS = join(import.meta.dirname, '../runs');
 const LONG_NIGHT = '20261222-224152-402f';
@@ -84,14 +85,18 @@ test('the command for the chat message names the night of its page', () => {
 const ENTITIES = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&amp;': '&' };
 const unescaped = (text) => text.replaceAll(/&(?:lt|gt|quot|#39|amp);/g, (entity) => ENTITIES[entity]);
 
-test('both previews have the words of the message, and the rest of the section is short', () => {
+test('both previews have whole sentences of the message, and the rest of the section is short', () => {
+  assert.equal(previewOf('One is here. Two is here. Three.', 25), 'One is here. Two is here.');
+  assert.equal(previewOf('One is here. Two is here. Three.', 24), 'One is here.');
+  assert.equal(previewOf('The module was not found for it.', 26), 'The module was not found…');
+  assert.equal(previewOf('x'.repeat(30), 10), `${'x'.repeat(9)}…`);
   const ways = waysIn(read('index.html'));
   const previews = ways.match(/<div class="chat chat-.*?<\/div><\/div><\/div>/gs);
   assert.equal(previews.length, 2);
   const { title, lines } = chatLines(long);
   for (const preview of previews) {
-    const seen = plain(preview);
-    for (const text of [title, ...lines.flatMap(({ label, text: said }) => [label, said.slice(0, 60)])]) assert.ok(seen.includes(text.replaceAll(/\s+/g, ' ').trim()), text);
+    const seen = unescaped(plain(preview));
+    for (const text of [title, ...lines.map(({ label, text: said }) => `${label} ${previewOf(said)}`)]) assert.ok(seen.includes(text.replaceAll(/\s+/g, ' ').trim()), text);
     assert.doesNotMatch(preview, /<a /);
   }
   const rest = ways.replaceAll(/<div class="chat chat-.*?<\/div><\/div><\/div>|<pre id="message-\w+" hidden>.*?<\/pre>/gs, '');
